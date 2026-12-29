@@ -2673,6 +2673,8 @@ document.querySelectorAll('#rosterFilterTabs .filter-tab').forEach((btn) => {
   });
 });
 
+document.getElementById('rosterPeriodSelect')?.addEventListener('change', renderRoster);
+
 function renderRoster() {
   const pill = document.getElementById('rosterStatusPill');
   const tbody = document.getElementById('rosterTableBody');
@@ -2721,6 +2723,14 @@ function renderRoster() {
   }
 
   const filtered = state.assignments.filter((a) => {
+    const dutyName = String(a.duty_role_id?.duty_name || '').toLowerCase();
+    if (periodLabel === 'DAILY') {
+      if (!['DAY', 'NIGHT'].includes(a.shift)) return false;
+    } else if (periodLabel === 'MONTHLY') {
+      if (state.currentRoster?.roster_type !== 'MONTHLY' && !dutyName.includes('akka')) {
+        return false;
+      }
+    }
     if (state.rosterFilter === 'DAY') return a.shift === 'DAY';
     if (state.rosterFilter === 'NIGHT') return a.shift === 'NIGHT';
     if (state.rosterFilter === 'UNFILLED') return a.assignment_status === 'UNFILLED';
@@ -2775,14 +2785,19 @@ function renderRoster() {
 document.getElementById('generateRosterBtn').addEventListener('click', async () => {
   try {
     const dutyDate = document.getElementById('rosterDateInput').value;
+    const rosterType = document.getElementById('rosterPeriodSelect')?.value || 'WEEKLY';
+    const payload = { dutyDate, startDate: dutyDate, rosterType };
+    if (rosterType === 'DAILY') {
+      payload.shifts = ['DAY', 'NIGHT'];
+    }
     const data = await apiFetch('/api/roster/generate', {
       method: 'POST',
-      body: JSON.stringify({ dutyDate }),
+      body: JSON.stringify(payload),
     });
     state.currentRoster = data.roster;
     state.assignments = data.assignments;
     renderRoster();
-    showToast(`Smart Roster #${data.roster.roster_id} generated.`);
+    showToast(`Smart ${rosterType} Roster #${data.roster.roster_id} generated.`);
   } catch (err) {
     showToast(err.message, true);
   }
