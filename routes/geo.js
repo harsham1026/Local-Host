@@ -4,6 +4,7 @@ const {
   GeoAssignment,
   Personnel,
   PoliceStation,
+  DutyRole,
   Availability,
   AuditLog,
 } = require('../models');
@@ -19,19 +20,29 @@ router.get('/overview', authenticateToken, async (req, res) => {
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(targetDate);
     dayEnd.setHours(23, 59, 59, 999);
+    const includeHistory = req.query.history === 'true';
+    const isAdmin = ['HRMS', 'SP', 'CPI', 'CSI'].includes(req.user.role);
 
-    const [station, beats, allAssignments, allPcWpc, unavailable] = await Promise.all([
+    const assignmentQuery = includeHistory
+      ? {}
+      : isAdmin
+        ? { status: { $in: ['DRAFT', 'ACTIVE', 'PUBLISHED'] } }
+        : { status: 'PUBLISHED', published: true };
+
+    const [station, beats, allAssignments, allPersonnel, dutyRoles, unavailable] = await Promise.all([
       PoliceStation.findOne({ station_id: 1 }).lean(),
       GeoBeat.find().populate('station_id', 'station_name station_code').sort({ beat_id: 1 }).lean(),
-      GeoAssignment.find({ status: 'ACTIVE' })
+      GeoAssignment.find(assignmentQuery)
+        .populate('station_id', 'station_name station_code')
         .populate('beat_id', 'beat_id beat_code beat_name duty_category latitude longitude')
         .populate('personnel_id', 'service_number name gender employment_status')
         .sort({ geo_assignment_id: -1 })
         .lean(),
       Personnel.find({ employment_status: 'ACTIVE' })
-        .populate('rank_id', 'abbreviation')
+        .populate('rank_id', 'abbreviation rank_name hierarchy_level')
         .sort({ personnel_id: 1 })
         .lean(),
+      DutyRole.find().sort({ duty_role_id: 1 }).lean(),
       Availability.find({
         availability_type: { $in: UNAVAILABLE_TYPES },
         start_date: { $lte: dayEnd },
@@ -41,13 +52,14 @@ router.get('/overview', authenticateToken, async (req, res) => {
 
     const unavailableSet = new Set(unavailable.map((u) => u.personnel_id.toString()));
 
-    const eligiblePersonnel = allPcWpc
-      .filter((p) => ['PC', 'WPC'].includes(p.rank_id?.abbreviation) && !unavailableSet.has(p._id.toString()))
+    const eligiblePersonnel = allPersonnel
+      .filter((p) => !unavailableSet.has(p._id.toString()))
       .map((p) => ({
         _id: p._id,
         service_number: p.service_number,
         name: p.name,
-        designation: p.rank_id.abbreviation,
+        designation: p.rank_id?.abbreviation || '',
+        rank_name: p.rank_id?.rank_name || '',
         gender: p.gender,
       }));
 
@@ -56,30 +68,38 @@ router.get('/overview', authenticateToken, async (req, res) => {
       ? allAssignments.filter((a) => a.personnel_id && a.personnel_id._id.toString() === req.user.id)
       : allAssignments;
 
+    const activeOnly = allAssignments.filter((a) => ['ACTIVE', 'PUBLISHED'].includes(a.status));
     const activeBeats = beats.filter((b) => b.status === 'ACTIVE');
-    const assignedBeatIds = new Set(allAssignments.map((a) => a.beat_id?._id?.toString()).filter(Boolean));
-    const dayCount = allAssignments.filter((a) => a.shift === 'DAY').length;
-    const nightCount = allAssignments.filter((a) => a.shift === 'NIGHT').length;
+    const assignedBeatIds = new Set(activeOnly.map((a) => a.beat_id?._id?.toString()).filter(Boolean));
+    const dayCount = activeOnly.filter((a) => a.shift === 'DAY').length;
+    const nightCount = activeOnly.filter((a) => a.shift === 'NIGHT').length;
 
     const coverage = {
       total_beats: activeBeats.length,
       assigned_beats: activeBeats.filter((b) => assignedBeatIds.has(b._id.toString())).length,
       unassigned_beats: activeBeats.filter((b) => !assignedBeatIds.has(b._id.toString())).length,
-      personnel_assigned: new Set(allAssignments.map((a) => a.personnel_id?._id?.toString()).filter(Boolean)).size,
+      personnel_assigned: new Set(activeOnly.map((a) => a.personnel_id?._id?.toString()).filter(Boolean)).size,
       day_coverage: dayCount,
       night_coverage: nightCount,
     };
 
     res.json({
       station: {
+        _id: station?._id,
         station_name: station?.station_name || 'Vinobhanagara Police Station',
         station_code: station?.station_code || 'SMG-VBN-PS',
         latitude: 13.9299,
         longitude: 75.5681,
       },
       beats,
+      dutyRoles,
       assignments: visibleAssignments,
-      eligiblePersonnel: ['HRMS', 'SP', 'CPI', 'CSI'].includes(req.user.role) ? eligiblePersonnel : [],
+      eligiblePersonnel: isAdmin ? eligiblePersonnel : [],
+      reportingOfficers: isAdmin
+        ? allPersonnel
+            .filter((p) => ['CPI', 'SI', 'ASI', 'HC'].includes(p.rank_id?.abbreviation))
+            .map((p) => ({ service_number: p.service_number, name: p.name, rank: p.rank_id?.abbreviation }))
+        : [],
       coverage,
     });
   } catch (err) {
@@ -189,31 +209,81 @@ router.put(
   }
 );
 
+async function validateAssignmentInput({ personnelId, beatId, shift, start, end, excludeAssignmentId = null }) {
+  const officer = await Personnel.findById(personnelId).populate('rank_id');
+  if (!officer || officer.employment_status !== 'ACTIVE') {
+    return { error: 'Selected officer must exist and be ACTIVE.', status: 400 };
+  }
+
+  let beat = null;
+  if (beatId) {
+    beat = await GeoBeat.findById(beatId);
+    if (!beat || beat.status !== 'ACTIVE') {
+      return { error: 'Selected beat must exist and be ACTIVE.', status: 400 };
+    }
+  }
+
+  const overlappingLeave = await Availability.findOne({
+    personnel_id: officer._id,
+    availability_type: { $in: UNAVAILABLE_TYPES },
+    start_date: { $lte: end },
+    end_date: { $gte: start },
+  });
+  if (overlappingLeave) {
+    return {
+      error: `${officer.service_number} is unavailable (${overlappingLeave.availability_type}) during the selected dates.`,
+      status: 409,
+    };
+  }
+
+  const conflictQuery = {
+    personnel_id: officer._id,
+    status: { $in: ['ACTIVE', 'PUBLISHED'] },
+    shift,
+    start_date: { $lte: end },
+    end_date: { $gte: start },
+  };
+  if (excludeAssignmentId) {
+    conflictQuery._id = { $ne: excludeAssignmentId };
+  }
+
+  const conflict = await GeoAssignment.findOne(conflictQuery).populate('beat_id', 'beat_name');
+  if (conflict) {
+    return {
+      error: `Conflicting assignment: ${officer.service_number} is already assigned to ${conflict.beat_id?.beat_name || conflict.specific_location} on ${shift} shift.`,
+      status: 409,
+    };
+  }
+
+  return { officer, beat };
+}
+
 router.post(
   '/assignments',
   authenticateToken,
   authorizeRoles('HRMS', 'SP', 'CPI', 'CSI'),
   async (req, res) => {
     try {
-      const { beatId, personnelId, specific_location, shift, start_date, end_date, duty_type } = req.body;
-      if (!beatId || !personnelId || !specific_location || !shift || !start_date || !end_date || !duty_type) {
-        return res.status(400).json({ error: 'All geographical assignment fields are required.' });
-      }
+      const {
+        stationId,
+        beatId,
+        personnelId,
+        specific_location,
+        latitude,
+        longitude,
+        shift,
+        start_date,
+        end_date,
+        start_time,
+        end_time,
+        duty_type,
+        reporting_officer,
+        instructions,
+        published,
+      } = req.body;
 
-      const [beat, officer] = await Promise.all([
-        GeoBeat.findById(beatId),
-        Personnel.findById(personnelId).populate('rank_id'),
-      ]);
-      if (!beat || beat.status !== 'ACTIVE') {
-        return res.status(400).json({ error: 'Selected beat must exist and be ACTIVE.' });
-      }
-      if (!officer || officer.employment_status !== 'ACTIVE') {
-        return res.status(400).json({ error: 'Selected officer must be ACTIVE.' });
-      }
-
-      const rankAbbr = officer.rank_id?.abbreviation;
-      if (!['PC', 'WPC'].includes(rankAbbr)) {
-        return res.status(400).json({ error: 'Only PC and WPC personnel can be assigned to beat locations.' });
+      if (!personnelId || !specific_location || !shift || !start_date || !end_date || !duty_type) {
+        return res.status(400).json({ error: 'Officer, location, shift, dates, and duty type are required.' });
       }
 
       const start = new Date(start_date);
@@ -221,48 +291,41 @@ router.post(
       const end = new Date(end_date);
       end.setHours(23, 59, 59, 999);
 
-      const overlappingLeave = await Availability.findOne({
-        personnel_id: officer._id,
-        availability_type: { $in: UNAVAILABLE_TYPES },
-        start_date: { $lte: end },
-        end_date: { $gte: start },
-      });
-      if (overlappingLeave) {
-        return res.status(409).json({
-          error: `${officer.service_number} is unavailable (${overlappingLeave.availability_type}) during the selected dates.`,
-        });
+      const validation = await validateAssignmentInput({ personnelId, beatId, shift, start, end });
+      if (validation.error) {
+        return res.status(validation.status).json({ error: validation.error });
       }
 
-      const conflict = await GeoAssignment.findOne({
-        personnel_id: officer._id,
-        status: 'ACTIVE',
-        shift,
-        start_date: { $lte: end },
-        end_date: { $gte: start },
-      }).populate('beat_id', 'beat_name');
-
-      if (conflict) {
-        return res.status(409).json({
-          error: `Conflicting assignment: ${officer.service_number} is already assigned to ${conflict.beat_id?.beat_name || 'another beat'} on ${shift} shift.`,
-        });
-      }
+      const { officer, beat } = validation;
+      const station = stationId ? await PoliceStation.findById(stationId) : await PoliceStation.findOne({ station_id: 1 });
+      const rankAbbr = officer.rank_id?.abbreviation || 'PC';
+      const isPublished = published !== undefined ? Boolean(published) : true;
 
       const lastGeo = await GeoAssignment.findOne().sort({ geo_assignment_id: -1 });
       const nextId = lastGeo ? lastGeo.geo_assignment_id + 1 : 1;
 
       const assignment = await GeoAssignment.create({
         geo_assignment_id: nextId,
-        beat_id: beat._id,
+        station_id: station ? station._id : null,
+        beat_id: beat ? beat._id : null,
         personnel_id: officer._id,
         service_number: officer.service_number,
         officer_label: officer.name,
         designation: rankAbbr,
         specific_location: specific_location.trim(),
+        latitude: latitude !== undefined ? Number(latitude) : beat ? beat.latitude : 13.9299,
+        longitude: longitude !== undefined ? Number(longitude) : beat ? beat.longitude : 75.5681,
         shift,
         start_date: start,
         end_date: end,
+        start_time: start_time || (shift === 'NIGHT' ? '20:00' : '08:00'),
+        end_time: end_time || (shift === 'NIGHT' ? '08:00' : '20:00'),
         duty_type: duty_type.trim(),
-        status: 'ACTIVE',
+        duty_category: beat?.duty_category || 'GEO_ALLOCATION',
+        reporting_officer: reporting_officer || 'CPI-1 (CPI 1)',
+        instructions: instructions || '',
+        published: isPublished,
+        status: isPublished ? 'PUBLISHED' : 'DRAFT',
         assigned_by: req.user.service_number,
       });
 
@@ -272,11 +335,125 @@ router.post(
         action: 'GEO_PERSONNEL_ASSIGNED',
         target_collection: 'geo_assignments',
         target_id: String(assignment.geo_assignment_id),
-        reason: `Assigned ${officer.service_number} (${rankAbbr}) to ${beat.beat_name} (${specific_location}) on ${shift} shift.`,
-        changes: { beat_code: beat.beat_code, service_number: officer.service_number, shift },
+        reason: `Assigned ${officer.service_number} (${rankAbbr}) to ${specific_location} (${duty_type}, ${shift}).`,
+        changes: { service_number: officer.service_number, designation: rankAbbr, shift, published: isPublished },
       });
 
       res.status(201).json(assignment);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.put(
+  '/assignments/:id',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI'),
+  async (req, res) => {
+    try {
+      const existing = await GeoAssignment.findById(req.params.id);
+      if (!existing) return res.status(404).json({ error: 'Assignment not found.' });
+
+      const {
+        beatId,
+        personnelId,
+        specific_location,
+        latitude,
+        longitude,
+        shift,
+        start_date,
+        end_date,
+        start_time,
+        end_time,
+        duty_type,
+        reporting_officer,
+        instructions,
+        published,
+      } = req.body;
+
+      const targetPersonnelId = personnelId || existing.personnel_id;
+      const targetShift = shift || existing.shift;
+      const start = start_date ? new Date(start_date) : new Date(existing.start_date);
+      start.setHours(0, 0, 0, 0);
+      const end = end_date ? new Date(end_date) : new Date(existing.end_date);
+      end.setHours(23, 59, 59, 999);
+
+      const validation = await validateAssignmentInput({
+        personnelId: targetPersonnelId,
+        beatId: beatId !== undefined ? beatId : existing.beat_id,
+        shift: targetShift,
+        start,
+        end,
+        excludeAssignmentId: existing._id,
+      });
+      if (validation.error) {
+        return res.status(validation.status).json({ error: validation.error });
+      }
+
+      const { officer, beat } = validation;
+      existing.personnel_id = officer._id;
+      existing.service_number = officer.service_number;
+      existing.officer_label = officer.name;
+      existing.designation = officer.rank_id?.abbreviation || existing.designation;
+      if (beatId !== undefined) existing.beat_id = beat ? beat._id : null;
+      if (specific_location) existing.specific_location = specific_location.trim();
+      if (latitude !== undefined) existing.latitude = Number(latitude);
+      if (longitude !== undefined) existing.longitude = Number(longitude);
+      existing.shift = targetShift;
+      existing.start_date = start;
+      existing.end_date = end;
+      if (start_time) existing.start_time = start_time;
+      if (end_time) existing.end_time = end_time;
+      if (duty_type) existing.duty_type = duty_type.trim();
+      if (reporting_officer !== undefined) existing.reporting_officer = reporting_officer;
+      if (instructions !== undefined) existing.instructions = instructions;
+      if (published !== undefined) {
+        existing.published = Boolean(published);
+        existing.status = existing.published ? 'PUBLISHED' : 'DRAFT';
+      }
+      existing.updated_by = req.user.service_number;
+      await existing.save();
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'GEO_ASSIGNMENT_UPDATED',
+        target_collection: 'geo_assignments',
+        target_id: String(existing.geo_assignment_id),
+        reason: `Updated geo assignment #${existing.geo_assignment_id} (${existing.service_number} -> ${existing.specific_location}).`,
+        changes: { service_number: existing.service_number, shift: existing.shift, status: existing.status },
+      });
+
+      res.json(existing);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/assignments/publish-all',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI'),
+  async (req, res) => {
+    try {
+      const result = await GeoAssignment.updateMany(
+        { status: { $in: ['DRAFT', 'ACTIVE'] } },
+        { $set: { status: 'PUBLISHED', published: true, updated_by: req.user.service_number } }
+      );
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'GEO_ROSTER_PUBLISHED',
+        target_collection: 'geo_assignments',
+        target_id: 'ALL',
+        reason: `Published ${result.modifiedCount} geographical duty assignment(s) to personnel dashboards.`,
+        changes: { published_count: result.modifiedCount },
+      });
+
+      res.json({ message: `Published ${result.modifiedCount} assignment(s).`, count: result.modifiedCount });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -292,6 +469,7 @@ router.delete(
       const assignment = await GeoAssignment.findById(req.params.id);
       if (!assignment) return res.status(404).json({ error: 'Assignment not found.' });
       assignment.status = 'CANCELLED';
+      assignment.updated_by = req.user.service_number;
       await assignment.save();
 
       await AuditLog.create({

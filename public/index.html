@@ -1134,6 +1134,13 @@
 
         <!-- ==================== 3. ASI / HC DASHBOARD ==================== -->
         <section id="tab-team-personnel" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">My Assigned Duties (ASI)</div>
+            </div>
+            <div id="asiMyDutiesTimeline" class="timeline-grid tabular"></div>
+          </div>
+
           <div class="card">
             <div class="card-header-row">
               <div class="card-title">Assigned Personnel (PC / WPC Under Supervision)</div>
@@ -1645,6 +1652,7 @@
                     <th>Shift</th>
                     <th>Start / End Time</th>
                     <th>Location / Beat</th>
+                    <th>Reporting Officer</th>
                     <th>Status</th>
                     <th>Info</th>
                   </tr>
@@ -1810,25 +1818,31 @@
 
           <div class="card" style="margin-bottom:16px;">
             <div class="card-header-row">
-              <div class="card-title">Jurisdiction &amp; Beat Map (Vinobhanagara PS)</div>
+              <div class="card-title">Jurisdiction &amp; Universal Duty Map (Vinobhanagara PS)</div>
               <div class="toolbar">
                 <button type="button" id="openCreateBeatBtn" class="btn btn-secondary btn-sm hidden">Create Beat</button>
-                <button type="button" id="openGeoAssignBtn" class="btn btn-primary btn-sm hidden">Assign PC / WPC</button>
+                <button type="button" id="openGeoAssignBtn" class="btn btn-primary btn-sm hidden">Allocate Duty</button>
+                <button type="button" id="publishGeoAllBtn" class="btn btn-secondary btn-sm hidden">Publish All</button>
               </div>
             </div>
 
             <div class="toolbar" style="margin-bottom:12px;">
-              <select id="geoFilterBeat" style="width:175px;">
+              <input type="text" id="geoSearchLocationInput" placeholder="Search beat / location..." style="width:185px;" />
+              <select id="geoFilterBeat" style="width:170px;">
                 <option value="">All Beats</option>
               </select>
-              <input type="text" id="geoFilterOfficer" placeholder="Officer / Service No." style="width:170px;" />
-              <select id="geoFilterShift" style="width:120px;">
+              <input type="text" id="geoFilterOfficer" placeholder="Officer / Service No." style="width:160px;" />
+              <select id="geoFilterShift" style="width:115px;">
                 <option value="">All Shifts</option>
                 <option value="DAY">DAY</option>
                 <option value="NIGHT">NIGHT</option>
               </select>
-              <input type="text" id="geoFilterDutyType" placeholder="Duty Type" style="width:150px;" />
-              <input type="date" id="geoFilterDate" style="width:150px;" />
+              <input type="text" id="geoFilterDutyType" placeholder="Duty Type" style="width:135px;" />
+              <input type="date" id="geoFilterDate" style="width:140px;" />
+              <label class="gov-checkbox-label" style="font-size:12px;">
+                <input type="checkbox" id="geoShowHistory" />
+                <span>History</span>
+              </label>
             </div>
 
             <div id="geoMapContainer" class="geo-map-box"></div>
@@ -1850,14 +1864,13 @@
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Beat</th>
-                    <th>Service No.</th>
-                    <th>Officer</th>
-                    <th>Designation</th>
-                    <th>Specific Location</th>
-                    <th>Shift</th>
-                    <th>Period</th>
+                    <th>Officer &amp; Rank</th>
                     <th>Duty Type</th>
+                    <th>Beat / Location</th>
+                    <th>Shift &amp; Timings</th>
+                    <th>Dates</th>
+                    <th>Reporting To</th>
+                    <th>Status</th>
                     <th id="geoAssignActionCol">Action</th>
                   </tr>
                 </thead>
@@ -2179,54 +2192,118 @@
     </form>
   </div>
 
-  <!-- GEO ASSIGN PC / WPC MODAL -->
+  <!-- UNIVERSAL GEOGRAPHICAL DUTY ALLOCATION MODAL -->
   <div id="geoAssignModal" class="modal-backdrop hidden">
-    <form id="geoAssignForm" class="modal">
+    <form id="geoAssignForm" class="modal" style="max-width:560px;">
       <div class="modal-header">
-        <h3>Assign PC / WPC to Beat</h3>
+        <h3 id="geoAssignModalTitle">Allocate Geographical Duty</h3>
         <button type="button" class="modal-close" data-close="geoAssignModal">&times;</button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="geoAssignBeat">Beat Area</label>
-          <select id="geoAssignBeat" required></select>
-        </div>
-        <div class="form-group">
-          <label for="geoAssignOfficer">Eligible PC / WPC Officer</label>
-          <select id="geoAssignOfficer" required></select>
-        </div>
-        <div class="form-group">
-          <label for="geoAssignLocation">Specific Duty Location</label>
-          <input type="text" id="geoAssignLocation" placeholder="e.g. Main Circle Checkpost" required />
-        </div>
+      <div class="modal-body" style="max-height:76vh; overflow-y:auto;">
+        <input type="hidden" id="editGeoAssignId" />
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           <div class="form-group">
-            <label for="geoAssignShift">Shift</label>
+            <label for="geoAssignStation">1. Police Station</label>
+            <select id="geoAssignStation" required></select>
+          </div>
+          <div class="form-group">
+            <label for="geoAssignRank">2. Personnel Rank</label>
+            <select id="geoAssignRank" required>
+              <option value="">All Ranks</option>
+              <option value="CPI">CPI</option>
+              <option value="SI">SI</option>
+              <option value="ASI">ASI</option>
+              <option value="HC">HC</option>
+              <option value="PC">PC</option>
+              <option value="WPC">WPC</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignOfficer">3. Personnel / Service No.</label>
+            <select id="geoAssignOfficer" required></select>
+          </div>
+          <div class="form-group">
+            <label for="geoAssignDutyType">4. Duty Type</label>
+            <select id="geoAssignDutyTypeSelect" required></select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignBeat">5a. Predefined Beat / Zone</label>
+            <select id="geoAssignBeat">
+              <option value="">Station / Custom Location</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="geoAssignLocation">5b. Specific Geographical Location</label>
+            <input type="text" id="geoAssignLocation" placeholder="e.g. Station House Desk / Checkpost" required />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignLat">Latitude</label>
+            <input type="number" step="0.0001" id="geoAssignLat" required />
+          </div>
+          <div class="form-group">
+            <label for="geoAssignLng">Longitude</label>
+            <input type="number" step="0.0001" id="geoAssignLng" required />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignShift">6. Shift</label>
             <select id="geoAssignShift" required>
               <option value="DAY">DAY</option>
               <option value="NIGHT">NIGHT</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="geoAssignDutyType">Duty Type</label>
-            <input type="text" id="geoAssignDutyType" placeholder="e.g. Night Beat 1&2" required />
-          </div>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div class="form-group">
-            <label for="geoAssignStart">Start Date</label>
+            <label for="geoAssignStart">7a. Start Date</label>
             <input type="date" id="geoAssignStart" required />
           </div>
           <div class="form-group">
-            <label for="geoAssignEnd">End Date</label>
+            <label for="geoAssignEnd">7b. End Date</label>
             <input type="date" id="geoAssignEnd" required />
           </div>
         </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignStartTime">8. Start Time</label>
+            <input type="time" id="geoAssignStartTime" value="08:00" required />
+          </div>
+          <div class="form-group">
+            <label for="geoAssignEndTime">9. End Time</label>
+            <input type="time" id="geoAssignEndTime" value="20:00" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="geoAssignReporting">10. Reporting Officer</label>
+          <select id="geoAssignReporting"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="geoAssignInstructions">11. Instructions</label>
+          <textarea id="geoAssignInstructions" rows="2" placeholder="Standing orders or sector instructions"></textarea>
+        </div>
+
+        <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="geoAssignPublish" checked style="width:auto;" />
+          <label for="geoAssignPublish" style="margin:0; text-transform:none; font-size:13px;">12. Publish Assignment Immediately</label>
+        </div>
+
         <div id="geoAssignError" class="error-msg"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-close="geoAssignModal">Cancel</button>
-        <button type="submit" class="btn btn-primary btn-sm">Assign Personnel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save &amp; Allocate</button>
       </div>
     </form>
   </div>

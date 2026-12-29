@@ -2165,6 +2165,27 @@ async function loadTeamPortal() {
       }
     }
 
+    document.getElementById('asiMyDutiesTimeline').innerHTML = (data.myDuties || []).length
+      ? data.myDuties
+          .map(
+            (d) => `
+            <div class="timeline-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="pill pill-slate">${d.shift}</span>
+                <span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span>
+              </div>
+              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">${d.duty_name}</div>
+              <div style="font-size:12.5px; color:var(--text-secondary);">${d.location}${d.latitude ? ` (${Number(d.latitude).toFixed(4)}, ${Number(d.longitude).toFixed(4)})` : ''}</div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+                ${formatDate(d.duty_date)} &middot; ${d.timing} &middot; Reporting: ${d.reporting_officer || '-'}
+              </div>
+              ${d.instructions ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">Note: ${d.instructions}</div>` : ''}
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">No published duties currently assigned to you.</div>';
+
     document.getElementById('teamPersonnelBody').innerHTML = data.teamMembers.length
       ? data.teamMembers
           .map(
@@ -2638,7 +2659,8 @@ function renderPcRoster(duties) {
             <td>${d.duty_category}</td>
             <td><span class="pill pill-slate">${d.shift}</span></td>
             <td>${d.timing}</td>
-            <td>${d.location}</td>
+            <td>${d.location}${d.latitude ? `<div style="font-size:11px; color:var(--text-muted);">${Number(d.latitude).toFixed(4)}, ${Number(d.longitude).toFixed(4)}</div>` : ''}${d.instructions ? `<div style="font-size:11px; color:var(--text-secondary);">Note: ${d.instructions}</div>` : ''}</td>
+            <td>${d.reporting_officer || d.supervisor || '-'}</td>
             <td><span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span></td>
             <td>
               <button type="button" class="btn btn-secondary btn-xs" onclick="openMyWhyDrawer('${d.assignment_id}')">Why Assigned?</button>
@@ -2647,7 +2669,7 @@ function renderPcRoster(duties) {
         `
         )
         .join('')
-    : '<tr><td colspan="8" class="empty-state">No shifts match this filter.</td></tr>';
+    : '<tr><td colspan="9" class="empty-state">No shifts match this filter.</td></tr>';
 }
 
 window.openMyWhyDrawer = (assignmentId) => {
@@ -2836,12 +2858,14 @@ async function loadGeoPortal() {
       document.getElementById('geoFilterDate').value = dateVal;
     }
 
-    const data = await apiFetch(`/api/geo/overview?date=${dateVal}`);
+    const showHist = document.getElementById('geoShowHistory')?.checked ? 'true' : 'false';
+    const data = await apiFetch(`/api/geo/overview?date=${dateVal}&history=${showHist}`);
     state.geoData = data;
 
     const isAdmin = canManageGeo(state.user?.role);
     document.getElementById('openCreateBeatBtn').classList.toggle('hidden', !isAdmin);
     document.getElementById('openGeoAssignBtn').classList.toggle('hidden', !isAdmin);
+    document.getElementById('publishGeoAllBtn').classList.toggle('hidden', !isAdmin);
     document.getElementById('geoBeatsTableCard').classList.toggle('hidden', ['PC', 'WPC'].includes(state.user?.role));
 
     // Coverage Overview
@@ -2868,6 +2892,7 @@ async function loadGeoPortal() {
 
 function getFilteredGeoAssignments() {
   if (!state.geoData) return [];
+  const searchLoc = document.getElementById('geoSearchLocationInput').value.trim().toLowerCase();
   const beatId = document.getElementById('geoFilterBeat').value;
   const officerQ = document.getElementById('geoFilterOfficer').value.trim().toLowerCase();
   const shift = document.getElementById('geoFilterShift').value;
@@ -2875,6 +2900,14 @@ function getFilteredGeoAssignments() {
   const filterDate = document.getElementById('geoFilterDate').value;
 
   return state.geoData.assignments.filter((a) => {
+    if (
+      searchLoc &&
+      !a.specific_location.toLowerCase().includes(searchLoc) &&
+      !(a.beat_id?.beat_name || '').toLowerCase().includes(searchLoc) &&
+      !(a.beat_id?.beat_code || '').toLowerCase().includes(searchLoc)
+    ) {
+      return false;
+    }
     if (beatId && a.beat_id?._id !== beatId) return false;
     if (
       officerQ &&
@@ -2914,11 +2947,15 @@ function renderGeoMap(data, filteredAssignments) {
     }).addTo(state.geoMap);
     state.geoLayerGroup = window.L.layerGroup().addTo(state.geoMap);
 
-    // Click on map while Create Beat modal is open fills coordinates
+    // Click on map while Create Beat or Allocate Duty modal is open fills coordinates
     state.geoMap.on('click', (e) => {
       if (!document.getElementById('geoBeatModal').classList.contains('hidden')) {
         document.getElementById('beatLatInput').value = e.latlng.lat.toFixed(4);
         document.getElementById('beatLngInput').value = e.latlng.lng.toFixed(4);
+      }
+      if (!document.getElementById('geoAssignModal').classList.contains('hidden')) {
+        document.getElementById('geoAssignLat').value = e.latlng.lat.toFixed(4);
+        document.getElementById('geoAssignLng').value = e.latlng.lng.toFixed(4);
       }
     });
   }
@@ -2979,6 +3016,22 @@ function renderGeoMap(data, filteredAssignments) {
     state.geoLayerGroup.addLayer(marker);
   });
 
+  // Also plot custom-location assignments that aren't tied to a beat polygon
+  filteredAssignments
+    .filter((a) => !a.beat_id && a.latitude && a.longitude)
+    .forEach((a) => {
+      const m = window.L.circleMarker([a.latitude, a.longitude], {
+        radius: 7,
+        color: '#123F73',
+        fillColor: '#E5B43C',
+        fillOpacity: 0.95,
+        weight: 2,
+      }).bindPopup(
+        `<strong>${a.service_number} (${a.designation})</strong><br/>${a.duty_type} (${a.shift})<br/>${a.specific_location}<br/>${a.start_time} - ${a.end_time}`
+      );
+      state.geoLayerGroup.addLayer(m);
+    });
+
   setTimeout(() => {
     state.geoMap.invalidateSize();
   }, 150);
@@ -2990,26 +3043,30 @@ function renderGeoTables(data, filteredAssignments) {
   document.getElementById('geoAssignmentsBody').innerHTML = filteredAssignments.length
     ? filteredAssignments
         .map((a) => {
-          const actionBtn = isAdmin
-            ? `<button type="button" class="btn btn-secondary btn-xs" onclick="cancelGeoAssignment('${a._id}')">Cancel</button>`
-            : '&mdash;';
+          const actionBtn =
+            isAdmin && a.status !== 'CANCELLED'
+              ? `<div class="toolbar">
+                   <button type="button" class="btn btn-secondary btn-xs" onclick="openEditGeoAssign('${a._id}')">Edit</button>
+                   <button type="button" class="btn btn-secondary btn-xs" onclick="cancelGeoAssignment('${a._id}')">Cancel</button>
+                 </div>`
+              : '&mdash;';
+          const beatText = a.beat_id ? `${a.beat_id.beat_code}: ` : '';
           return `
             <tr>
               <td>#${a.geo_assignment_id}</td>
-              <td><strong>${a.beat_id ? `${a.beat_id.beat_code} (${a.beat_id.beat_name})` : '-'}</strong></td>
-              <td><strong>${a.service_number}</strong></td>
-              <td>${a.officer_label}</td>
-              <td>${a.designation}</td>
-              <td>${a.specific_location}</td>
-              <td><span class="pill pill-slate">${a.shift}</span></td>
+              <td><strong>${a.service_number}</strong> (${a.officer_label})<br/><span class="pill pill-slate">${a.designation}</span></td>
+              <td><strong>${a.duty_type}</strong>${a.instructions ? `<div style="font-size:11px; color:var(--text-muted);">${a.instructions}</div>` : ''}</td>
+              <td>${beatText}${a.specific_location}</td>
+              <td><span class="pill pill-slate">${a.shift}</span> ${a.start_time || '08:00'}&ndash;${a.end_time || '20:00'}</td>
               <td>${formatDate(a.start_date)} to ${formatDate(a.end_date)}</td>
-              <td>${a.duty_type}</td>
+              <td>${a.reporting_officer || '-'}</td>
+              <td><span class="pill ${getPillClass(a.status)}">${a.status}</span></td>
               <td>${actionBtn}</td>
             </tr>
           `;
         })
         .join('')
-    : '<tr><td colspan="10" class="empty-state">No geographical assignments match the current filters.</td></tr>';
+    : '<tr><td colspan="9" class="empty-state">No geographical assignments match the current filters.</td></tr>';
 
   document.getElementById('geoBeatsBody').innerHTML = data.beats.length
     ? data.beats
@@ -3035,8 +3092,19 @@ function renderGeoTables(data, filteredAssignments) {
 ['geoFilterBeat', 'geoFilterShift', 'geoFilterDate'].forEach((id) => {
   document.getElementById(id).addEventListener('change', applyGeoFiltersAndRender);
 });
-['geoFilterOfficer', 'geoFilterDutyType'].forEach((id) => {
+['geoSearchLocationInput', 'geoFilterOfficer', 'geoFilterDutyType'].forEach((id) => {
   document.getElementById(id).addEventListener('input', applyGeoFiltersAndRender);
+});
+document.getElementById('geoShowHistory').addEventListener('change', loadGeoPortal);
+
+document.getElementById('publishGeoAllBtn').addEventListener('click', async () => {
+  try {
+    const res = await apiFetch('/api/geo/assignments/publish-all', { method: 'POST' });
+    showToast(res.message);
+    await loadGeoPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
 });
 
 document.getElementById('openCreateBeatBtn').addEventListener('click', () => {
@@ -3100,43 +3168,146 @@ document.getElementById('geoBeatForm').addEventListener('submit', async (e) => {
   }
 });
 
+function populateGeoAssignDropdowns(selectedRank = '', selectedOfficerId = '') {
+  if (!state.geoData) return;
+  const filteredOfficers = state.geoData.eligiblePersonnel.filter(
+    (p) => !selectedRank || p.designation === selectedRank
+  );
+  const officerSel = document.getElementById('geoAssignOfficer');
+  officerSel.innerHTML = filteredOfficers.length
+    ? filteredOfficers
+        .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.designation}</option>`)
+        .join('')
+    : '<option value="">No eligible available officers for this rank</option>';
+  if (selectedOfficerId) officerSel.value = selectedOfficerId;
+}
+
+function initGeoAssignModalBase() {
+  document.getElementById('geoAssignStation').innerHTML =
+    `<option value="${state.geoData.station._id || ''}">${state.geoData.station.station_name} (${state.geoData.station.station_code})</option>`;
+
+  document.getElementById('geoAssignBeat').innerHTML =
+    '<option value="">Station / Custom Location</option>' +
+    state.geoData.beats
+      .filter((b) => b.status === 'ACTIVE')
+      .map((b) => `<option value="${b._id}">${b.beat_code} — ${b.beat_name}</option>`)
+      .join('');
+
+  const extraDuties = [
+    'Station Supervision',
+    'Administrative Supervision',
+    'Investigation Supervision',
+    'Supervisory Duty',
+    'Station Operations',
+    'Traffic Duty',
+    'Public Assistance',
+  ];
+  const roleNames = Array.from(
+    new Set([...(state.geoData.dutyRoles || []).map((r) => r.duty_name), ...extraDuties])
+  );
+  document.getElementById('geoAssignDutyTypeSelect').innerHTML = roleNames
+    .map((n) => `<option value="${n}">${n}</option>`)
+    .join('');
+
+  document.getElementById('geoAssignReporting').innerHTML = (state.geoData.reportingOfficers || [])
+    .map((o) => `<option value="${o.service_number} (${o.name})">${o.service_number} (${o.name}) — ${o.rank}</option>`)
+    .join('');
+}
+
+document.getElementById('geoAssignRank').addEventListener('change', (e) => {
+  populateGeoAssignDropdowns(e.target.value);
+});
+
+document.getElementById('geoAssignBeat').addEventListener('change', (e) => {
+  const b = state.geoData?.beats.find((x) => x._id === e.target.value);
+  if (b) {
+    document.getElementById('geoAssignLocation').value = b.beat_name;
+    document.getElementById('geoAssignLat').value = b.latitude;
+    document.getElementById('geoAssignLng').value = b.longitude;
+  } else if (state.geoData?.station) {
+    document.getElementById('geoAssignLocation').value = state.geoData.station.station_name;
+    document.getElementById('geoAssignLat').value = state.geoData.station.latitude;
+    document.getElementById('geoAssignLng').value = state.geoData.station.longitude;
+  }
+});
+
 document.getElementById('openGeoAssignBtn').addEventListener('click', () => {
   if (!state.geoData) return;
-  document.getElementById('geoAssignBeat').innerHTML = state.geoData.beats
-    .filter((b) => b.status === 'ACTIVE')
-    .map((b) => `<option value="${b._id}">${b.beat_code} — ${b.beat_name}</option>`)
-    .join('');
-  document.getElementById('geoAssignOfficer').innerHTML = state.geoData.eligiblePersonnel
-    .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.designation}</option>`)
-    .join('');
+  initGeoAssignModalBase();
+  document.getElementById('geoAssignModalTitle').textContent = 'Allocate Geographical Duty';
+  document.getElementById('editGeoAssignId').value = '';
+  document.getElementById('geoAssignRank').value = '';
+  populateGeoAssignDropdowns('');
   const todayStr = formatDate(new Date());
   document.getElementById('geoAssignStart').value = todayStr;
   document.getElementById('geoAssignEnd').value = todayStr;
-  document.getElementById('geoAssignLocation').value = '';
-  document.getElementById('geoAssignDutyType').value = '';
+  document.getElementById('geoAssignStartTime').value = '08:00';
+  document.getElementById('geoAssignEndTime').value = '20:00';
+  document.getElementById('geoAssignLocation').value = state.geoData.station.station_name;
+  document.getElementById('geoAssignLat').value = state.geoData.station.latitude;
+  document.getElementById('geoAssignLng').value = state.geoData.station.longitude;
+  document.getElementById('geoAssignInstructions').value = '';
+  document.getElementById('geoAssignPublish').checked = true;
   document.getElementById('geoAssignError').textContent = '';
   document.getElementById('geoAssignModal').classList.remove('hidden');
 });
+
+window.openEditGeoAssign = (id) => {
+  const a = state.geoData?.assignments.find((x) => x._id === id);
+  if (!a) return;
+  initGeoAssignModalBase();
+  document.getElementById('geoAssignModalTitle').textContent = `Edit Assignment #${a.geo_assignment_id}`;
+  document.getElementById('editGeoAssignId').value = a._id;
+  document.getElementById('geoAssignRank').value = a.designation;
+  populateGeoAssignDropdowns(a.designation, a.personnel_id?._id || a.personnel_id);
+  document.getElementById('geoAssignBeat').value = a.beat_id?._id || '';
+  document.getElementById('geoAssignLocation').value = a.specific_location;
+  document.getElementById('geoAssignLat').value = a.latitude || state.geoData.station.latitude;
+  document.getElementById('geoAssignLng').value = a.longitude || state.geoData.station.longitude;
+  document.getElementById('geoAssignShift').value = a.shift;
+  document.getElementById('geoAssignDutyTypeSelect').value = a.duty_type;
+  document.getElementById('geoAssignStart').value = formatDate(a.start_date);
+  document.getElementById('geoAssignEnd').value = formatDate(a.end_date);
+  document.getElementById('geoAssignStartTime').value = a.start_time || '08:00';
+  document.getElementById('geoAssignEndTime').value = a.end_time || '20:00';
+  document.getElementById('geoAssignReporting').value = a.reporting_officer || '';
+  document.getElementById('geoAssignInstructions').value = a.instructions || '';
+  document.getElementById('geoAssignPublish').checked = Boolean(a.published);
+  document.getElementById('geoAssignError').textContent = '';
+  document.getElementById('geoAssignModal').classList.remove('hidden');
+};
 
 document.getElementById('geoAssignForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errEl = document.getElementById('geoAssignError');
   errEl.textContent = '';
+  const editId = document.getElementById('editGeoAssignId').value;
+  const payload = {
+    stationId: document.getElementById('geoAssignStation').value || null,
+    beatId: document.getElementById('geoAssignBeat').value || null,
+    personnelId: document.getElementById('geoAssignOfficer').value,
+    specific_location: document.getElementById('geoAssignLocation').value.trim(),
+    latitude: Number(document.getElementById('geoAssignLat').value),
+    longitude: Number(document.getElementById('geoAssignLng').value),
+    shift: document.getElementById('geoAssignShift').value,
+    duty_type: document.getElementById('geoAssignDutyTypeSelect').value,
+    start_date: document.getElementById('geoAssignStart').value,
+    end_date: document.getElementById('geoAssignEnd').value,
+    start_time: document.getElementById('geoAssignStartTime').value,
+    end_time: document.getElementById('geoAssignEndTime').value,
+    reporting_officer: document.getElementById('geoAssignReporting').value,
+    instructions: document.getElementById('geoAssignInstructions').value.trim(),
+    published: document.getElementById('geoAssignPublish').checked,
+  };
   try {
-    await apiFetch('/api/geo/assignments', {
-      method: 'POST',
-      body: JSON.stringify({
-        beatId: document.getElementById('geoAssignBeat').value,
-        personnelId: document.getElementById('geoAssignOfficer').value,
-        specific_location: document.getElementById('geoAssignLocation').value.trim(),
-        shift: document.getElementById('geoAssignShift').value,
-        duty_type: document.getElementById('geoAssignDutyType').value.trim(),
-        start_date: document.getElementById('geoAssignStart').value,
-        end_date: document.getElementById('geoAssignEnd').value,
-      }),
-    });
+    if (editId) {
+      await apiFetch(`/api/geo/assignments/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Geographical duty assignment updated.');
+    } else {
+      await apiFetch('/api/geo/assignments', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Geographical duty allocated.');
+    }
     document.getElementById('geoAssignModal').classList.add('hidden');
-    showToast('Geographical personnel assignment saved.');
     await loadGeoPortal();
   } catch (err) {
     errEl.textContent = err.message;
