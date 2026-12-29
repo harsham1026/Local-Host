@@ -18,6 +18,7 @@ const SalaryProfile = require('./SalaryProfile');
 const PayrollRecord = require('./PayrollRecord');
 const TransferOrder = require('./TransferOrder');
 const PostingHistory = require('./PostingHistory');
+const SpecialEvent = require('./SpecialEvent');
 
 module.exports = {
   PoliceStation,
@@ -40,4 +41,5 @@ module.exports = {
   PayrollRecord,
   TransferOrder,
   PostingHistory,
+  SpecialEvent,
 };
