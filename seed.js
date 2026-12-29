@@ -26,8 +26,8 @@ const RANK_DEFINITIONS = [
   { rank_id: 2, abbreviation: 'SI',  rank_name: 'Sub-Inspector',           hierarchy_level: 2, sanctioned: 3 },
   { rank_id: 3, abbreviation: 'ASI', rank_name: 'Assistant Sub-Inspector', hierarchy_level: 3, sanctioned: 4 },
   { rank_id: 4, abbreviation: 'HC',  rank_name: 'Head Constable',          hierarchy_level: 4, sanctioned: 8 },
-  { rank_id: 5, abbreviation: 'PC',  rank_name: 'Police Constable',        hierarchy_level: 5, sanctioned: 20 },
-  { rank_id: 6, abbreviation: 'WPC', rank_name: 'Woman Police Constable',  hierarchy_level: 5, sanctioned: 4 },
+  { rank_id: 5, abbreviation: 'PC',  rank_name: 'Police Constable',        hierarchy_level: 5, sanctioned: 12 },
+  { rank_id: 6, abbreviation: 'WPC', rank_name: 'Woman Police Constable',  hierarchy_level: 5, sanctioned: 12 },
 ];
 
 const DUTY_ROLES_SEED = [
@@ -133,8 +133,10 @@ async function seedDatabase(force = true) {
 
     for (let i = 1; i <= def.sanctioned; i++) {
       const idx = nextPersonnelId;
+      const isWomanHC = def.abbreviation === 'HC' && i >= def.sanctioned - 1;
+      const itemGender = isWomanHC ? 'Female' : gender;
       const firstName =
-        gender === 'Female'
+        itemGender === 'Female'
           ? FEMALE_FIRST[(i - 1) % FEMALE_FIRST.length]
           : MALE_FIRST[(idx - 1) % MALE_FIRST.length];
       const lastName = LAST_NAMES[(idx * 3 + i) % LAST_NAMES.length];
@@ -178,7 +180,7 @@ async function seedDatabase(force = true) {
         name: fullName,
         rank_id: rankDoc._id,
         station_id: station._id,
-        gender,
+        gender: itemGender,
         date_of_birth: dob,
         department: i % 4 === 0 ? 'Crime & Investigation' : i % 3 === 0 ? 'Traffic & Beat Patrol' : 'Law & Order',
         police_station_name: 'Vinobhanagara Police Station',

@@ -35,6 +35,14 @@ const dutyAssignmentSchema = new mongoose.Schema(
     },
     allocation_reason: { type: String, required: true },
     override_reason: { type: String, default: null },
+    assigned_location: { type: String, default: '' },
+    assigned_lat: { type: Number, default: null },
+    assigned_lng: { type: Number, default: null },
+    check_in_lat: { type: Number, default: null },
+    check_in_lng: { type: Number, default: null },
+    check_in_time: { type: Date, default: null },
+    distance_meters: { type: Number, default: null },
+    within_station_limit: { type: Boolean, default: null },
   },
   { collection: 'duty_assignments', timestamps: true }
 );

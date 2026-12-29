@@ -442,6 +442,28 @@
               </div>
             </div>
           </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div class="card-title">District-Wide Station Overview (33 Stations &middot; 10 Circles)</div>
+            </div>
+            <div class="table-wrap" style="max-height:320px; overflow-y:auto;">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Station ID</th>
+                    <th>Station Name</th>
+                    <th>Circle</th>
+                    <th>In-Charge</th>
+                    <th>Sanctioned</th>
+                    <th>Available</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="spDistrictStationsBody"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- 1.2 Personnel Management & Service Register -->
@@ -1006,15 +1028,23 @@
                 </div>
               </div>
               <div class="toolbar">
+                <select id="rosterPeriodSelect" style="width:auto; padding:5px 8px; font-size:12px;">
+                  <option value="DAILY">Daily</option>
+                  <option value="WEEKLY" selected>Weekly (Sun–Sat)</option>
+                  <option value="MONTHLY">Monthly</option>
+                </select>
                 <input type="date" id="rosterDateInput" class="toolbar-date" />
                 <button id="openHeadAssignBtn" type="button" class="btn btn-primary btn-sm">+ Assign Duty</button>
                 <button id="generateRosterBtn" class="btn btn-secondary btn-sm">Generate Roster</button>
                 <button id="submitCpiRosterBtn" class="btn btn-secondary btn-sm hidden">Submit to CPI-1</button>
                 <button id="approveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
                 <button id="publishRosterBtn" class="btn btn-secondary btn-sm hidden">Publish</button>
+                <button id="exportRosterCsvBtn" type="button" class="btn btn-secondary btn-sm">Export CSV</button>
                 <button id="printRosterBtn" class="btn btn-secondary btn-sm">Print</button>
               </div>
             </div>
+
+            <div id="rosterThresholdBanner" class="hidden" style="margin:0 0 12px; padding:10px 14px; border-radius:2px; font-size:12.5px; font-weight:600;"></div>
 
             <div class="table-wrap">
               <table class="tabular">
@@ -2358,6 +2388,9 @@
         <button type="button" class="modal-close" data-close="headAssignModal">&times;</button>
       </div>
       <div class="modal-body">
+        <div id="headAssignLimitBadge" class="drawer-meta-box tabular" style="margin-bottom:12px;">
+          Station Limit: Loading...
+        </div>
         <div class="form-group">
           <label for="headAssignRoleSelect">Duty / Work</label>
           <select id="headAssignRoleSelect" required></select>
@@ -2373,6 +2406,21 @@
             <option value="NIGHT">NIGHT</option>
             <option value="GENERAL">GENERAL</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label for="headAssignLocationInput">Duty Location / Beat (Within Station Limit)</label>
+          <input type="text" id="headAssignLocationInput" placeholder="e.g. Beat 1, Main Gate, Bus Stand" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; margin-bottom:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="headAssignLatInput">Latitude (Optional)</label>
+            <input type="text" id="headAssignLatInput" class="tabular" placeholder="13.9299" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="headAssignLngInput">Longitude (Optional)</label>
+            <input type="text" id="headAssignLngInput" class="tabular" placeholder="75.5681" />
+          </div>
+          <button type="button" id="useStationCenterBtn" class="btn btn-secondary btn-sm">Use Station Center</button>
         </div>
         <div class="form-group">
           <label for="headAssignNoteInput">Instructions / Note (Optional)</label>

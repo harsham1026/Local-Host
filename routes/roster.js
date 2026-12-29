@@ -11,8 +11,9 @@ const {
   AuditLog,
 } = require('../models');
 const { generateSmartRoster, getEligibleRanksForRole } = require('../services/rosterEngine');
-const { UNAVAILABLE_TYPES } = require('../services/strengthService');
+const { UNAVAILABLE_TYPES, getMinimumThresholdCheck } = require('../services/strengthService');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { getStationGeo, checkWithinStationLimit } = require('../data/stations');
 
 const router = express.Router();
 
@@ -37,7 +38,10 @@ router.get('/', authenticateToken, async (req, res) => {
       .sort({ assignment_id: 1 })
       .lean();
 
-    res.json({ roster, assignments });
+    const station = await PoliceStation.findOne({ station_id: 1 }).lean();
+    const minimumThresholdCheck = station ? await getMinimumThresholdCheck(station._id, new Date()) : null;
+
+    res.json({ roster, assignments, minimumThresholdCheck });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -85,7 +89,8 @@ router.post(
         .sort({ duty_date: 1, assignment_id: 1 })
         .lean();
 
-      res.status(201).json({ roster, assignments });
+      const minimumThresholdCheck = await getMinimumThresholdCheck(roster.station_id, dutyDate || new Date());
+      res.status(201).json({ roster, assignments, minimumThresholdCheck });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -673,6 +678,11 @@ router.post(
   }
 );
 
+router.get('/station-limits', authenticateToken, (req, res) => {
+  const geo = getStationGeo(req.user.station_code || 'SMG-VNB-01');
+  res.json(geo);
+});
+
 // Head direct duty assignment (adds a new duty slot to the current/selected date roster)
 router.post(
   '/assign',
@@ -680,9 +690,27 @@ router.post(
   authorizeRoles('HRMS', 'SP', 'CSI', 'CPI', 'SI'),
   async (req, res) => {
     try {
-      const { dutyRoleId, personnelId, shift, dutyDate, reason } = req.body;
+      const { dutyRoleId, personnelId, shift, dutyDate, reason, locationName, lat, lng } = req.body;
       if (!dutyRoleId || !personnelId) {
         return res.status(400).json({ error: 'Duty Role and Officer must be selected.' });
+      }
+
+      const stationCode = req.user.station_code || 'SMG-VNB-01';
+      let parsedLat = null;
+      let parsedLng = null;
+      if (lat !== undefined && lat !== null && lat !== '' && lng !== undefined && lng !== null && lng !== '') {
+        parsedLat = Number(lat);
+        parsedLng = Number(lng);
+        if (Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
+          return res.status(400).json({ error: 'Latitude and Longitude must be valid numbers.' });
+        }
+        const limitCheck = checkWithinStationLimit(stationCode, parsedLat, parsedLng);
+        if (!limitCheck.withinLimit) {
+          return res.status(400).json({
+            error: `Location (${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)}) is ${limitCheck.distanceMeters}m from ${limitCheck.stationName}, exceeding the ${limitCheck.radiusMeters}m station limit.`,
+            limitCheck,
+          });
+        }
       }
 
       const [role, officer] = await Promise.all([
@@ -714,6 +742,7 @@ router.post(
       const lastAssign = await DutyAssignment.findOne().sort({ assignment_id: -1 });
       const nextId = lastAssign ? lastAssign.assignment_id + 1 : 1;
       const finalShift = shift || role.default_shift || 'DAY';
+      const finalLocation = (locationName && locationName.trim()) || `${req.user.station_name || 'Station'} Jurisdiction`;
       const finalReason = (reason && reason.trim()) || `Directly assigned by ${req.user.service_number} (${req.user.role})`;
 
       const assignment = await DutyAssignment.create({
@@ -724,7 +753,10 @@ router.post(
         duty_date: targetDate,
         shift: finalShift,
         assignment_status: 'ASSIGNED',
-        allocation_reason: `HEAD ASSIGNMENT by ${req.user.service_number} (${req.user.role}): ${officer.service_number} (${officer.name}) assigned to ${role.duty_name} (${finalShift}). ${finalReason}`,
+        assigned_location: finalLocation,
+        assigned_lat: parsedLat,
+        assigned_lng: parsedLng,
+        allocation_reason: `HEAD ASSIGNMENT by ${req.user.service_number} (${req.user.role}): ${officer.service_number} (${officer.name}) assigned to ${role.duty_name} (${finalShift}) at ${finalLocation}. ${finalReason}`,
       });
 
       await AuditLog.create({
@@ -738,10 +770,13 @@ router.post(
           duty_role: role.duty_name,
           shift: finalShift,
           officer: officer.service_number,
+          assigned_location: finalLocation,
+          assigned_lat: parsedLat,
+          assigned_lng: parsedLng,
         },
       });
 
-      res.status(201).json({ message: 'Duty assigned to officer.', assignment });
+      res.status(201).json({ message: 'Duty assigned to officer within station limit.', assignment });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

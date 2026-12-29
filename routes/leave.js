@@ -7,7 +7,7 @@ const {
   PoliceStation,
   AuditLog,
 } = require('../models');
-const { recalculateStationStrengths } = require('../services/strengthService');
+const { recalculateStationStrengths, getMinimumThresholdCheck } = require('../services/strengthService');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 
 const router = express.Router();
@@ -247,6 +247,7 @@ router.post(
       leaveReq.rejection_reason = decision === 'REJECTED' ? rejection_reason.trim() : '';
       await leaveReq.save();
 
+      let thresholdWarning = null;
       if (decision === 'APPROVED') {
         const lastAv = await Availability.findOne().sort({ availability_id: -1 });
         const nextAvId = lastAv ? lastAv.availability_id + 1 : 1;
@@ -264,6 +265,10 @@ router.post(
         const station = await PoliceStation.findOne({ station_id: 1 });
         if (station) {
           await recalculateStationStrengths(station._id, new Date());
+          const check = await getMinimumThresholdCheck(station._id, new Date());
+          if (check.shortfalls.length > 0) {
+            thresholdWarning = check;
+          }
         }
       }
 
@@ -284,7 +289,7 @@ router.post(
         },
       });
 
-      res.json({ message: `Leave request ${decision.toLowerCase()}.`, leaveReq });
+      res.json({ message: `Leave request ${decision.toLowerCase()}.`, leaveReq, thresholdWarning });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

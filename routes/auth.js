@@ -136,6 +136,7 @@ router.post('/login', async (req, res) => {
       account_status: user.account_status || 'ACTIVE',
       token_version: user.token_version || 0,
       last_login: user.last_login,
+      is_station_login: Boolean(detected.isDistrictPortalAuth),
     };
 
     const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: '12h' });

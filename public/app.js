@@ -803,7 +803,15 @@ function enterWorkspace() {
 
   const groupKey = getRoleGroup(state.user.role);
   const config = ROLE_NAV_CONFIG[groupKey];
-  state.activeTabs = config.tabs;
+  const isStationLogin = Boolean(
+    state.user?.is_station_login ||
+      /^(SMG|BDV|SGR|SKP|TTH|CPI-CITY|CPI-CIR|SHO-|HEAD-)/i.test(state.user?.service_number || '')
+  );
+  const tabsToShow = isStationLogin ? config.tabs.filter((t) => t.id !== 'my-profile') : config.tabs;
+  state.activeTabs = tabsToShow;
+
+  document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', isStationLogin);
+  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', isStationLogin);
 
   const todayStr = formatDate(new Date());
   const curDateEl = document.getElementById('currentDateBadge');
@@ -824,7 +832,7 @@ function enterWorkspace() {
   document.getElementById('siLeaveEnd').value = todayStr;
 
   const nav = document.getElementById('sidebarNav');
-  nav.innerHTML = config.tabs
+  nav.innerHTML = tabsToShow
     .map(
       (t, idx) =>
         `<button class="gov-role-tab ${idx === 0 ? 'active' : ''}" data-tab="${t.id}">
@@ -840,8 +848,10 @@ function enterWorkspace() {
     });
   });
 
-  switchTab(config.tabs[0].id, config.tabs[0].label);
-  refreshTopbarProfileAvatar();
+  switchTab(tabsToShow[0].id, tabsToShow[0].label);
+  if (!isStationLogin) {
+    refreshTopbarProfileAvatar();
+  }
 }
 
 function renderAvatarHtml(photo, name, cls = 'personnel-avatar-sm') {
@@ -1185,6 +1195,25 @@ async function loadHrmsOverview() {
       `
       )
       .join('');
+
+    const distBody = document.getElementById('spDistrictStationsBody');
+    if (distBody && data.districtStations) {
+      distBody.innerHTML = data.districtStations
+        .map(
+          (s) => `
+          <tr>
+            <td><strong>${s.stationCode}</strong></td>
+            <td>${s.name}</td>
+            <td>${s.circleName}</td>
+            <td>${s.inChargeRank}</td>
+            <td>${s.sanctioned}</td>
+            <td>${s.available}</td>
+            <td><span class="pill ${s.status === 'LIVE DB' ? 'pill-green' : 'pill-slate'}">${s.status}</span></td>
+          </tr>
+        `
+        )
+        .join('');
+    }
   } catch (err) {
     showToast(err.message, true);
   }
@@ -2070,7 +2099,10 @@ async function renderKannadaDutySheet(containerId) {
           <h3>Official Station Daily Duty Register (Kannada Format)</h3>
           <p>${stationName} (${stationCode}) &bull; Date: ${todayStr}</p>
         </div>
-        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Print Official Duty Sheet</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" onclick="exportDutyCsv()" class="btn btn-secondary btn-sm">Download CSV</button>
+          <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Print Official Duty Sheet</button>
+        </div>
       </div>
 
       <div class="ks-reg-sheet tabular">
@@ -2603,11 +2635,37 @@ async function loadRoster() {
     const data = await apiFetch('/api/roster');
     state.currentRoster = data.roster;
     state.assignments = data.assignments;
+    state.minimumThresholdCheck = data.minimumThresholdCheck || null;
     renderRoster();
   } catch (err) {
     showToast(err.message, true);
   }
 }
+
+window.exportDutyCsv = () => {
+  const rows = [['Shift', 'Duty', 'Rank', 'Officer', 'Location', 'Status', 'Reason']];
+  (state.assignments || []).forEach((a) => {
+    rows.push([
+      a.shift || '',
+      a.duty_role_id?.duty_name || '',
+      a.duty_role_id?.required_rank || '',
+      a.personnel_id ? `${a.personnel_id.service_number} (${a.personnel_id.name})` : 'UNFILLED',
+      a.assigned_location || '',
+      a.assignment_status || '',
+      (a.allocation_reason || '').replace(/"/g, '""'),
+    ]);
+  });
+  const csv = rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `duty-roster-${formatDate(new Date())}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+document.getElementById('exportRosterCsvBtn')?.addEventListener('click', window.exportDutyCsv);
 
 document.querySelectorAll('#rosterFilterTabs .filter-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2632,9 +2690,27 @@ function renderRoster() {
   pill.textContent = `Roster #${state.currentRoster.roster_id} · ${state.currentRoster.roster_status}`;
   pill.className = `pill ${getPillClass(state.currentRoster.roster_status)}`;
 
+  const bannerEl = document.getElementById('rosterThresholdBanner');
+  if (bannerEl && state.minimumThresholdCheck) {
+    const t = state.minimumThresholdCheck;
+    bannerEl.classList.remove('hidden');
+    if (t.shortfalls && t.shortfalls.length > 0) {
+      bannerEl.style.background = '#fef2f2';
+      bannerEl.style.border = '1px solid #fecaca';
+      bannerEl.style.color = '#991b1b';
+      bannerEl.textContent = `Minimum Available ("Bunda Beku" 4 HC, 6 PC, 3 WPC) Alert: ${t.shortfalls.join(', ')} — Current: ${t.availHC} HC, ${t.availPC} PC, ${t.availWPC} WPC`;
+    } else {
+      bannerEl.style.background = '#f0fdf4';
+      bannerEl.style.border = '1px solid #bbf7d0';
+      bannerEl.style.color = '#166534';
+      bannerEl.textContent = `Minimum Available ("Bunda Beku" 4 HC, 6 PC, 3 WPC) Satisfied: ${t.availHC} HC, ${t.availPC} PC, ${t.availWPC} WPC available.`;
+    }
+  }
+
+  const periodLabel = document.getElementById('rosterPeriodSelect')?.value || 'WEEKLY';
   const sampleDate = state.assignments[0]?.duty_date ? formatDate(state.assignments[0].duty_date) : formatDate(new Date());
   document.getElementById('printRosterMeta').textContent =
-    `Roster #${state.currentRoster.roster_id} | Duty Date: ${sampleDate} | Status: ${state.currentRoster.roster_status}`;
+    `Roster #${state.currentRoster.roster_id} (${periodLabel}) | Duty Date: ${sampleDate} | Status: ${state.currentRoster.roster_status}`;
 
   const filtered = state.assignments.filter((a) => {
     if (state.rosterFilter === 'DAY') return a.shift === 'DAY';
@@ -2646,8 +2722,21 @@ function renderRoster() {
   tbody.innerHTML = filtered.length
     ? filtered
         .map((a) => {
+          const locLine = a.assigned_location
+            ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Post: ${a.assigned_location}</div>`
+            : '';
+          let trackBadge = '';
+          if (a.personnel_id) {
+            if (a.within_station_limit === true) {
+              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-green">On Post &middot; Within Limit (${a.distance_meters ?? 0}m)</span></div>`;
+            } else if (a.within_station_limit === false) {
+              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-rose">Outside Station Limit (${a.distance_meters ?? 0}m)</span></div>`;
+            } else if (a.check_in_time) {
+              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-green">Checked In</span></div>`;
+            }
+          }
           const officerCell = a.personnel_id
-            ? `<strong>${a.personnel_id.service_number} (${a.personnel_id.name})</strong>`
+            ? `<strong>${a.personnel_id.service_number} (${a.personnel_id.name})</strong>${locLine}${trackBadge}`
             : `<span class="pill pill-rose">UNFILLED</span>`;
           return `
             <tr>
@@ -2764,15 +2853,24 @@ document.getElementById('overrideForm').addEventListener('submit', async (e) => 
   }
 });
 
+let activeStationGeo = null;
+
 document.getElementById('openHeadAssignBtn')?.addEventListener('click', async () => {
   try {
-    const [rolesRes, persRes] = await Promise.all([
+    const [rolesRes, persRes, geoRes] = await Promise.all([
       apiFetch('/api/duty-roles'),
       state.personnel.length ? Promise.resolve({ personnel: state.personnel }) : apiFetch('/api/personnel'),
+      apiFetch('/api/roster/station-limits').catch(() => null),
     ]);
     const roles = rolesRes.dutyRoles || [];
     const people = persRes.personnel || [];
     if (!state.personnel.length) state.personnel = people;
+
+    activeStationGeo = geoRes;
+    const badgeEl = document.getElementById('headAssignLimitBadge');
+    if (badgeEl && geoRes) {
+      badgeEl.textContent = `Station Limit: ${geoRes.stationName} (${geoRes.stationCode}) — ${geoRes.radiusMeters}m radius around (${geoRes.centerLat}, ${geoRes.centerLng})`;
+    }
 
     document.getElementById('headAssignRoleSelect').innerHTML = roles
       .map((r) => `<option value="${r._id}" data-shift="${r.default_shift}">${r.duty_name} (${r.required_rank} · ${r.default_shift})</option>`)
@@ -2782,10 +2880,20 @@ document.getElementById('openHeadAssignBtn')?.addEventListener('click', async ()
       .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.availability_status}</option>`)
       .join('');
 
+    document.getElementById('headAssignLocationInput').value = '';
+    document.getElementById('headAssignLatInput').value = geoRes ? String(geoRes.centerLat) : '';
+    document.getElementById('headAssignLngInput').value = geoRes ? String(geoRes.centerLng) : '';
     document.getElementById('headAssignNoteInput').value = '';
     document.getElementById('headAssignModal').classList.remove('hidden');
   } catch (err) {
     showToast(err.message, true);
+  }
+});
+
+document.getElementById('useStationCenterBtn')?.addEventListener('click', () => {
+  if (activeStationGeo) {
+    document.getElementById('headAssignLatInput').value = String(activeStationGeo.centerLat);
+    document.getElementById('headAssignLngInput').value = String(activeStationGeo.centerLng);
   }
 });
 
@@ -2806,11 +2914,14 @@ document.getElementById('headAssignForm')?.addEventListener('submit', async (e) 
         personnelId: document.getElementById('headAssignPersonnelSelect').value,
         shift: document.getElementById('headAssignShiftSelect').value,
         dutyDate: document.getElementById('rosterDateInput')?.value,
+        locationName: document.getElementById('headAssignLocationInput').value.trim(),
+        lat: document.getElementById('headAssignLatInput').value.trim(),
+        lng: document.getElementById('headAssignLngInput').value.trim(),
         reason: document.getElementById('headAssignNoteInput').value.trim(),
       }),
     });
     document.getElementById('headAssignModal').classList.add('hidden');
-    showToast('Duty assigned to officer.');
+    showToast('Duty assigned within station limit.');
     await loadRoster();
   } catch (err) {
     showToast(err.message, true);
@@ -3529,19 +3640,40 @@ async function loadMyPortal() {
 }
 
 document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
-  try {
-    const active = state.myPortalData?.myDuties[0];
-    await apiFetch('/api/operations/check-in', {
-      method: 'POST',
-      body: JSON.stringify({
-        shift: active ? active.shift : 'DAY',
-        location: active ? active.location : 'Vinobhanagara PS',
-      }),
-    });
-    showToast('Checked in to post.');
-    await loadMyPortal();
-  } catch (err) {
-    showToast(err.message, true);
+  const active = state.myPortalData?.myDuties[0];
+  const doCheckIn = async (lat = null, lng = null) => {
+    try {
+      const res = await apiFetch('/api/operations/check-in', {
+        method: 'POST',
+        body: JSON.stringify({
+          shift: active ? active.shift : 'DAY',
+          location: active ? active.location : (state.user?.station_name || 'Station Post'),
+          lat,
+          lng,
+        }),
+      });
+      if (res.limitCheck) {
+        const msg = res.limitCheck.withinLimit
+          ? `Checked in — Within Station Limit (${res.limitCheck.distanceMeters}m)`
+          : `Checked in — Outside Station Limit (${res.limitCheck.distanceMeters}m)`;
+        showToast(msg, !res.limitCheck.withinLimit);
+      } else {
+        showToast('Checked in to post.');
+      }
+      await loadMyPortal();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => doCheckIn(pos.coords.latitude, pos.coords.longitude),
+      () => doCheckIn(null, null),
+      { timeout: 5000 }
+    );
+  } else {
+    await doCheckIn(null, null);
   }
 });
 
