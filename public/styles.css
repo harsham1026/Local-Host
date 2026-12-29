@@ -107,7 +107,7 @@ h1, h2, h3, .card-title {
 }
 
 .gov-container {
-  max-width: 1120px;
+  max-width: 100%;
   width: 100%;
   margin: 0 auto;
   padding: 0 20px;
@@ -1793,8 +1793,8 @@ textarea:focus {
 }
 
 .content {
-  padding: 24px;
-  max-width: 1360px;
+  padding: 20px;
+  max-width: 100%;
   width: 100%;
   margin: 0 auto;
 }
