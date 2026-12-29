@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: police360-backend
+    name: police-hrms-backend
     runtime: node
     plan: free
     buildCommand: npm install
