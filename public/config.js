@@ -1,2 +1,2 @@
-// Default runtime configuration (empty string = same-origin /api/*)
-window.POLICE360_API_BASE = window.POLICE360_API_BASE || '';
+// Auto-generated at build time for Vercel deployment
+window.POLICE360_API_BASE = "";
