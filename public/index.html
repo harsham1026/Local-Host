@@ -1066,6 +1066,24 @@
             <div id="rosterThresholdBanner" class="hidden" style="margin:0 0 12px; padding:10px 14px; border-radius:2px; font-size:12.5px; font-weight:600;"></div>
             <div id="rosterAbsentBanner" class="hidden" style="margin:0 0 12px; padding:10px 14px; border-radius:2px; font-size:12.5px; font-weight:600; background:#fffbeb; border:1px solid #fcd34d; color:#92400e;"></div>
 
+            <!-- Live Police Worker Location Map (SHO / CSI / SI Roster) -->
+            <div id="shoRosterLiveMapCard" class="no-print" style="margin-bottom:16px; padding:12px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc;">
+              <div class="card-header-row" style="margin-bottom:8px;">
+                <div class="card-title">Live Police Worker Location Map</div>
+                <div class="toolbar">
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin:0;">
+                    <input type="checkbox" id="shoLiveWatchToggle" style="width:auto;" />
+                    Auto-Watch Live (10s)
+                  </label>
+                  <button type="button" id="shoRefreshLiveMapBtn" class="btn btn-secondary btn-xs">Refresh Locations</button>
+                </div>
+              </div>
+              <div id="shoLiveWatchStatus" style="font-size:12px; color:#475569; margin-bottom:8px;">
+                Click <strong>Live Location</strong> on any assigned officer below to watch their position on the map.
+              </div>
+              <div id="shoRosterMapContainer" style="height:340px; width:100%; border-radius:6px; border:1px solid #cbd5e1;"></div>
+            </div>
+
             <div class="table-wrap">
               <table class="tabular">
                 <thead>

@@ -1856,31 +1856,30 @@ async function loadHrmsRoster() {
   }
 }
 
-let _hrmsLiveMap = null;
-let _hrmsLiveLayerGroup = null;
-let _hrmsLiveMarkers = new Map();
-let _hrmsLiveTimer = null;
-let _hrmsWatchedAssignmentId = null;
+const _liveMapInstances = new Map();
 
-async function renderHrmsRosterLiveMap(focusAssignmentId = null) {
-  const container = document.getElementById('hrmsRosterMapContainer');
+async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = null) {
+  const container = document.getElementById(containerId);
   if (!container || typeof L === 'undefined') return;
 
-  if (!_hrmsLiveMap) {
-    _hrmsLiveMap = L.map('hrmsRosterMapContainer').setView([13.9299, 75.5681], 14);
+  let inst = _liveMapInstances.get(containerId);
+  if (!inst) {
+    const map = L.map(containerId).setView([13.9299, 75.5681], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
-    }).addTo(_hrmsLiveMap);
-    _hrmsLiveLayerGroup = L.layerGroup().addTo(_hrmsLiveMap);
+    }).addTo(map);
+    const layerGroup = L.layerGroup().addTo(map);
+    inst = { map, layerGroup, markers: new Map(), watchedId: null };
+    _liveMapInstances.set(containerId, inst);
   }
+  if (focusAssignmentId) inst.watchedId = focusAssignmentId;
 
   try {
     const data = await apiFetch('/api/geo/live-locations');
-    _hrmsLiveLayerGroup.clearLayers();
-    _hrmsLiveMarkers.clear();
+    inst.layerGroup.clearLayers();
+    inst.markers.clear();
 
-    // Station marker
     L.circleMarker([data.station.latitude, data.station.longitude], {
       radius: 9,
       color: '#082c50',
@@ -1888,9 +1887,8 @@ async function renderHrmsRosterLiveMap(focusAssignmentId = null) {
       fillOpacity: 0.9,
     })
       .bindPopup(`<strong>${data.station.station_name}</strong><br/>Station HQ`)
-      .addTo(_hrmsLiveLayerGroup);
+      .addTo(inst.layerGroup);
 
-    // Beat markers
     (data.beats || []).forEach((b) => {
       if (b.latitude && b.longitude) {
         L.circle([b.latitude, b.longitude], {
@@ -1901,11 +1899,10 @@ async function renderHrmsRosterLiveMap(focusAssignmentId = null) {
           weight: 1.5,
         })
           .bindPopup(`<strong>${b.beat_name}</strong> (${b.beat_code})`)
-          .addTo(_hrmsLiveLayerGroup);
+          .addTo(inst.layerGroup);
       }
     });
 
-    // Live worker markers
     (data.workers || []).forEach((w) => {
       const color = w.has_live_gps
         ? w.within_station_limit === false
@@ -1929,16 +1926,15 @@ async function renderHrmsRosterLiveMap(focusAssignmentId = null) {
             `Status: ${gpsLabel}<br/>` +
             `Coords: ${Number(w.lat).toFixed(5)}, ${Number(w.lng).toFixed(5)}`
         )
-        .addTo(_hrmsLiveLayerGroup);
-      _hrmsLiveMarkers.set(String(w.assignment_id), { marker, worker: w });
+        .addTo(inst.layerGroup);
+      inst.markers.set(String(w.assignment_id), { marker, worker: w });
     });
 
-    const targetId = focusAssignmentId || _hrmsWatchedAssignmentId;
-    if (targetId && _hrmsLiveMarkers.has(String(targetId))) {
-      const { marker, worker } = _hrmsLiveMarkers.get(String(targetId));
-      _hrmsLiveMap.setView([worker.lat, worker.lng], 16);
+    if (inst.watchedId && inst.markers.has(String(inst.watchedId))) {
+      const { marker, worker } = inst.markers.get(String(inst.watchedId));
+      inst.map.setView([worker.lat, worker.lng], 16);
       marker.openPopup();
-      const statusBar = document.getElementById('hrmsLiveWatchStatus');
+      const statusBar = document.getElementById(statusId);
       if (statusBar) {
         statusBar.innerHTML =
           `Watching <strong>${worker.service_number} (${worker.name})</strong> &mdash; ` +
@@ -1947,16 +1943,27 @@ async function renderHrmsRosterLiveMap(focusAssignmentId = null) {
       }
     }
 
-    setTimeout(() => _hrmsLiveMap?.invalidateSize(), 150);
+    setTimeout(() => inst.map.invalidateSize(), 150);
   } catch (err) {
     // non-fatal
   }
 }
 
+let _hrmsLiveTimer = null;
+let _shoLiveTimer = null;
+
+async function renderHrmsRosterLiveMap(focusAssignmentId = null) {
+  return renderSharedLiveMap('hrmsRosterMapContainer', 'hrmsLiveWatchStatus', focusAssignmentId);
+}
+
 window.watchOfficerLiveLocation = async (assignmentId) => {
-  _hrmsWatchedAssignmentId = assignmentId;
   document.getElementById('hrmsRosterLiveMapCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  await renderHrmsRosterLiveMap(assignmentId);
+  await renderSharedLiveMap('hrmsRosterMapContainer', 'hrmsLiveWatchStatus', assignmentId);
+};
+
+window.watchShoOfficerLiveLocation = async (assignmentId) => {
+  document.getElementById('shoRosterLiveMapCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await renderSharedLiveMap('shoRosterMapContainer', 'shoLiveWatchStatus', assignmentId);
 };
 
 document.getElementById('hrmsRefreshLiveMapBtn')?.addEventListener('click', () => renderHrmsRosterLiveMap());
@@ -1970,6 +1977,24 @@ document.getElementById('hrmsLiveWatchToggle')?.addEventListener('change', (e) =
     _hrmsLiveTimer = setInterval(() => {
       if (!document.getElementById('tab-hrms-roster')?.classList.contains('hidden')) {
         renderHrmsRosterLiveMap();
+      }
+    }, 10000);
+  }
+});
+
+document.getElementById('shoRefreshLiveMapBtn')?.addEventListener('click', () =>
+  renderSharedLiveMap('shoRosterMapContainer', 'shoLiveWatchStatus')
+);
+document.getElementById('shoLiveWatchToggle')?.addEventListener('change', (e) => {
+  if (_shoLiveTimer) {
+    clearInterval(_shoLiveTimer);
+    _shoLiveTimer = null;
+  }
+  if (e.target.checked) {
+    renderSharedLiveMap('shoRosterMapContainer', 'shoLiveWatchStatus');
+    _shoLiveTimer = setInterval(() => {
+      if (!document.getElementById('tab-sho-roster')?.classList.contains('hidden')) {
+        renderSharedLiveMap('shoRosterMapContainer', 'shoLiveWatchStatus');
       }
     }, 10000);
   }
@@ -2907,6 +2932,7 @@ function renderRoster() {
               <td class="no-print">
                 <div class="toolbar">
                   <button class="btn btn-secondary btn-xs" onclick="openWhyDrawer('${a._id}')">Why?</button>
+                  ${a.personnel_id ? `<button class="btn btn-gold btn-xs" onclick="watchShoOfficerLiveLocation('${a._id}')">Live Location</button>` : ''}
                   <button class="btn btn-primary btn-xs" onclick="openEditDutyModal('${a._id}')">Edit</button>
                   <button class="btn ${assignCls} btn-xs" onclick="openOverrideModal('${a._id}')">${assignLabel}</button>
                 </div>
@@ -2916,6 +2942,7 @@ function renderRoster() {
         })
         .join('')
     : '<tr><td colspan="5" class="empty-state">No duty slots match this filter.</td></tr>';
+  renderSharedLiveMap('shoRosterMapContainer', 'shoLiveWatchStatus');
 }
 
 document.getElementById('generateRosterBtn').addEventListener('click', async () => {
