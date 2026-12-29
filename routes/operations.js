@@ -2,6 +2,7 @@ const express = require('express');
 const {
   Personnel,
   DutyAssignment,
+  GeoAssignment,
   Roster,
   Attendance,
   DutyReport,
@@ -75,7 +76,7 @@ router.get(
 
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
-      const [attendances, reports] = await Promise.all([
+      const [attendances, reports, myGeoRaw, myRosterRaw] = await Promise.all([
         Attendance.find({ duty_date: { $gte: todayStart } })
           .populate('personnel_id', 'service_number name')
           .sort({ attendance_id: -1 })
@@ -85,9 +86,51 @@ router.get(
           .sort({ report_id: -1 })
           .limit(20)
           .lean(),
+        GeoAssignment.find({ personnel_id: req.user.id, status: 'PUBLISHED', published: true })
+          .populate('beat_id', 'beat_code beat_name duty_category')
+          .sort({ start_date: -1, geo_assignment_id: -1 })
+          .lean(),
+        DutyAssignment.find({ personnel_id: req.user.id })
+          .populate('duty_role_id')
+          .sort({ duty_date: -1 })
+          .lean(),
       ]);
 
-      res.json({ teamMembers, attendances, reports });
+      const myDuties = [
+        ...myGeoRaw.map((g) => ({
+          assignment_id: `GEO-${g.geo_assignment_id}`,
+          duty_date: g.start_date,
+          shift: g.shift,
+          duty_name: g.duty_type,
+          duty_category: g.duty_category || g.beat_id?.duty_category || 'GEO_ALLOCATION',
+          location: g.specific_location,
+          latitude: g.latitude,
+          longitude: g.longitude,
+          start_time: g.start_time,
+          end_time: g.end_time,
+          timing: `${g.start_time || '08:00'} - ${g.end_time || '20:00'}`,
+          reporting_officer: g.reporting_officer || 'CPI-1 (CPI 1)',
+          instructions: g.instructions || '',
+          assignment_status: g.status,
+        })),
+        ...myRosterRaw.map((a) => {
+          const meta = getRoleMeta(a.duty_role_id?.duty_name);
+          return {
+            assignment_id: a.assignment_id,
+            duty_date: a.duty_date,
+            shift: a.shift,
+            duty_name: a.duty_role_id?.duty_name || '-',
+            duty_category: a.duty_role_id?.duty_category || '-',
+            location: a.duty_role_id?.location || meta.location,
+            timing: meta.timing,
+            reporting_officer: 'CPI-1 (CPI 1)',
+            instructions: '',
+            assignment_status: a.assignment_status,
+          };
+        }),
+      ];
+
+      res.json({ teamMembers, attendances, reports, myDuties });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -187,15 +230,19 @@ router.post(
   }
 );
 
-// PC / WPC Personal Portal
+// PC / WPC / Officer Personal Portal (merges Roster DutyAssignments + Published GeoAssignments)
 router.get('/my-portal', authenticateToken, async (req, res) => {
   try {
-    const [officerDoc, myAssignmentsRaw, latestRoster] = await Promise.all([
+    const [officerDoc, myAssignmentsRaw, myGeoRaw, latestRoster] = await Promise.all([
       Personnel.findById(req.user.id).lean(),
       DutyAssignment.find({ personnel_id: req.user.id })
         .populate('duty_role_id')
         .populate('roster_id', 'roster_id roster_status week_start week_end')
         .sort({ duty_date: -1, assignment_id: -1 })
+        .lean(),
+      GeoAssignment.find({ personnel_id: req.user.id, status: 'PUBLISHED', published: true })
+        .populate('beat_id', 'beat_code beat_name duty_category')
+        .sort({ start_date: -1, geo_assignment_id: -1 })
         .lean(),
       Roster.findOne().sort({ roster_id: -1 }).lean(),
     ]);
@@ -213,8 +260,32 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
       }
     }
 
-    const myDuties = myAssignmentsRaw.map((a) => {
+    const geoDuties = myGeoRaw.map((g) => ({
+      _id: g._id,
+      assignment_id: `GEO-${g.geo_assignment_id}`,
+      roster_id: null,
+      roster_status: 'PUBLISHED',
+      duty_date: g.start_date,
+      end_date: g.end_date,
+      shift: g.shift,
+      duty_name: g.duty_type,
+      duty_category: g.duty_category || g.beat_id?.duty_category || 'GEO_ALLOCATION',
+      start_time: g.start_time || '08:00',
+      end_time: g.end_time || '20:00',
+      timing: `${g.start_time || '08:00'} - ${g.end_time || '20:00'}`,
+      location: g.specific_location,
+      latitude: g.latitude,
+      longitude: g.longitude,
+      supervisor: g.reporting_officer || supervisorByShift[g.shift] || 'CPI-1 (CPI 1)',
+      reporting_officer: g.reporting_officer || supervisorByShift[g.shift] || 'CPI-1 (CPI 1)',
+      instructions: g.instructions || '',
+      assignment_status: g.status,
+      allocation_reason: `Allocated by ${g.assigned_by} at ${g.specific_location}${g.beat_id ? ` (${g.beat_id.beat_code})` : ''}.`,
+    }));
+
+    const rosterDuties = myAssignmentsRaw.map((a) => {
       const meta = getRoleMeta(a.duty_role_id?.duty_name);
+      const [sTime, eTime] = meta.timing.split(' - ');
       return {
         _id: a._id,
         assignment_id: a.assignment_id,
@@ -224,13 +295,19 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
         shift: a.shift,
         duty_name: a.duty_role_id?.duty_name || '-',
         duty_category: a.duty_role_id?.duty_category || '-',
+        start_time: sTime || '08:00',
+        end_time: eTime || '20:00',
         timing: meta.timing,
         location: a.duty_role_id?.location || meta.location,
         supervisor: supervisorByShift[a.shift] || 'HC 1 / ASI 1',
+        reporting_officer: supervisorByShift[a.shift] || 'HC 1 / ASI 1',
+        instructions: '',
         assignment_status: a.assignment_status,
         allocation_reason: a.allocation_reason,
       };
     });
+
+    const myDuties = [...geoDuties, ...rosterDuties];
 
     const [myLeaves, myAttendances, recentLogs] = await Promise.all([
       LeaveRequest.find({ personnel_id: req.user.id })
@@ -362,34 +439,57 @@ router.get(
         (a) => a.personnel_id && a.personnel_id._id.toString() === req.user.id
       );
 
-      const myDutiesRaw = await DutyAssignment.find({ personnel_id: req.user.id })
-        .populate('duty_role_id')
-        .populate('roster_id', 'roster_id roster_status')
-        .sort({ duty_date: -1, assignment_id: -1 })
-        .lean();
+      const [myDutiesRaw, myGeoRaw] = await Promise.all([
+        DutyAssignment.find({ personnel_id: req.user.id })
+          .populate('duty_role_id')
+          .populate('roster_id', 'roster_id roster_status')
+          .sort({ duty_date: -1, assignment_id: -1 })
+          .lean(),
+        GeoAssignment.find({ personnel_id: req.user.id, status: 'PUBLISHED', published: true })
+          .populate('beat_id', 'beat_code beat_name duty_category')
+          .sort({ start_date: -1, geo_assignment_id: -1 })
+          .lean(),
+      ]);
 
-      const myDuties = myDutiesRaw.map((a) => {
-        const meta = getRoleMeta(a.duty_role_id?.duty_name);
-        return {
-          assignment_id: a.assignment_id,
-          duty_date: a.duty_date,
-          shift: a.shift,
-          duty_name: a.duty_role_id?.duty_name || '-',
-          location: a.duty_role_id?.location || meta.location,
-          timing: meta.timing,
-          assignment_status: a.assignment_status,
-        };
-      });
+      const myDuties = [
+        ...myGeoRaw.map((g) => ({
+          assignment_id: `GEO-${g.geo_assignment_id}`,
+          duty_date: g.start_date,
+          shift: g.shift,
+          duty_name: g.duty_type,
+          duty_category: g.duty_category || g.beat_id?.duty_category || 'GEO_ALLOCATION',
+          location: g.specific_location,
+          latitude: g.latitude,
+          longitude: g.longitude,
+          timing: `${g.start_time || '08:00'} - ${g.end_time || '20:00'}`,
+          reporting_officer: g.reporting_officer || 'CPI-1 (CPI 1)',
+          instructions: g.instructions || '',
+          assignment_status: g.status,
+        })),
+        ...myDutiesRaw.map((a) => {
+          const meta = getRoleMeta(a.duty_role_id?.duty_name);
+          return {
+            assignment_id: a.assignment_id,
+            duty_date: a.duty_date,
+            shift: a.shift,
+            duty_name: a.duty_role_id?.duty_name || '-',
+            duty_category: a.duty_role_id?.duty_category || '-',
+            location: a.duty_role_id?.location || meta.location,
+            timing: meta.timing,
+            reporting_officer: 'CPI-1 (CPI 1)',
+            instructions: '',
+            assignment_status: a.assignment_status,
+          };
+        }),
+      ];
 
-      const myActiveShift = myShiftAssignments[0]
+      const myActiveShift = myDuties[0]
         ? {
-            duty_name: myShiftAssignments[0].duty_role_id?.duty_name || '-',
-            shift: myShiftAssignments[0].shift,
-            location:
-              myShiftAssignments[0].duty_role_id?.location ||
-              getRoleMeta(myShiftAssignments[0].duty_role_id?.duty_name).location,
-            timing: getRoleMeta(myShiftAssignments[0].duty_role_id?.duty_name).timing,
-            status: myShiftAssignments[0].assignment_status,
+            duty_name: myDuties[0].duty_name,
+            shift: myDuties[0].shift,
+            location: myDuties[0].location,
+            timing: myDuties[0].timing,
+            status: myDuties[0].assignment_status,
           }
         : null;
 

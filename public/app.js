@@ -33,6 +33,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'hrms-leave', label: 'Leave & Attendance Console', icon: 'calendar' },
       { id: 'hrms-roster', label: 'Duty & Roster Oversight', icon: 'shield' },
       { id: 'hrms-documents', label: 'Document & File Tracking', icon: 'file' },
+      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
       { id: 'hrms-audit', label: 'Reports & Audit Trail', icon: 'chart' },
     ],
   },
@@ -43,6 +44,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'sho-leave', label: 'Leave & Availability', icon: 'calendar' },
       { id: 'sho-requirements', label: 'Duty Requirements', icon: 'sliders' },
       { id: 'sho-roster', label: 'Smart Roster Generation', icon: 'shield' },
+      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
       { id: 'sho-audit', label: 'Approval & Audit', icon: 'file' },
     ],
   },
@@ -54,6 +56,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'sho-leave', label: 'Leave & Availability', icon: 'calendar' },
       { id: 'sho-requirements', label: 'Duty Requirements', icon: 'sliders' },
       { id: 'sho-roster', label: 'Smart Roster & Explainability', icon: 'shield' },
+      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
       { id: 'sho-audit', label: 'Approval, Print & Reports', icon: 'file' },
       { id: 'si-myduties', label: 'My Duties', icon: 'pin' },
     ],
@@ -66,6 +69,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'team-attendance', label: 'Attendance Monitoring', icon: 'check' },
       { id: 'team-reports', label: 'Duty Completion Reports', icon: 'file' },
       { id: 'team-leaves', label: 'Leave Approvals & My Leave', icon: 'calendar' },
+      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
     ],
   },
   HC: {
@@ -77,6 +81,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'hc-attendance', label: 'Attendance & Check-In', icon: 'check' },
       { id: 'hc-reports', label: 'Completion & Handover', icon: 'file' },
       { id: 'hc-myduties', label: 'My Duties & Leave', icon: 'pin' },
+      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
       { id: 'hc-notifications', label: 'Notifications', icon: 'bell' },
     ],
   },
@@ -86,6 +91,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'my-overview', label: 'My Shift Overview', icon: 'grid' },
       { id: 'my-roster', label: 'My Duty Roster', icon: 'calendar' },
       { id: 'my-location', label: 'Duty Location & Timings', icon: 'pin' },
+      { id: 'geo-map', label: 'My Beat Map (GIS)', icon: 'pin' },
       { id: 'my-leave', label: 'Leave Requests', icon: 'file' },
       { id: 'my-attendance', label: 'Attendance', icon: 'check' },
       { id: 'my-notifications', label: 'Notifications', icon: 'bell' },
@@ -166,10 +172,6 @@ const HERO_SLIDES_I18N = {
       tagline: 'Service to the Public &ndash; Commitment to Safety',
     },
     {
-      title: 'VINOBHANAGARA<br/>POLICE STATION',
-      tagline: 'POLICE360 HRMS &amp; Explainable Smart Duty Roster',
-    },
-    {
       title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
       tagline: 'Transparent Manpower &amp; Shift Management Portal',
     },
@@ -178,10 +180,6 @@ const HERO_SLIDES_I18N = {
     {
       title: 'ಶಿವಮೊಗ್ಗ<br/>ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
       tagline: 'ಜನಸೇವೆ &ndash; ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
-    },
-    {
-      title: 'ವಿನೋಬನಗರ<br/>ಪೊಲೀಸ್ ಠಾಣೆ',
-      tagline: 'POLICE360 HRMS &amp; ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
     },
     {
       title: 'ಶಿಸ್ತು ಮತ್ತು<br/>ಸಾರ್ವಜನಿಕ ವಿಶ್ವಾಸ',
@@ -229,29 +227,35 @@ document.querySelectorAll('#heroDots .hero-dot').forEach((dot) => {
 const loginError = document.getElementById('loginError');
 const loginInfoMsg = document.getElementById('loginInfoMsg');
 const passwordInput = document.getElementById('password');
-const rememberMeCheckbox = document.getElementById('rememberMe');
 const userIdInput = document.getElementById('userId');
+const securityCodeInput = document.getElementById('securityCodeInput');
+const securityCodeBox = document.getElementById('securityCodeBox');
 
-const savedRememberedId = localStorage.getItem('police360_remember_id');
-if (savedRememberedId) {
-  userIdInput.value = savedRememberedId;
-  rememberMeCheckbox.checked = true;
+function generateSecurityCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
 }
 
-document.getElementById('togglePasswordBtn').addEventListener('click', () => {
+let activeSecurityCode = generateSecurityCode();
+if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+
+document.getElementById('refreshCodeBtn')?.addEventListener('click', () => {
+  activeSecurityCode = generateSecurityCode();
+  if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+  if (securityCodeInput) securityCodeInput.value = '';
+});
+
+const savedRememberedId = localStorage.getItem('police360_remember_id');
+if (savedRememberedId && userIdInput) {
+  userIdInput.value = savedRememberedId;
+}
+
+document.getElementById('togglePasswordBtn')?.addEventListener('click', () => {
   passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
-});
-
-document.getElementById('loginResetBtn').addEventListener('click', () => {
-  loginError.textContent = '';
-  loginInfoMsg.classList.add('hidden');
-  loginInfoMsg.textContent = '';
-});
-
-document.getElementById('forgotPwdLink').addEventListener('click', (e) => {
-  e.preventDefault();
-  loginInfoMsg.textContent = 'For password reset, please contact your Station Writer, CPI-1, or District HRMS Administrator.';
-  loginInfoMsg.classList.remove('hidden');
 });
 
 // Accessibility font-size controls (A-, A, A+) synced across public portal & workspace
@@ -303,13 +307,13 @@ const GOV_I18N = {
     navContact: 'Contact & Helplines',
     loginBtn: 'Login',
     heroNotices: 'Announcements & Notices',
-    announcementsHeading: 'LATEST ANNOUNCEMENTS',
-    noticesHeading: 'IMPORTANT NOTICES',
-    heading: 'LOGIN',
-    userId: 'Service Number / User ID',
+    announcementsHeading: 'DEPARTMENT ANNOUNCEMENTS',
+    noticesHeading: 'DEPARTMENT CIRCULARS',
+    heading: 'Login',
+    userId: 'Assigned Station / CPI ID',
     password: 'Password',
     remember: 'Remember Me',
-    login: 'Login',
+    login: 'Sign in',
     reset: 'Reset',
     signOut: 'Sign Out',
   },
@@ -323,13 +327,13 @@ const GOV_I18N = {
     navContact: 'ಸಂಪರ್ಕ ಮತ್ತು ಸಹಾಯವಾಣಿ',
     loginBtn: 'ಲಾಗಿನ್',
     heroNotices: 'ಪ್ರಕಟಣೆಗಳು ಮತ್ತು ಸೂಚನೆಗಳು',
-    announcementsHeading: 'ಇತ್ತೀಚಿನ ಪ್ರಕಟಣೆಗಳು',
-    noticesHeading: 'ಪ್ರಮುಖ ಸೂಚನೆಗಳು',
+    announcementsHeading: 'ಇಲಾಖಾ ಪ್ರಕಟಣೆಗಳು',
+    noticesHeading: 'ಇಲಾಖಾ ಸುತ್ತೋಲೆಗಳು',
     heading: 'ಲಾಗಿನ್',
-    userId: 'ಸೇವಾ ಸಂಖ್ಯೆ / ಬಳಕೆದಾರ ಐಡಿ',
+    userId: 'ನಿಯೋಜಿತ ಠಾಣೆ / CPI ಐಡಿ',
     password: 'ಪಾಸ್‌ವರ್ಡ್',
     remember: 'ನನ್ನನ್ನು ನೆನಪಿಡಿ',
-    login: 'ಲಾಗಿನ್',
+    login: 'ಸೈನ್ ಇನ್',
     reset: 'ಮರುಹೊಂದಿಸಿ',
     signOut: 'ಲಾಗ್ ಔಟ್',
   },
@@ -384,26 +388,38 @@ const KN_PHRASES = {
   'District Police Organisation and Key Officials.': 'ಜಿಲ್ಲಾ ಪೊಲೀಸ್ ಸಂಘಟನೆ ಮತ್ತು ಪ್ರಮುಖ ಅಧಿಕಾರಿಗಳು.',
   'POLICE STATIONS': 'ಪೊಲೀಸ್ ಠಾಣೆಗಳು',
   'List of Police Stations in Shivamogga District.': 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲೆಯ ಪೊಲೀಸ್ ಠಾಣೆಗಳ ಪಟ್ಟಿ.',
-  'CITIZEN SERVICES': 'ನಾಗರಿಕ ಸೇವೆಗಳು',
-  'Online Services, Complaints and Public Information.': 'ಆನ್‌ಲೈನ್ ಸೇವೆಗಳು, ದೂರುಗಳು ಮತ್ತು ಸಾರ್ವಜನಿಕ ಮಾಹಿತಿ.',
+  'DUTY ROSTER & SHIFTS': 'ಕರ್ತವ್ಯ ರೋಸ್ಟರ್ ಮತ್ತು ಪಾಳಿಗಳು',
+  'Fair Shift Allocation, Night Rotation and Beat Duties.': 'ನ್ಯಾಯಯುತ ಪಾಳಿ ಹಂಚಿಕೆ, ರಾತ್ರಿ ಸರದಿ ಮತ್ತು ಬೀಟ್ ಕರ್ತವ್ಯಗಳು.',
   'ANNOUNCEMENTS': 'ಪ್ರಕಟಣೆಗಳು',
   'Latest Updates and Department Information.': 'ಇತ್ತೀಚಿನ ಮಾಹಿತಿ ಮತ್ತು ಇಲಾಖಾ ವಿವರಗಳು.',
   'IMPORTANT NOTICES': 'ಪ್ರಮುಖ ಸೂಚನೆಗಳು',
-  'Circulars, Advisories and Public Alerts.': 'ಸುತ್ತೋಲೆಗಳು, ಸಲಹೆಗಳು ಮತ್ತು ಸಾರ್ವಜನಿಕ ಎಚ್ಚರಿಕೆಗಳು.',
-  'LATEST ANNOUNCEMENTS': 'ಇತ್ತೀಚಿನ ಪ್ರಕಟಣೆಗಳು',
+  'Circulars, Advisories and Public Alerts.': 'ಸುತ್ತೋಲೆಗಳು, ಸಲಹೆಗಳು ಮತ್ತು ಎಚ್ಚರಿಕೆಗಳು.',
+  'DEPARTMENT ANNOUNCEMENTS': 'ಇಲಾಖಾ ಪ್ರಕಟಣೆಗಳು',
+  'DEPARTMENT CIRCULARS': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆಗಳು',
   'View All →': 'ಎಲ್ಲಾ ನೋಡಿ →',
   'NEW': 'ಹೊಸದು',
   'District Police – Training Programme Schedule': 'ಜಿಲ್ಲಾ ಪೊಲೀಸ್ – ತರಬೇತಿ ಕಾರ್ಯಕ್ರಮದ ವೇಳಾಪಟ್ಟಿ',
-  'Demonstration Notice · Shivamogga Police Training Cell': 'ಪ್ರಕಟಣೆ · ಶಿವಮೊಗ್ಗ ಪೊಲೀಸ್ ತರಬೇತಿ ಘಟಕ',
-  'Traffic Regulation and Road Safety Awareness Drive': 'ಸಂಚಾರ ನಿಯಂತ್ರಣ ಮತ್ತು ರಸ್ತೆ ಸುರಕ್ಷತಾ ಜಾಗೃತಿ ಅಭಿಯಾನ',
-  'Demonstration Notice · Vinobhanagara Traffic & Beat': 'ಪ್ರಕಟಣೆ · ವಿನೋಬನಗರ ಸಂಚಾರ ಮತ್ತು ಬೀಟ್',
-  'Public Advisory – Beware of Online Financial Frauds': 'ಸಾರ್ವಜನಿಕ ಸಲಹೆ – ಆನ್‌ಲೈನ್ ಆರ್ಥಿಕ ವಂಚನೆಗಳಿಂದ ಎಚ್ಚರ',
-  'Demonstration Notice · District Cyber Awareness': 'ಪ್ರಕಟಣೆ · ಜಿಲ್ಲಾ ಸೈಬರ್ ಜಾಗೃತಿ',
-  'Guidelines for Citizen Complaints and Grievances': 'ನಾಗರಿಕ ದೂರುಗಳು ಮತ್ತು ಕುಂದುಕೊರತೆಗಳ ಮಾರ್ಗಸೂಚಿಗಳು',
-  'Sample Demonstration Circular': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆ',
-  'Advisory on Cyber Crime Prevention': 'ಸೈಬರ್ ಅಪರಾಧ ತಡೆಗಟ್ಟುವ ಕುರಿತು ಸಲಹೆ',
-  'Traffic Diversion – Upcoming Public Event': 'ಸಂಚಾರ ಮಾರ್ಗ ಬದಲಾವಣೆ – ಮುಂಬರುವ ಸಾರ್ವಜನಿಕ ಕಾರ್ಯಕ್ರಮ',
-  'Instructions for Visitors to Police Stations': 'ಪೊಲೀಸ್ ಠಾಣೆಗಳಿಗೆ ಭೇಟಿ ನೀಡುವವರಿಗೆ ಸೂಚನೆಗಳು',
+  'Internal Order · Shivamogga Police Training Cell': 'ಆಂತರಿಕ ಆದೇಶ · ಶಿವಮೊಗ್ಗ ಪೊಲೀಸ್ ತರಬೇತಿ ಘಟಕ',
+  'Weekly Duty Roster & Fair Night-Shift Rotation': 'ವಾರದ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್ ಮತ್ತು ನ್ಯಾಯಯುತ ರಾತ್ರಿ ಪಾಳಿ ಸರದಿ',
+  'Station Command · Vinobhanagara Police Station': 'ಠಾಣಾ ಆದೇಶ · ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆ',
+  'Leave, Weekly-Off & OOD Reporting Guidelines': 'ರಜೆ, ವಾರದ ರಜೆ ಮತ್ತು OOD ವರದಿ ಮಾರ್ಗಸೂಚಿಗಳು',
+  'District HRMS Cell · Shivamogga': 'ಜಿಲ್ಲಾ HRMS ಘಟಕ · ಶಿವಮೊಗ್ಗ',
+  'Station Roll-Call & Shift Handover Protocol': 'ಠಾಣಾ ಹಾಜರಾತಿ ಮತ್ತು ಪಾಳಿ ಹಸ್ತಾಂತರ ನಿಯಮಗಳು',
+  'Department Circular · All Ranks': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆ · ಎಲ್ಲಾ ಶ್ರೇಣಿಗಳು',
+  'Bandobast & VIP Escort Deployment Instructions': 'ಬಂದೋಬಸ್ತ್ ಮತ್ತು ವಿಐಪಿ ಎಸ್ಕಾರ್ಟ್ ನಿಯೋಜನೆ ಸೂಚನೆಗಳು',
+  'Department Circular · District Control Room': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆ · ಜಿಲ್ಲಾ ನಿಯಂತ್ರಣ ಕೊಠಡಿ',
+  'Beat Patrol & Night Check-In Compliance': 'ಬೀಟ್ ಗಸ್ತು ಮತ್ತು ರಾತ್ರಿ ಚೆಕ್-ಇನ್ ಪಾಲನೆ',
+  'Department Circular · Vinobhanagara PS': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆ · ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆ',
+  'Monthly Manpower & Attendance Audit Guidelines': 'ಮಾಸಿಕ ಮಾನವಶಕ್ತಿ ಮತ್ತು ಹಾಜರಾತಿ ಆಡಿಟ್ ಮಾರ್ಗಸೂಚಿಗಳು',
+  'Department Circular · SP Office HRMS': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆ · ಎಸ್‌ಪಿ ಕಚೇರಿ HRMS',
+  'PORTAL NAVIGATION': 'ಪೋರ್ಟಲ್ ನ್ಯಾವಿಗೇಷನ್',
+  'Quick Access': 'ತ್ವರಿತ ಪ್ರವೇಶ',
+  'Department Circulars': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆಗಳು',
+  'CONTROL ROOM & HELPLINES': 'ನಿಯಂತ್ರಣ ಕೊಠಡಿ ಮತ್ತು ಸಹಾಯವಾಣಿ',
+  'ERSS Emergency: 112': 'ERSS ತುರ್ತು ಸೇವೆ: 112',
+  'District Control: 08182-261413': 'ಜಿಲ್ಲಾ ನಿಯಂತ್ರಣ ಕೊಠಡಿ: 08182-261413',
+  'Vinobhanagara PS HRMS': 'ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆ HRMS',
+  'Office of the Superintendent of Police, Shivamogga': 'ಪೊಲೀಸ್ ಅಧೀಕ್ಷಕರ ಕಚೇರಿ, ಶಿವಮೊಗ್ಗ',
   'SHIVAMOGGA DISTRICT POLICE': 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
   'Karnataka State Police': 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್',
   'Government of Karnataka': 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ',
@@ -666,17 +682,22 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   loginError.textContent = '';
   loginInfoMsg.classList.add('hidden');
-  const enteredId = userIdInput.value.trim();
-  if (rememberMeCheckbox.checked) {
-    localStorage.setItem('police360_remember_id', enteredId);
-  } else {
-    localStorage.removeItem('police360_remember_id');
+
+  if (securityCodeInput && securityCodeInput.value.trim().toUpperCase() !== activeSecurityCode) {
+    loginError.textContent = 'Invalid verification code.';
+    activeSecurityCode = generateSecurityCode();
+    if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+    securityCodeInput.value = '';
+    return;
   }
+
+  const enteredId = userIdInput.value.trim();
+  localStorage.setItem('police360_remember_id', enteredId);
   try {
     const data = await apiFetch('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({
-        station: 'Vinobhanagara Police Station',
+        station: 'Shivamogga District Police',
         userId: enteredId,
         password: passwordInput.value,
       }),
@@ -686,6 +707,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     localStorage.setItem('police360_token', data.token);
     localStorage.setItem('police360_user', JSON.stringify(data.user));
     document.getElementById('loginModal').classList.add('hidden');
+    if (securityCodeInput) securityCodeInput.value = '';
     enterWorkspace();
   } catch (err) {
     loginError.textContent = err.message;
@@ -727,6 +749,11 @@ function enterWorkspace() {
   document.getElementById('appHeaderDate').textContent = todayStrHeader;
   document.getElementById('appWelcomeName').textContent = state.user.service_number;
   document.getElementById('appDesignationTag').textContent = DESIGNATION_LABELS[state.user.role] || state.user.role;
+  const stationLabel = state.user.station_name || 'Shivamogga District Police';
+  const appStationEl = document.getElementById('appUserStationName');
+  if (appStationEl) appStationEl.textContent = stationLabel;
+  const bcStationEl = document.getElementById('breadcrumbStationName');
+  if (bcStationEl) bcStationEl.textContent = stationLabel;
   document.getElementById('appServiceTag').textContent = `Service No: ${state.user.service_number}`;
   document.getElementById('topbarUserPill').textContent = `${state.user.service_number} · ${state.user.name}`;
 
@@ -777,7 +804,11 @@ function enterWorkspace() {
 
 function switchTab(tabId, labelText) {
   document.querySelectorAll('#sidebarNav .gov-role-tab').forEach((b) => {
-    b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+    const isActive = b.getAttribute('data-tab') === tabId;
+    b.classList.toggle('active', isActive);
+    if (isActive && window.innerWidth <= 960) {
+      b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
   });
   document.querySelectorAll('.tab-panel').forEach((p) => {
     p.classList.toggle('hidden', p.id !== `tab-${tabId}`);
@@ -788,7 +819,7 @@ function switchTab(tabId, labelText) {
     document.getElementById('pageSubtitle').textContent =
       tabId === 'hrms-overview'
         ? 'Personnel Strength, Availability and Station Readiness Overview.'
-        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · Vinobhanagara Police Station`;
+        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · ${state.user?.station_name || 'Shivamogga District Police'}`;
   }
   if (currentLang === 'kn') {
     translateDOM(document.body, 'kn');
@@ -801,6 +832,7 @@ function switchTab(tabId, labelText) {
   if (tabId === 'hrms-roster') loadHrmsRoster();
   if (tabId === 'hrms-documents') loadHrmsDocuments();
   if (tabId === 'hrms-audit') loadHrmsAudit();
+  if (tabId === 'geo-map') loadGeoPortal();
 
   if (tabId === 'si-overview') loadSiOverview();
   if (tabId === 'si-myduties') loadSiMyDuties();
@@ -2143,6 +2175,27 @@ async function loadTeamPortal() {
       }
     }
 
+    document.getElementById('asiMyDutiesTimeline').innerHTML = (data.myDuties || []).length
+      ? data.myDuties
+          .map(
+            (d) => `
+            <div class="timeline-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="pill pill-slate">${d.shift}</span>
+                <span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span>
+              </div>
+              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">${d.duty_name}</div>
+              <div style="font-size:12.5px; color:var(--text-secondary);">${d.location}${d.latitude ? ` (${Number(d.latitude).toFixed(4)}, ${Number(d.longitude).toFixed(4)})` : ''}</div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+                ${formatDate(d.duty_date)} &middot; ${d.timing} &middot; Reporting: ${d.reporting_officer || '-'}
+              </div>
+              ${d.instructions ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">Note: ${d.instructions}</div>` : ''}
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">No published duties currently assigned to you.</div>';
+
     document.getElementById('teamPersonnelBody').innerHTML = data.teamMembers.length
       ? data.teamMembers
           .map(
@@ -2616,7 +2669,8 @@ function renderPcRoster(duties) {
             <td>${d.duty_category}</td>
             <td><span class="pill pill-slate">${d.shift}</span></td>
             <td>${d.timing}</td>
-            <td>${d.location}</td>
+            <td>${d.location}${d.latitude ? `<div style="font-size:11px; color:var(--text-muted);">${Number(d.latitude).toFixed(4)}, ${Number(d.longitude).toFixed(4)}</div>` : ''}${d.instructions ? `<div style="font-size:11px; color:var(--text-secondary);">Note: ${d.instructions}</div>` : ''}</td>
+            <td>${d.reporting_officer || d.supervisor || '-'}</td>
             <td><span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span></td>
             <td>
               <button type="button" class="btn btn-secondary btn-xs" onclick="openMyWhyDrawer('${d.assignment_id}')">Why Assigned?</button>
@@ -2625,7 +2679,7 @@ function renderPcRoster(duties) {
         `
         )
         .join('')
-    : '<tr><td colspan="8" class="empty-state">No shifts match this filter.</td></tr>';
+    : '<tr><td colspan="9" class="empty-state">No shifts match this filter.</td></tr>';
 }
 
 window.openMyWhyDrawer = (assignmentId) => {
@@ -2797,6 +2851,488 @@ document.getElementById('myLeaveForm').addEventListener('submit', async (e) => {
     showToast(err.message, true);
   }
 });
+
+// ---------------- 5. GEOGRAPHICAL BEAT ASSIGNMENT (GIS) ----------------
+state.geoMap = null;
+state.geoLayerGroup = null;
+state.geoData = null;
+
+function canManageGeo(role) {
+  return ['HRMS', 'SP', 'CPI', 'CSI'].includes(role);
+}
+
+async function loadGeoPortal() {
+  try {
+    const dateVal = document.getElementById('geoFilterDate').value || formatDate(new Date());
+    if (!document.getElementById('geoFilterDate').value) {
+      document.getElementById('geoFilterDate').value = dateVal;
+    }
+
+    const showHist = document.getElementById('geoShowHistory')?.checked ? 'true' : 'false';
+    const data = await apiFetch(`/api/geo/overview?date=${dateVal}&history=${showHist}`);
+    state.geoData = data;
+
+    const isAdmin = canManageGeo(state.user?.role);
+    document.getElementById('openCreateBeatBtn').classList.toggle('hidden', !isAdmin);
+    document.getElementById('openGeoAssignBtn').classList.toggle('hidden', !isAdmin);
+    document.getElementById('publishGeoAllBtn').classList.toggle('hidden', !isAdmin);
+    document.getElementById('geoBeatsTableCard').classList.toggle('hidden', ['PC', 'WPC'].includes(state.user?.role));
+
+    // Coverage Overview
+    document.getElementById('geoTotalBeats').textContent = data.coverage.total_beats;
+    document.getElementById('geoAssignedBeats').textContent = data.coverage.assigned_beats;
+    document.getElementById('geoUnassignedBeats').textContent = data.coverage.unassigned_beats;
+    document.getElementById('geoPersonnelAssigned').textContent = data.coverage.personnel_assigned;
+    document.getElementById('geoDayCoverage').textContent = data.coverage.day_coverage;
+    document.getElementById('geoNightCoverage').textContent = data.coverage.night_coverage;
+
+    // Populate Beat filter
+    const beatSel = document.getElementById('geoFilterBeat');
+    const prevBeat = beatSel.value;
+    beatSel.innerHTML =
+      '<option value="">All Beats</option>' +
+      data.beats.map((b) => `<option value="${b._id}">${b.beat_code} — ${b.beat_name}</option>`).join('');
+    beatSel.value = prevBeat;
+
+    applyGeoFiltersAndRender();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function getFilteredGeoAssignments() {
+  if (!state.geoData) return [];
+  const searchLoc = document.getElementById('geoSearchLocationInput').value.trim().toLowerCase();
+  const beatId = document.getElementById('geoFilterBeat').value;
+  const officerQ = document.getElementById('geoFilterOfficer').value.trim().toLowerCase();
+  const shift = document.getElementById('geoFilterShift').value;
+  const dutyQ = document.getElementById('geoFilterDutyType').value.trim().toLowerCase();
+  const filterDate = document.getElementById('geoFilterDate').value;
+
+  return state.geoData.assignments.filter((a) => {
+    if (
+      searchLoc &&
+      !a.specific_location.toLowerCase().includes(searchLoc) &&
+      !(a.beat_id?.beat_name || '').toLowerCase().includes(searchLoc) &&
+      !(a.beat_id?.beat_code || '').toLowerCase().includes(searchLoc)
+    ) {
+      return false;
+    }
+    if (beatId && a.beat_id?._id !== beatId) return false;
+    if (
+      officerQ &&
+      !a.service_number.toLowerCase().includes(officerQ) &&
+      !a.officer_label.toLowerCase().includes(officerQ)
+    ) {
+      return false;
+    }
+    if (shift && a.shift !== shift) return false;
+    if (dutyQ && !a.duty_type.toLowerCase().includes(dutyQ)) return false;
+    if (filterDate) {
+      const s = formatDate(a.start_date);
+      const e = formatDate(a.end_date);
+      if (filterDate < s || filterDate > e) return false;
+    }
+    return true;
+  });
+}
+
+function applyGeoFiltersAndRender() {
+  if (!state.geoData) return;
+  const filteredAssignments = getFilteredGeoAssignments();
+  renderGeoMap(state.geoData, filteredAssignments);
+  renderGeoTables(state.geoData, filteredAssignments);
+}
+
+function renderGeoMap(data, filteredAssignments) {
+  if (typeof window.L === 'undefined') return;
+  const container = document.getElementById('geoMapContainer');
+  if (!container) return;
+
+  if (!state.geoMap) {
+    state.geoMap = window.L.map('geoMapContainer').setView([data.station.latitude, data.station.longitude], 14);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(state.geoMap);
+    state.geoLayerGroup = window.L.layerGroup().addTo(state.geoMap);
+
+    // Click on map while Create Beat or Allocate Duty modal is open fills coordinates
+    state.geoMap.on('click', (e) => {
+      if (!document.getElementById('geoBeatModal').classList.contains('hidden')) {
+        document.getElementById('beatLatInput').value = e.latlng.lat.toFixed(4);
+        document.getElementById('beatLngInput').value = e.latlng.lng.toFixed(4);
+      }
+      if (!document.getElementById('geoAssignModal').classList.contains('hidden')) {
+        document.getElementById('geoAssignLat').value = e.latlng.lat.toFixed(4);
+        document.getElementById('geoAssignLng').value = e.latlng.lng.toFixed(4);
+      }
+    });
+  }
+
+  state.geoLayerGroup.clearLayers();
+
+  // Police Station Marker
+  const stMarker = window.L.circleMarker([data.station.latitude, data.station.longitude], {
+    radius: 9,
+    color: '#082C50',
+    fillColor: '#082C50',
+    fillOpacity: 1,
+    weight: 2,
+  }).bindPopup(`<strong>${data.station.station_name}</strong><br/>Code: ${data.station.station_code}`);
+  state.geoLayerGroup.addLayer(stMarker);
+
+  // Beat Polygons & Markers
+  data.beats.forEach((b) => {
+    const beatAssigns = filteredAssignments.filter((a) => a.beat_id?._id === b._id);
+    const isAssigned = beatAssigns.length > 0;
+    const color = b.status === 'INACTIVE' ? '#64748B' : isAssigned ? '#16A34A' : '#EA580C';
+
+    const assignHtml = beatAssigns.length
+      ? beatAssigns
+          .map(
+            (a) =>
+              `<div style="margin-top:4px;"><strong>${a.service_number} (${a.officer_label})</strong> &middot; ${a.shift} &middot; ${a.duty_type}<br/><span style="color:#475569;">${a.specific_location}</span></div>`
+          )
+          .join('')
+      : '<div style="margin-top:4px; color:#9A3412;">No personnel currently assigned</div>';
+
+    const popupHtml = `
+      <div style="font-size:12.5px; min-width:200px;">
+        <strong>${b.beat_code}: ${b.beat_name}</strong><br/>
+        <span style="color:#475569;">${b.duty_category} &middot; ${b.status}</span>
+        ${assignHtml}
+      </div>
+    `;
+
+    if (Array.isArray(b.boundary_coords) && b.boundary_coords.length >= 3) {
+      const poly = window.L.polygon(b.boundary_coords, {
+        color,
+        fillColor: color,
+        fillOpacity: 0.18,
+        weight: 2,
+      }).bindPopup(popupHtml);
+      poly.bindTooltip(`${b.beat_code}`, { permanent: false, direction: 'center' });
+      state.geoLayerGroup.addLayer(poly);
+    }
+
+    const marker = window.L.circleMarker([b.latitude, b.longitude], {
+      radius: 6,
+      color,
+      fillColor: color,
+      fillOpacity: 0.9,
+      weight: 2,
+    }).bindPopup(popupHtml);
+    state.geoLayerGroup.addLayer(marker);
+  });
+
+  // Also plot custom-location assignments that aren't tied to a beat polygon
+  filteredAssignments
+    .filter((a) => !a.beat_id && a.latitude && a.longitude)
+    .forEach((a) => {
+      const m = window.L.circleMarker([a.latitude, a.longitude], {
+        radius: 7,
+        color: '#123F73',
+        fillColor: '#E5B43C',
+        fillOpacity: 0.95,
+        weight: 2,
+      }).bindPopup(
+        `<strong>${a.service_number} (${a.designation})</strong><br/>${a.duty_type} (${a.shift})<br/>${a.specific_location}<br/>${a.start_time} - ${a.end_time}`
+      );
+      state.geoLayerGroup.addLayer(m);
+    });
+
+  setTimeout(() => {
+    state.geoMap.invalidateSize();
+  }, 150);
+}
+
+function renderGeoTables(data, filteredAssignments) {
+  const isAdmin = canManageGeo(state.user?.role);
+
+  document.getElementById('geoAssignmentsBody').innerHTML = filteredAssignments.length
+    ? filteredAssignments
+        .map((a) => {
+          const actionBtn =
+            isAdmin && a.status !== 'CANCELLED'
+              ? `<div class="toolbar">
+                   <button type="button" class="btn btn-secondary btn-xs" onclick="openEditGeoAssign('${a._id}')">Edit</button>
+                   <button type="button" class="btn btn-secondary btn-xs" onclick="cancelGeoAssignment('${a._id}')">Cancel</button>
+                 </div>`
+              : '&mdash;';
+          const beatText = a.beat_id ? `${a.beat_id.beat_code}: ` : '';
+          return `
+            <tr>
+              <td>#${a.geo_assignment_id}</td>
+              <td><strong>${a.service_number}</strong> (${a.officer_label})<br/><span class="pill pill-slate">${a.designation}</span></td>
+              <td><strong>${a.duty_type}</strong>${a.instructions ? `<div style="font-size:11px; color:var(--text-muted);">${a.instructions}</div>` : ''}</td>
+              <td>${beatText}${a.specific_location}</td>
+              <td><span class="pill pill-slate">${a.shift}</span> ${a.start_time || '08:00'}&ndash;${a.end_time || '20:00'}</td>
+              <td>${formatDate(a.start_date)} to ${formatDate(a.end_date)}</td>
+              <td>${a.reporting_officer || '-'}</td>
+              <td><span class="pill ${getPillClass(a.status)}">${a.status}</span></td>
+              <td>${actionBtn}</td>
+            </tr>
+          `;
+        })
+        .join('')
+    : '<tr><td colspan="9" class="empty-state">No geographical assignments match the current filters.</td></tr>';
+
+  document.getElementById('geoBeatsBody').innerHTML = data.beats.length
+    ? data.beats
+        .map((b) => {
+          const editBtn = isAdmin
+            ? `<button type="button" class="btn btn-secondary btn-xs" onclick="openEditBeatModal('${b._id}')">Edit</button>`
+            : '&mdash;';
+          return `
+            <tr>
+              <td><strong>${b.beat_code}</strong></td>
+              <td>${b.beat_name}</td>
+              <td>${b.duty_category}</td>
+              <td>${b.latitude.toFixed(4)}, ${b.longitude.toFixed(4)}</td>
+              <td><span class="pill ${getPillClass(b.status)}">${b.status}</span></td>
+              <td>${editBtn}</td>
+            </tr>
+          `;
+        })
+        .join('')
+    : '<tr><td colspan="6" class="empty-state">No geographical beats configured.</td></tr>';
+}
+
+['geoFilterBeat', 'geoFilterShift', 'geoFilterDate'].forEach((id) => {
+  document.getElementById(id).addEventListener('change', applyGeoFiltersAndRender);
+});
+['geoSearchLocationInput', 'geoFilterOfficer', 'geoFilterDutyType'].forEach((id) => {
+  document.getElementById(id).addEventListener('input', applyGeoFiltersAndRender);
+});
+document.getElementById('geoShowHistory').addEventListener('change', loadGeoPortal);
+
+document.getElementById('publishGeoAllBtn').addEventListener('click', async () => {
+  try {
+    const res = await apiFetch('/api/geo/assignments/publish-all', { method: 'POST' });
+    showToast(res.message);
+    await loadGeoPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('openCreateBeatBtn').addEventListener('click', () => {
+  document.getElementById('geoBeatModalTitle').textContent = 'Create Geographical Beat';
+  document.getElementById('editBeatId').value = '';
+  document.getElementById('beatCodeInput').value = '';
+  document.getElementById('beatCodeInput').disabled = false;
+  document.getElementById('beatNameInput').value = '';
+  document.getElementById('beatDescInput').value = '';
+  document.getElementById('beatCategoryInput').value = 'BEAT_PATROL';
+  document.getElementById('beatLatInput').value = '13.9300';
+  document.getElementById('beatLngInput').value = '75.5680';
+  document.getElementById('beatStatusInput').value = 'ACTIVE';
+  document.getElementById('geoBeatError').textContent = '';
+  document.getElementById('geoBeatModal').classList.remove('hidden');
+});
+
+window.openEditBeatModal = (beatId) => {
+  const b = state.geoData?.beats.find((x) => x._id === beatId);
+  if (!b) return;
+  document.getElementById('geoBeatModalTitle').textContent = `Edit ${b.beat_code}`;
+  document.getElementById('editBeatId').value = b._id;
+  document.getElementById('beatCodeInput').value = b.beat_code;
+  document.getElementById('beatCodeInput').disabled = true;
+  document.getElementById('beatNameInput').value = b.beat_name;
+  document.getElementById('beatDescInput').value = b.area_description || '';
+  document.getElementById('beatCategoryInput').value = b.duty_category;
+  document.getElementById('beatLatInput').value = b.latitude;
+  document.getElementById('beatLngInput').value = b.longitude;
+  document.getElementById('beatStatusInput').value = b.status;
+  document.getElementById('geoBeatError').textContent = '';
+  document.getElementById('geoBeatModal').classList.remove('hidden');
+};
+
+document.getElementById('geoBeatForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('geoBeatError');
+  errEl.textContent = '';
+  const editId = document.getElementById('editBeatId').value;
+  const payload = {
+    beat_code: document.getElementById('beatCodeInput').value.trim(),
+    beat_name: document.getElementById('beatNameInput').value.trim(),
+    area_description: document.getElementById('beatDescInput').value.trim(),
+    duty_category: document.getElementById('beatCategoryInput').value,
+    latitude: Number(document.getElementById('beatLatInput').value),
+    longitude: Number(document.getElementById('beatLngInput').value),
+    status: document.getElementById('beatStatusInput').value,
+  };
+  try {
+    if (editId) {
+      await apiFetch(`/api/geo/beats/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Geographical beat updated.');
+    } else {
+      await apiFetch('/api/geo/beats', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Geographical beat created.');
+    }
+    document.getElementById('geoBeatModal').classList.add('hidden');
+    await loadGeoPortal();
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
+
+function populateGeoAssignDropdowns(selectedRank = '', selectedOfficerId = '') {
+  if (!state.geoData) return;
+  const filteredOfficers = state.geoData.eligiblePersonnel.filter(
+    (p) => !selectedRank || p.designation === selectedRank
+  );
+  const officerSel = document.getElementById('geoAssignOfficer');
+  officerSel.innerHTML = filteredOfficers.length
+    ? filteredOfficers
+        .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.designation}</option>`)
+        .join('')
+    : '<option value="">No eligible available officers for this rank</option>';
+  if (selectedOfficerId) officerSel.value = selectedOfficerId;
+}
+
+function initGeoAssignModalBase() {
+  document.getElementById('geoAssignStation').innerHTML =
+    `<option value="${state.geoData.station._id || ''}">${state.geoData.station.station_name} (${state.geoData.station.station_code})</option>`;
+
+  document.getElementById('geoAssignBeat').innerHTML =
+    '<option value="">Station / Custom Location</option>' +
+    state.geoData.beats
+      .filter((b) => b.status === 'ACTIVE')
+      .map((b) => `<option value="${b._id}">${b.beat_code} — ${b.beat_name}</option>`)
+      .join('');
+
+  const extraDuties = [
+    'Station Supervision',
+    'Administrative Supervision',
+    'Investigation Supervision',
+    'Supervisory Duty',
+    'Station Operations',
+    'Traffic Duty',
+    'Public Assistance',
+  ];
+  const roleNames = Array.from(
+    new Set([...(state.geoData.dutyRoles || []).map((r) => r.duty_name), ...extraDuties])
+  );
+  document.getElementById('geoAssignDutyTypeSelect').innerHTML = roleNames
+    .map((n) => `<option value="${n}">${n}</option>`)
+    .join('');
+
+  document.getElementById('geoAssignReporting').innerHTML = (state.geoData.reportingOfficers || [])
+    .map((o) => `<option value="${o.service_number} (${o.name})">${o.service_number} (${o.name}) — ${o.rank}</option>`)
+    .join('');
+}
+
+document.getElementById('geoAssignRank').addEventListener('change', (e) => {
+  populateGeoAssignDropdowns(e.target.value);
+});
+
+document.getElementById('geoAssignBeat').addEventListener('change', (e) => {
+  const b = state.geoData?.beats.find((x) => x._id === e.target.value);
+  if (b) {
+    document.getElementById('geoAssignLocation').value = b.beat_name;
+    document.getElementById('geoAssignLat').value = b.latitude;
+    document.getElementById('geoAssignLng').value = b.longitude;
+  } else if (state.geoData?.station) {
+    document.getElementById('geoAssignLocation').value = state.geoData.station.station_name;
+    document.getElementById('geoAssignLat').value = state.geoData.station.latitude;
+    document.getElementById('geoAssignLng').value = state.geoData.station.longitude;
+  }
+});
+
+document.getElementById('openGeoAssignBtn').addEventListener('click', () => {
+  if (!state.geoData) return;
+  initGeoAssignModalBase();
+  document.getElementById('geoAssignModalTitle').textContent = 'Allocate Geographical Duty';
+  document.getElementById('editGeoAssignId').value = '';
+  document.getElementById('geoAssignRank').value = '';
+  populateGeoAssignDropdowns('');
+  const todayStr = formatDate(new Date());
+  document.getElementById('geoAssignStart').value = todayStr;
+  document.getElementById('geoAssignEnd').value = todayStr;
+  document.getElementById('geoAssignStartTime').value = '08:00';
+  document.getElementById('geoAssignEndTime').value = '20:00';
+  document.getElementById('geoAssignLocation').value = state.geoData.station.station_name;
+  document.getElementById('geoAssignLat').value = state.geoData.station.latitude;
+  document.getElementById('geoAssignLng').value = state.geoData.station.longitude;
+  document.getElementById('geoAssignInstructions').value = '';
+  document.getElementById('geoAssignPublish').checked = true;
+  document.getElementById('geoAssignError').textContent = '';
+  document.getElementById('geoAssignModal').classList.remove('hidden');
+});
+
+window.openEditGeoAssign = (id) => {
+  const a = state.geoData?.assignments.find((x) => x._id === id);
+  if (!a) return;
+  initGeoAssignModalBase();
+  document.getElementById('geoAssignModalTitle').textContent = `Edit Assignment #${a.geo_assignment_id}`;
+  document.getElementById('editGeoAssignId').value = a._id;
+  document.getElementById('geoAssignRank').value = a.designation;
+  populateGeoAssignDropdowns(a.designation, a.personnel_id?._id || a.personnel_id);
+  document.getElementById('geoAssignBeat').value = a.beat_id?._id || '';
+  document.getElementById('geoAssignLocation').value = a.specific_location;
+  document.getElementById('geoAssignLat').value = a.latitude || state.geoData.station.latitude;
+  document.getElementById('geoAssignLng').value = a.longitude || state.geoData.station.longitude;
+  document.getElementById('geoAssignShift').value = a.shift;
+  document.getElementById('geoAssignDutyTypeSelect').value = a.duty_type;
+  document.getElementById('geoAssignStart').value = formatDate(a.start_date);
+  document.getElementById('geoAssignEnd').value = formatDate(a.end_date);
+  document.getElementById('geoAssignStartTime').value = a.start_time || '08:00';
+  document.getElementById('geoAssignEndTime').value = a.end_time || '20:00';
+  document.getElementById('geoAssignReporting').value = a.reporting_officer || '';
+  document.getElementById('geoAssignInstructions').value = a.instructions || '';
+  document.getElementById('geoAssignPublish').checked = Boolean(a.published);
+  document.getElementById('geoAssignError').textContent = '';
+  document.getElementById('geoAssignModal').classList.remove('hidden');
+};
+
+document.getElementById('geoAssignForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('geoAssignError');
+  errEl.textContent = '';
+  const editId = document.getElementById('editGeoAssignId').value;
+  const payload = {
+    stationId: document.getElementById('geoAssignStation').value || null,
+    beatId: document.getElementById('geoAssignBeat').value || null,
+    personnelId: document.getElementById('geoAssignOfficer').value,
+    specific_location: document.getElementById('geoAssignLocation').value.trim(),
+    latitude: Number(document.getElementById('geoAssignLat').value),
+    longitude: Number(document.getElementById('geoAssignLng').value),
+    shift: document.getElementById('geoAssignShift').value,
+    duty_type: document.getElementById('geoAssignDutyTypeSelect').value,
+    start_date: document.getElementById('geoAssignStart').value,
+    end_date: document.getElementById('geoAssignEnd').value,
+    start_time: document.getElementById('geoAssignStartTime').value,
+    end_time: document.getElementById('geoAssignEndTime').value,
+    reporting_officer: document.getElementById('geoAssignReporting').value,
+    instructions: document.getElementById('geoAssignInstructions').value.trim(),
+    published: document.getElementById('geoAssignPublish').checked,
+  };
+  try {
+    if (editId) {
+      await apiFetch(`/api/geo/assignments/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Geographical duty assignment updated.');
+    } else {
+      await apiFetch('/api/geo/assignments', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Geographical duty allocated.');
+    }
+    document.getElementById('geoAssignModal').classList.add('hidden');
+    await loadGeoPortal();
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
+
+window.cancelGeoAssignment = async (id) => {
+  try {
+    await apiFetch(`/api/geo/assignments/${id}`, { method: 'DELETE' });
+    showToast('Geographical assignment cancelled.');
+    await loadGeoPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
 
 // ---------------- MODAL & DRAWER CLOSE ----------------
 document.querySelectorAll('[data-close]').forEach((btn) => {

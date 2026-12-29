@@ -11,6 +11,8 @@ const Document = require('./Document');
 const AuditLog = require('./AuditLog');
 const Attendance = require('./Attendance');
 const DutyReport = require('./DutyReport');
+const GeoBeat = require('./GeoBeat');
+const GeoAssignment = require('./GeoAssignment');
 
 module.exports = {
   PoliceStation,
@@ -26,4 +28,6 @@ module.exports = {
   AuditLog,
   Attendance,
   DutyReport,
+  GeoBeat,
+  GeoAssignment,
 };
