@@ -5305,8 +5305,39 @@ async function loadDailyAttendance() {
       : '<tr><td colspan="10" class="empty-state">No personnel records match the selected filters.</td></tr>';
 
     loadAttendanceReport('daily');
+    loadHierarchyTracker();
   } catch (err) {
     showToast(err.message, true);
+  }
+}
+
+async function loadHierarchyTracker() {
+  const tbody = document.getElementById('hierarchyTrackerBody');
+  const badge = document.getElementById('hierarchyVisibleRanks');
+  if (!tbody) return;
+  try {
+    const date = document.getElementById('attDateInput')?.value || formatDate(new Date());
+    const data = await apiFetch(`/api/operations/hierarchy-tracker?date=${date}`);
+    if (badge) badge.textContent = `Ranks: ${(data.visibleRanks || []).join(', ')}`;
+    const rows = data.subordinates || [];
+    tbody.innerHTML = rows.length
+      ? rows
+          .map(
+            (r) => `
+            <tr>
+              <td><strong>${r.service_number}</strong> (${r.name})</td>
+              <td>${r.rank}</td>
+              <td><strong>${r.assigned_duty}</strong> <span style="font-size:11px; color:var(--text-muted);">(${r.shift})</span></td>
+              <td>${r.assigned_location}</td>
+              <td><span class="pill ${getAttStatusPill(r.presence)}">${r.presence}</span></td>
+              <td>${r.replacement_info}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No subordinate records found.</td></tr>';
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">${err.message}</td></tr>`;
   }
 }
 
