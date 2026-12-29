@@ -320,6 +320,8 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
       AuditLog.find({
         $or: [
           { reason: { $regex: req.user.service_number, $options: 'i' } },
+          { 'changes.new_personnel': req.user.service_number },
+          { 'changes.officer': req.user.service_number },
           { action: { $in: ['APPROVE_ROSTER', 'PUBLISH_ROSTER'] } },
         ],
       })

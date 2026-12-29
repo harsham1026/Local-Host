@@ -2711,10 +2711,22 @@ function renderRoster() {
   document.getElementById('printRosterMeta').textContent =
     `Roster #${state.currentRoster.roster_id} (${periodLabel}) | Duty Date: ${sampleDate} | Status: ${state.currentRoster.roster_status}`;
 
+  const absentSlots = state.assignments.filter((a) => a.needs_replacement || a.assignment_status === 'UNFILLED');
+  const absentBanner = document.getElementById('rosterAbsentBanner');
+  if (absentBanner) {
+    if (absentSlots.length > 0) {
+      absentBanner.classList.remove('hidden');
+      absentBanner.textContent = `${absentSlots.length} slot(s) need replacement due to absentee / leave / unfilled duty — click "Fill / Replace" to assign an available officer (the replacement officer will be notified automatically).`;
+    } else {
+      absentBanner.classList.add('hidden');
+    }
+  }
+
   const filtered = state.assignments.filter((a) => {
     if (state.rosterFilter === 'DAY') return a.shift === 'DAY';
     if (state.rosterFilter === 'NIGHT') return a.shift === 'NIGHT';
     if (state.rosterFilter === 'UNFILLED') return a.assignment_status === 'UNFILLED';
+    if (state.rosterFilter === 'ABSENT') return a.needs_replacement || a.assignment_status === 'UNFILLED';
     return true;
   });
 
@@ -2725,18 +2737,23 @@ function renderRoster() {
             ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Post: ${a.assigned_location}</div>`
             : '';
           let trackBadge = '';
+          if (a.absent_reason) {
+            trackBadge += `<div style="margin-top:3px;"><span class="pill pill-rose">ABSENT (${a.absent_reason}) &mdash; Needs Replacement</span></div>`;
+          }
           if (a.personnel_id) {
             if (a.within_station_limit === true) {
-              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-green">On Post &middot; Within Limit (${a.distance_meters ?? 0}m)</span></div>`;
+              trackBadge += `<div style="margin-top:3px;"><span class="pill pill-green">On Post &middot; Within Limit (${a.distance_meters ?? 0}m)</span></div>`;
             } else if (a.within_station_limit === false) {
-              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-rose">Outside Station Limit (${a.distance_meters ?? 0}m)</span></div>`;
+              trackBadge += `<div style="margin-top:3px;"><span class="pill pill-rose">Outside Station Limit (${a.distance_meters ?? 0}m)</span></div>`;
             } else if (a.check_in_time) {
-              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-green">Checked In</span></div>`;
+              trackBadge += `<div style="margin-top:3px;"><span class="pill pill-green">Checked In</span></div>`;
             }
           }
           const officerCell = a.personnel_id
             ? `<strong>${a.personnel_id.service_number} (${a.personnel_id.name})</strong>${locLine}${trackBadge}`
             : `<span class="pill pill-rose">UNFILLED</span>`;
+          const assignLabel = a.needs_replacement ? 'Fill / Replace' : 'Assign';
+          const assignCls = a.needs_replacement ? 'btn-primary' : 'btn-secondary';
           return `
             <tr>
               <td><span class="pill pill-slate">${a.shift}</span></td>
@@ -2747,7 +2764,7 @@ function renderRoster() {
                 <div class="toolbar">
                   <button class="btn btn-secondary btn-xs" onclick="openWhyDrawer('${a._id}')">Why?</button>
                   <button class="btn btn-primary btn-xs" onclick="openEditDutyModal('${a._id}')">Edit</button>
-                  <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Assign</button>
+                  <button class="btn ${assignCls} btn-xs" onclick="openOverrideModal('${a._id}')">${assignLabel}</button>
                 </div>
               </td>
             </tr>
