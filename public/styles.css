@@ -167,7 +167,27 @@ h1, h2, h3, .card-title {
 .gov-header {
   background-color: #ffffff;
   border-bottom: 1px solid var(--hairline);
-  padding: 4px 0;
+  padding: 12px 0;
+}
+
+.gov-simple-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gov-simple-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.gov-simple-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .gov-masthead-wrap {
