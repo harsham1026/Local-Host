@@ -24,6 +24,7 @@ const ICONS = {
   calendarCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>',
   calendarOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="10" y2="10"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
   fileBar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 18v-2"/><path d="M12 18v-4"/><path d="M16 18v-6"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
 };
 
 const ROLE_NAV_CONFIG = {
@@ -35,6 +36,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'hrms-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'hrms-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'hrms-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
+      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
   SHO: {
@@ -45,6 +47,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'sho-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'sho-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
+      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
   SI: {
@@ -55,6 +58,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'sho-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'sho-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
+      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
   TEAM: {
@@ -65,6 +69,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'team-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'team-leaves', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'team-reports', label: 'Reports & Audit Log', icon: 'fileBar' },
+      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
   HC: {
@@ -75,6 +80,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'hc-squad', label: 'Personnel Register', icon: 'users' },
       { id: 'hc-attendance', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'hc-reports', label: 'Reports & Audit Log', icon: 'fileBar' },
+      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
   CONSTABLE: {
@@ -85,6 +91,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'my-location', label: 'Personnel Register', icon: 'users' },
       { id: 'my-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'my-attendance', label: 'Reports & Audit Log', icon: 'fileBar' },
+      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
 };
@@ -801,7 +808,48 @@ function enterWorkspace() {
   });
 
   switchTab(config.tabs[0].id, config.tabs[0].label);
+  refreshTopbarProfileAvatar();
 }
+
+function renderAvatarHtml(photo, name, cls = 'personnel-avatar-sm') {
+  if (photo) {
+    return `<img src="${photo}" alt="${name || 'Officer'}" class="${cls}" />`;
+  }
+  const initials = String(name || 'KP')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] || '')
+    .join('')
+    .toUpperCase() || 'KP';
+  return `<span class="${cls}">${initials}</span>`;
+}
+
+async function refreshTopbarProfileAvatar() {
+  try {
+    const data = await apiFetch('/api/profile/me');
+    state.myProfile = data.profile;
+    const av = document.getElementById('topbarUserAvatar');
+    if (av && data.profile) {
+      if (data.profile.profile_photo) {
+        av.innerHTML = `<img src="${data.profile.profile_photo}" alt="Profile" style="width:100%; height:100%; object-fit:cover;" />`;
+      } else {
+        const initials = String(data.profile.name || 'KP')
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((w) => w[0] || '')
+          .join('')
+          .toUpperCase() || 'KP';
+        av.textContent = initials;
+      }
+    }
+  } catch (err) {
+    // non-fatal
+  }
+}
+
+document.getElementById('topbarProfileBtn')?.addEventListener('click', () => {
+  switchTab('my-profile', 'My Profile');
+});
 
 function switchTab(tabId, labelText) {
   document.querySelectorAll('#sidebarNav .gov-role-tab').forEach((b) => {
@@ -845,7 +893,8 @@ function switchTab(tabId, labelText) {
   if (tabId === 'team-leaves') loadTeamLeaves();
   else if (tabId.startsWith('team-')) loadTeamPortal();
   if (tabId.startsWith('hc-')) loadHcPortal();
-  if (tabId.startsWith('my-')) loadMyPortal();
+  if (tabId === 'my-profile') loadMyProfile();
+  else if (tabId.startsWith('my-')) loadMyPortal();
 }
 
 // Quick Jump (Ctrl+K)
@@ -1104,6 +1153,7 @@ async function loadHrmsPersonnel() {
     const data = await apiFetch('/api/personnel');
     state.personnel = data.personnel;
     renderHrmsPersonnel();
+    loadHrmsCorrectionRequests();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1119,30 +1169,105 @@ function renderHrmsPersonnel() {
     return matchesQ && matchesRank;
   });
 
+  const isHrmsOrSp = ['HRMS', 'SP'].includes(state.user?.role);
+
   document.getElementById('hrmsPersonnelBody').innerHTML = filtered.length
     ? filtered
         .map(
           (p) => `
           <tr>
+            <td>${renderAvatarHtml(p.profile_photo, p.name, 'personnel-avatar-sm')}</td>
             <td><strong>${p.service_number}</strong></td>
             <td>${p.name}</td>
             <td>${p.rank}</td>
-            <td>${p.gender}</td>
+            <td>${p.police_station || p.station_name || '-'}<div style="font-size:11px; color:#64748b;">${p.department || 'Law & Order'}</div></td>
+            <td><span class="pill ${p.account_status === 'INACTIVE' ? 'pill-red' : 'pill-green'}">${p.account_status || 'ACTIVE'}</span></td>
             <td><span class="pill ${getPillClass(p.availability_status)}">${p.availability_status}</span></td>
             <td>${p.total_duties}</td>
-            <td>${p.night_duties}</td>
             <td>
               <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-xs" onclick="openOfficerProfileModal('${p._id}')">Profile</button>
                 <button type="button" class="btn btn-secondary btn-xs" onclick="openServiceRegister('${p._id}')">Register</button>
                 <button type="button" class="btn btn-secondary btn-xs" onclick="openEditPersonnel('${p._id}')">Edit</button>
+                ${
+                  isHrmsOrSp
+                    ? `<button type="button" class="btn btn-secondary btn-xs" onclick="toggleAccountStatus('${p._id}', '${p.account_status === 'INACTIVE' ? 'ACTIVE' : 'INACTIVE'}')">${p.account_status === 'INACTIVE' ? 'Activate' : 'Deactivate'}</button>`
+                    : ''
+                }
               </div>
             </td>
           </tr>
         `
         )
         .join('')
-    : '<tr><td colspan="8" class="empty-state">No matching personnel found.</td></tr>';
+    : '<tr><td colspan="9" class="empty-state">No matching personnel found.</td></tr>';
 }
+
+async function loadHrmsCorrectionRequests() {
+  const tbody = document.getElementById('hrmsCorrectionReqBody');
+  if (!tbody) return;
+  try {
+    const data = await apiFetch('/api/profile/correction-requests/list');
+    const reqs = data.requests || [];
+    tbody.innerHTML = reqs.length
+      ? reqs
+          .map(
+            (r) => `
+          <tr>
+            <td>#${r.request_id}</td>
+            <td><strong>${r.service_number}</strong><div style="font-size:11px; color:#64748b;">${r.officer_name}</div></td>
+            <td>${r.field_name}</td>
+            <td>${r.current_value || 'Information Not Provided'}</td>
+            <td><strong>${r.requested_value}</strong></td>
+            <td>${r.reason}</td>
+            <td><span class="pill ${getPillClass(r.status)}">${r.status}</span></td>
+            <td>
+              ${
+                r.status === 'PENDING'
+                  ? `<div class="toolbar">
+                      <button type="button" class="btn btn-primary btn-xs" onclick="reviewCorrectionRequest('${r._id}', 'APPROVED')">Approve</button>
+                      <button type="button" class="btn btn-secondary btn-xs" onclick="reviewCorrectionRequest('${r._id}', 'REJECTED')">Reject</button>
+                    </div>`
+                  : `<span style="font-size:11px; color:#64748b;">By ${r.reviewed_by || '-'}</span>`
+              }
+            </td>
+          </tr>
+        `
+          )
+          .join('')
+      : '<tr><td colspan="8" class="empty-state">No profile correction requests.</td></tr>';
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Unable to load correction requests.</td></tr>';
+  }
+}
+
+document.getElementById('refreshCorrectionReqBtn')?.addEventListener('click', loadHrmsCorrectionRequests);
+
+window.reviewCorrectionRequest = async (id, status) => {
+  try {
+    await apiFetch(`/api/profile/correction-requests/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    showToast(`Correction request ${status.toLowerCase()}.`);
+    await loadHrmsPersonnel();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+window.toggleAccountStatus = async (id, nextStatus) => {
+  try {
+    await apiFetch(`/api/profile/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ account_status: nextStatus }),
+    });
+    showToast(`Account status updated to ${nextStatus}.`);
+    await loadHrmsPersonnel();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
 
 document.getElementById('hrmsPersonnelSearch').addEventListener('input', renderHrmsPersonnel);
 document.getElementById('hrmsPersonnelRankFilter').addEventListener('change', renderHrmsPersonnel);
@@ -1179,20 +1304,89 @@ window.openServiceRegister = async (id) => {
   }
 };
 
+function setPhotoPreview(photoData, label) {
+  const preview = document.getElementById('persPhotoPreview');
+  document.getElementById('persPhotoData').value = photoData || '';
+  if (photoData) {
+    preview.innerHTML = `<img src="${photoData}" alt="Preview" style="width:100%; height:100%; object-fit:cover;" />`;
+  } else {
+    const initials = String(label || 'KSP')
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0] || '')
+      .join('')
+      .toUpperCase() || 'KSP';
+    preview.textContent = initials;
+  }
+}
+
+document.getElementById('persPhotoFile')?.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 320;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL('image/jpeg', 0.82);
+      setPhotoPreview(compressed, document.getElementById('persLabel').value);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('clearPersPhotoBtn')?.addEventListener('click', () => {
+  document.getElementById('persPhotoFile').value = '';
+  setPhotoPreview('', document.getElementById('persLabel').value);
+});
+
 function openCreateAccountModal() {
-  document.getElementById('personnelModalTitle').textContent = 'Create Account / Add Personnel';
+  document.getElementById('personnelModalTitle').textContent = 'Create Personnel Account & Profile';
   document.getElementById('editPersonnelId').value = '';
   document.getElementById('persServiceNo').value = '';
   document.getElementById('persServiceNo').disabled = false;
   document.getElementById('persLabel').value = '';
+  document.getElementById('persDob').value = '';
   document.getElementById('persRank').value = 'PC';
   document.getElementById('persGender').value = 'Male';
+  document.getElementById('persDepartment').value = 'Law & Order';
+  document.getElementById('persStation').value = 'Vinobhanagara Police Station';
+  document.getElementById('persDistrict').value = 'Shivamogga';
+  document.getElementById('persJoiningDate').value = formatDate(new Date());
+  document.getElementById('persStatus').value = 'ACTIVE';
+  document.getElementById('persMobile').value = '';
+  document.getElementById('persEmail').value = '';
+  document.getElementById('persAddress').value = '';
+  document.getElementById('persEmergency').value = '';
+  document.getElementById('persRepOfficerName').value = '';
+  document.getElementById('persRepOfficerSvc').value = '';
+  document.getElementById('persSupervisoryRank').value = '';
+  document.getElementById('persAssignedStation').value = 'Vinobhanagara Police Station';
+  document.getElementById('persAccountStatus').value = 'ACTIVE';
   document.getElementById('persTempPwdGroup').classList.remove('hidden');
   document.getElementById('persForceResetGroup').classList.remove('hidden');
   document.getElementById('persTempPassword').value = '';
   document.getElementById('persTempPassword').type = 'password';
   document.getElementById('persForceReset').checked = true;
-  document.getElementById('persStatus').value = 'ACTIVE';
+  document.getElementById('persPhotoFile').value = '';
+  setPhotoPreview('', 'KSP');
   document.getElementById('personnelFormError').textContent = '';
   document.getElementById('personnelModal').classList.remove('hidden');
 }
@@ -1206,28 +1400,47 @@ document.getElementById('togglePersPwdBtn').addEventListener('click', () => {
 });
 
 document.getElementById('persServiceNo').addEventListener('input', (e) => {
+  if (document.getElementById('editPersonnelId').value) return;
   const raw = e.target.value.trim().toUpperCase();
   const match = raw.match(/^(CPI|SI|ASI|HC|PC|WPC)-(\d+)$/);
   if (match) {
-    document.getElementById('persLabel').value = `${match[1]} ${match[2]}`;
+    if (!document.getElementById('persLabel').value) {
+      document.getElementById('persLabel').value = `${match[1]} ${match[2]}`;
+    }
     document.getElementById('persRank').value = match[1];
     document.getElementById('persGender').value = match[1] === 'WPC' ? 'Female' : 'Male';
   }
 });
 
 window.openEditPersonnel = (id) => {
-  const p = state.personnel.find((x) => x._id === id);
+  const p = state.personnel.find((x) => x._id === id) || (state.myProfile && state.myProfile._id === id ? state.myProfile : null);
   if (!p) return;
-  document.getElementById('personnelModalTitle').textContent = `Edit ${p.service_number}`;
+  document.getElementById('personnelModalTitle').textContent = `Edit Profile — ${p.service_number}`;
   document.getElementById('editPersonnelId').value = p._id;
   document.getElementById('persServiceNo').value = p.service_number;
   document.getElementById('persServiceNo').disabled = true;
-  document.getElementById('persLabel').value = p.name;
-  document.getElementById('persRank').value = p.rank;
-  document.getElementById('persGender').value = p.gender;
+  document.getElementById('persLabel').value = p.name || '';
+  document.getElementById('persDob').value = p.date_of_birth ? String(p.date_of_birth).slice(0, 10) : '';
+  document.getElementById('persRank').value = p.rank || 'PC';
+  document.getElementById('persGender').value = p.gender || 'Male';
+  document.getElementById('persDepartment').value = p.department || 'Law & Order';
+  document.getElementById('persStation').value = p.police_station || p.station_name || 'Vinobhanagara Police Station';
+  document.getElementById('persDistrict').value = p.district || 'Shivamogga';
+  document.getElementById('persJoiningDate').value = p.joining_date ? String(p.joining_date).slice(0, 10) : '';
+  document.getElementById('persStatus').value = p.employment_status || 'ACTIVE';
+  document.getElementById('persMobile').value = p.mobile_number || '';
+  document.getElementById('persEmail').value = p.email || '';
+  document.getElementById('persAddress').value = p.residential_address || '';
+  document.getElementById('persEmergency').value = p.emergency_contact || '';
+  document.getElementById('persRepOfficerName').value = p.reporting_officer_name || '';
+  document.getElementById('persRepOfficerSvc').value = p.reporting_officer_service_number || '';
+  document.getElementById('persSupervisoryRank').value = p.supervisory_rank || '';
+  document.getElementById('persAssignedStation').value = p.assigned_police_station || p.police_station || p.station_name || '';
+  document.getElementById('persAccountStatus').value = p.account_status || 'ACTIVE';
   document.getElementById('persTempPwdGroup').classList.add('hidden');
   document.getElementById('persForceResetGroup').classList.add('hidden');
-  document.getElementById('persStatus').value = p.employment_status;
+  document.getElementById('persPhotoFile').value = '';
+  setPhotoPreview(p.profile_photo || '', p.name);
   document.getElementById('personnelFormError').textContent = '';
   document.getElementById('personnelModal').classList.remove('hidden');
 };
@@ -1240,23 +1453,42 @@ document.getElementById('personnelForm').addEventListener('submit', async (e) =>
   const payload = {
     service_number: document.getElementById('persServiceNo').value.trim(),
     name: document.getElementById('persLabel').value.trim(),
+    date_of_birth: document.getElementById('persDob').value || null,
+    profile_photo: document.getElementById('persPhotoData').value || '',
     rank: document.getElementById('persRank').value,
     gender: document.getElementById('persGender').value,
+    department: document.getElementById('persDepartment').value.trim(),
+    police_station: document.getElementById('persStation').value.trim(),
+    district: document.getElementById('persDistrict').value.trim(),
+    joining_date: document.getElementById('persJoiningDate').value || null,
     employment_status: document.getElementById('persStatus').value,
+    mobile_number: document.getElementById('persMobile').value.trim(),
+    email: document.getElementById('persEmail').value.trim(),
+    residential_address: document.getElementById('persAddress').value.trim(),
+    emergency_contact: document.getElementById('persEmergency').value.trim(),
+    reporting_officer_name: document.getElementById('persRepOfficerName').value.trim(),
+    reporting_officer_service_number: document.getElementById('persRepOfficerSvc').value.trim(),
+    supervisory_rank: document.getElementById('persSupervisoryRank').value.trim(),
+    assigned_police_station: document.getElementById('persAssignedStation').value.trim(),
+    account_status: document.getElementById('persAccountStatus').value,
     temporary_password: document.getElementById('persTempPassword').value,
     force_password_reset: document.getElementById('persForceReset').checked,
   };
   try {
     if (editId) {
       await apiFetch(`/api/personnel/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
-      showToast('Personnel record updated.');
+      showToast('Personnel profile updated.');
     } else {
       await apiFetch('/api/personnel', { method: 'POST', body: JSON.stringify(payload) });
-      showToast(`Account ${payload.service_number.toUpperCase()} created and strength updated.`);
+      showToast(`Account & profile ${payload.service_number.toUpperCase()} created.`);
     }
     document.getElementById('personnelModal').classList.add('hidden');
     if (getRoleGroup(state.user?.role) === 'HRMS') await loadHrmsPersonnel();
     else await loadPersonnel();
+    if (!document.getElementById('tab-my-profile').classList.contains('hidden')) {
+      await loadMyProfile();
+    }
+    refreshTopbarProfileAvatar();
   } catch (err) {
     errEl.textContent = err.message;
   }
@@ -1984,14 +2216,25 @@ function renderPersonnel() {
     ? filtered
         .map(
           (p) => `
-          <tr style="cursor:pointer;" onclick="openServiceRegister('${p._id}')">
+          <tr>
             <td><strong>${p.service_number}</strong></td>
-            <td>${p.name}</td>
+            <td>
+              <div style="display:flex; align-items:center; gap:8px;">
+                ${renderAvatarHtml(p.profile_photo, p.name, 'personnel-avatar-sm')}
+                <span>${p.name}</span>
+              </div>
+            </td>
             <td>${p.rank}</td>
             <td>${p.gender}</td>
             <td><span class="pill ${getPillClass(p.availability_status)}">${p.availability_status}</span></td>
             <td>${p.total_duties}</td>
-            <td>${p.night_duties}</td>
+            <td>
+              <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-xs" onclick="openOfficerProfileModal('${p._id}')">Profile</button>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="openServiceRegister('${p._id}')">Register</button>
+                ${canCreateAccount(state.user?.role) ? `<button type="button" class="btn btn-secondary btn-xs" onclick="openEditPersonnel('${p._id}')">Edit</button>` : ''}
+              </div>
+            </td>
           </tr>
         `
         )
@@ -3614,6 +3857,190 @@ window.cancelGeoAssignment = async (id) => {
     showToast(err.message, true);
   }
 };
+
+// ---------------- PERSONNEL PROFILE MANAGEMENT ----------------
+function profileVal(v, isDate = false) {
+  if (v === null || v === undefined || String(v).trim() === '') {
+    return '<span class="profile-not-provided">Information Not Provided</span>';
+  }
+  if (isDate) {
+    const d = new Date(v);
+    return Number.isNaN(d.getTime())
+      ? '<span class="profile-not-provided">Information Not Provided</span>'
+      : d.toISOString().slice(0, 10);
+  }
+  return String(v);
+}
+
+function renderProfileHtml(p, options = {}) {
+  const { isOwn = false, canEdit = false } = options;
+  const reportingStr = p.reporting_officer_name
+    ? `${p.reporting_officer_name}${p.reporting_officer_service_number ? ` (${p.reporting_officer_service_number})` : ''}`
+    : '';
+
+  return `
+    <div class="profile-banner-card">
+      <div class="profile-banner-left">
+        ${renderAvatarHtml(p.profile_photo, p.name, 'profile-photo-lg')}
+        <div class="profile-banner-meta">
+          <h3>${p.name || 'Information Not Provided'}</h3>
+          <div class="profile-banner-sub">
+            Service No: <strong>${p.service_number}</strong> &middot;
+            ${p.rank_name || p.rank || 'Information Not Provided'}
+          </div>
+          <div class="profile-banner-badges">
+            <span class="pill ${p.account_status === 'INACTIVE' ? 'pill-red' : 'pill-green'}">Account: ${p.account_status || 'ACTIVE'}</span>
+            <span class="pill ${getPillClass(p.employment_status)}">Service: ${p.employment_status || 'ACTIVE'}</span>
+            <span class="pill pill-slate">${p.police_station || 'Information Not Provided'}</span>
+          </div>
+        </div>
+      </div>
+      <div class="toolbar">
+        ${
+          canEdit
+            ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditPersonnel('${p._id}')">Edit Profile</button>`
+            : ''
+        }
+        ${
+          isOwn && !canEdit
+            ? `<button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('profileCorrectionModal').classList.remove('hidden')">Request Correction</button>`
+            : ''
+        }
+      </div>
+    </div>
+
+    <div class="profile-sections-grid">
+      <div class="profile-section-card">
+        <div class="profile-section-title">1. Personal Information</div>
+        <div class="profile-kv-list">
+          <div class="profile-kv-row"><span class="profile-kv-label">Full Name</span><span class="profile-kv-value">${profileVal(p.name)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Date of Birth</span><span class="profile-kv-value">${profileVal(p.date_of_birth, true)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Gender</span><span class="profile-kv-value">${profileVal(p.gender)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Profile Photograph</span><span class="profile-kv-value">${p.profile_photo ? 'Uploaded' : '<span class="profile-not-provided">Information Not Provided</span>'}</span></div>
+        </div>
+      </div>
+
+      <div class="profile-section-card">
+        <div class="profile-section-title">2. Police Service Information</div>
+        <div class="profile-kv-list">
+          <div class="profile-kv-row"><span class="profile-kv-label">Service Number</span><span class="profile-kv-value">${profileVal(p.service_number)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Designation / Rank</span><span class="profile-kv-value">${profileVal(p.rank_name ? `${p.rank_name} (${p.rank})` : p.rank)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Department</span><span class="profile-kv-value">${profileVal(p.department)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Police Station</span><span class="profile-kv-value">${profileVal(p.police_station)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">District</span><span class="profile-kv-value">${profileVal(p.district)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Date of Joining</span><span class="profile-kv-value">${profileVal(p.joining_date, true)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Employment Status</span><span class="profile-kv-value">${profileVal(p.employment_status)}</span></div>
+        </div>
+      </div>
+
+      <div class="profile-section-card">
+        <div class="profile-section-title">3. Contact Information</div>
+        <div class="profile-kv-list">
+          <div class="profile-kv-row"><span class="profile-kv-label">Mobile Number</span><span class="profile-kv-value">${profileVal(p.mobile_number)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Email Address</span><span class="profile-kv-value">${profileVal(p.email)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Residential Address</span><span class="profile-kv-value">${profileVal(p.residential_address)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Emergency Contact</span><span class="profile-kv-value">${profileVal(p.emergency_contact)}</span></div>
+        </div>
+      </div>
+
+      <div class="profile-section-card">
+        <div class="profile-section-title">4. Reporting Information</div>
+        <div class="profile-kv-list">
+          <div class="profile-kv-row"><span class="profile-kv-label">Reporting Officer</span><span class="profile-kv-value">${profileVal(reportingStr)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Reporting Officer Service No.</span><span class="profile-kv-value">${profileVal(p.reporting_officer_service_number)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Supervisory Rank</span><span class="profile-kv-value">${profileVal(p.supervisory_rank)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Assigned Police Station</span><span class="profile-kv-value">${profileVal(p.assigned_police_station)}</span></div>
+        </div>
+      </div>
+
+      <div class="profile-section-card">
+        <div class="profile-section-title">5. Account Information</div>
+        <div class="profile-kv-list">
+          <div class="profile-kv-row"><span class="profile-kv-label">Login User ID</span><span class="profile-kv-value">${profileVal(p.login_user_id)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Account Status</span><span class="profile-kv-value">${profileVal(p.account_status)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Account Creation Date</span><span class="profile-kv-value">${profileVal(p.created_at, true)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Last Login</span><span class="profile-kv-value">${p.last_login ? new Date(p.last_login).toLocaleString() : '<span class="profile-not-provided">Information Not Provided</span>'}</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function loadMyProfile() {
+  const container = document.getElementById('myProfileContent');
+  try {
+    const data = await apiFetch('/api/profile/me');
+    const p = data.profile;
+    state.myProfile = p;
+    const canEdit = canCreateAccount(state.user?.role);
+    container.innerHTML = renderProfileHtml(p, { isOwn: true, canEdit });
+
+    const reqs = data.correction_requests || [];
+    const tbody = document.getElementById('myCorrectionReqBody');
+    if (tbody) {
+      tbody.innerHTML = reqs.length
+        ? reqs
+            .map(
+              (r) => `
+            <tr>
+              <td>#${r.request_id}</td>
+              <td>${r.field_name}</td>
+              <td>${r.current_value || 'Information Not Provided'}</td>
+              <td><strong>${r.requested_value}</strong></td>
+              <td>${r.reason}</td>
+              <td><span class="pill ${getPillClass(r.status)}">${r.status}</span></td>
+              <td>${r.review_remarks || r.reviewed_by || '-'}</td>
+            </tr>
+          `
+            )
+            .join('')
+        : '<tr><td colspan="7" class="empty-state">No correction requests submitted.</td></tr>';
+    }
+  } catch (err) {
+    container.innerHTML = `<div class="card"><div class="error-msg">${err.message}</div></div>`;
+  }
+}
+
+window.openOfficerProfileModal = async (id) => {
+  try {
+    const data = await apiFetch(`/api/profile/${id}`);
+    const p = data.profile;
+    document.getElementById('officerProfileModalTitle').textContent = `Personnel Profile — ${p.service_number} (${p.name})`;
+    const canEdit = canCreateAccount(state.user?.role);
+    document.getElementById('officerProfileModalBody').innerHTML = renderProfileHtml(p, { isOwn: false, canEdit });
+    document.getElementById('officerProfileModal').classList.remove('hidden');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+document.getElementById('openCorrectionReqBtn')?.addEventListener('click', () => {
+  document.getElementById('correctionFormError').textContent = '';
+  document.getElementById('corrRequestedValue').value = '';
+  document.getElementById('corrReason').value = '';
+  document.getElementById('profileCorrectionModal').classList.remove('hidden');
+});
+
+document.getElementById('profileCorrectionForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('correctionFormError');
+  errEl.textContent = '';
+  try {
+    await apiFetch('/api/profile/correction-requests', {
+      method: 'POST',
+      body: JSON.stringify({
+        field_name: document.getElementById('corrFieldName').value,
+        requested_value: document.getElementById('corrRequestedValue').value.trim(),
+        reason: document.getElementById('corrReason').value.trim(),
+      }),
+    });
+    document.getElementById('profileCorrectionModal').classList.add('hidden');
+    showToast('Profile correction request submitted for HRMS review.');
+    await loadMyProfile();
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
 
 // ---------------- MODAL & DRAWER CLOSE ----------------
 document.querySelectorAll('[data-close]').forEach((btn) => {

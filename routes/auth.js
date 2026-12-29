@@ -50,13 +50,13 @@ function detectRoleAndLookup(rawUserId) {
 
   // 3. Standard personnel / rank prefixes
   if (/^(HRMS|SP)(-|\d|$)/.test(normalized)) {
-    return { role: 'HRMS', lookupServiceNo: 'CPI-1' };
+    return { role: 'HRMS', lookupServiceNo: /^(HRMS|SP)$/.test(normalized) ? 'CPI-1' : normalized };
   }
   if (/^CPI(-|\d|$)/.test(normalized)) {
-    return { role: 'CPI', lookupServiceNo: 'CPI-1' };
+    return { role: 'CPI', lookupServiceNo: normalized === 'CPI' ? 'CPI-1' : normalized };
   }
   if (/^CSI(-|\d|$)/.test(normalized)) {
-    return { role: 'CSI', lookupServiceNo: 'CPI-1' };
+    return { role: 'CSI', lookupServiceNo: normalized === 'CSI' ? 'CPI-1' : normalized };
   }
   if (/^SI(-|\d|$)/.test(normalized)) {
     return { role: 'SI', lookupServiceNo: normalized === 'SI' ? 'SI-1' : normalized };
