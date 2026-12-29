@@ -189,7 +189,7 @@
         <div class="footer-cols footer-cols-3">
           <div>
             <div class="footer-identity">
-              <img src="/images/ksp-logo.png" alt="Karnataka State Police" style="width:48px; height:48px; object-fit:contain; background:#ffffff; border-radius:50%; padding:2px; flex-shrink:0;" />
+              <img src="/images/police-badge.jpg" alt="Police Badge" style="width:48px; height:48px; object-fit:contain; background:#ffffff; border-radius:50%; padding:2px; flex-shrink:0;" />
               <div>
                 <div class="footer-dept-name">SHIVAMOGGA DISTRICT POLICE</div>
                 <div class="footer-dept-sub">Karnataka State Police &middot; Government of Karnataka<br/>Office of the Superintendent of Police, Shivamogga</div>
@@ -225,7 +225,7 @@
 
   <!-- LOGIN MODAL -->
   <div id="loginModal" class="modal-backdrop hidden">
-    <div class="modal dp-login-card" style="max-width:440px;">
+    <div class="modal dp-login-card">
       <button type="button" class="dp-login-close" data-close="loginModal" aria-label="Close">&times;</button>
 
       <div class="dp-login-top">
@@ -233,7 +233,12 @@
         <p id="govLoginSub">Shivamogga District Police &mdash; Station &amp; Duty Roster</p>
       </div>
 
-      <form id="loginForm" class="dp-login-form">
+      <div class="dp-login-grid">
+        <div class="dp-login-logo-col">
+          <img src="/images/police-badge.jpg" alt="Police Badge" class="dp-login-logo" />
+        </div>
+
+        <form id="loginForm" class="dp-login-form">
           <div id="loginError" class="error-msg" role="alert"></div>
           <div id="loginInfoMsg" class="gov-info-notice hidden"></div>
 
@@ -270,6 +275,7 @@
             Sign in
           </button>
         </form>
+      </div>
     </div>
   </div>
 
