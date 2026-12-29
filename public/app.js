@@ -254,19 +254,39 @@ document.getElementById('forgotPwdLink').addEventListener('click', (e) => {
   loginInfoMsg.classList.remove('hidden');
 });
 
-// Accessibility font-size controls (A-, A, A+)
-const fontBtns = [
-  { id: 'fontDecBtn', size: '12px' },
-  { id: 'fontResetBtn', size: '13.5px' },
-  { id: 'fontIncBtn', size: '15.5px' },
-];
-fontBtns.forEach((cfg) => {
-  document.getElementById(cfg.id).addEventListener('click', () => {
-    document.body.style.fontSize = cfg.size;
-    fontBtns.forEach((b) => document.getElementById(b.id).classList.remove('active'));
-    document.getElementById(cfg.id).classList.add('active');
-  });
+// Accessibility font-size controls (A-, A, A+) synced across public portal & workspace
+const FONT_SCALE_CONFIG = {
+  dec: { zoom: '0.9', size: '12px' },
+  reset: { zoom: '1', size: '13.5px' },
+  inc: { zoom: '1.12', size: '15.5px' },
+};
+let currentFontScale = localStorage.getItem('police360_font_scale') || 'reset';
+
+function applyFontScale(scale) {
+  const key = FONT_SCALE_CONFIG[scale] ? scale : 'reset';
+  currentFontScale = key;
+  localStorage.setItem('police360_font_scale', key);
+  const cfg = FONT_SCALE_CONFIG[key];
+  document.documentElement.style.zoom = cfg.zoom;
+  document.body.style.fontSize = cfg.size;
+
+  ['fontDecBtn', 'appFontDecBtn'].forEach((id) => document.getElementById(id)?.classList.toggle('active', key === 'dec'));
+  ['fontResetBtn', 'appFontResetBtn'].forEach((id) => document.getElementById(id)?.classList.toggle('active', key === 'reset'));
+  ['fontIncBtn', 'appFontIncBtn'].forEach((id) => document.getElementById(id)?.classList.toggle('active', key === 'inc'));
+}
+
+[
+  { id: 'fontDecBtn', scale: 'dec' },
+  { id: 'fontResetBtn', scale: 'reset' },
+  { id: 'fontIncBtn', scale: 'inc' },
+  { id: 'appFontDecBtn', scale: 'dec' },
+  { id: 'appFontResetBtn', scale: 'reset' },
+  { id: 'appFontIncBtn', scale: 'inc' },
+].forEach((cfg) => {
+  document.getElementById(cfg.id)?.addEventListener('click', () => applyFontScale(cfg.scale));
 });
+
+applyFontScale(currentFontScale);
 
 // Set initial header date on login screen
 document.getElementById('govLoginDate').textContent = formatDate(new Date());
@@ -357,7 +377,280 @@ function applyLanguage(lang) {
   setText('logoutBtn', t.signOut);
 
   setHeroSlide(currentHeroSlide);
+  translateDOM(document.body, currentLang);
 }
+
+// Comprehensive English -> Kannada dictionary for full-page & workspace translation
+const KN_PHRASES = {
+  // Public Homepage: Quick Access Cards, Notices, Footer, Login Modal
+  'POLICE ADMINISTRATION': 'ಪೊಲೀಸ್ ಆಡಳಿತ',
+  'District Police Organisation and Key Officials.': 'ಜಿಲ್ಲಾ ಪೊಲೀಸ್ ಸಂಘಟನೆ ಮತ್ತು ಪ್ರಮುಖ ಅಧಿಕಾರಿಗಳು.',
+  'POLICE STATIONS': 'ಪೊಲೀಸ್ ಠಾಣೆಗಳು',
+  'List of Police Stations in Shivamogga District.': 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲೆಯ ಪೊಲೀಸ್ ಠಾಣೆಗಳ ಪಟ್ಟಿ.',
+  'CITIZEN SERVICES': 'ನಾಗರಿಕ ಸೇವೆಗಳು',
+  'Online Services, Complaints and Public Information.': 'ಆನ್‌ಲೈನ್ ಸೇವೆಗಳು, ದೂರುಗಳು ಮತ್ತು ಸಾರ್ವಜನಿಕ ಮಾಹಿತಿ.',
+  'ANNOUNCEMENTS': 'ಪ್ರಕಟಣೆಗಳು',
+  'Latest Updates and Department Information.': 'ಇತ್ತೀಚಿನ ಮಾಹಿತಿ ಮತ್ತು ಇಲಾಖಾ ವಿವರಗಳು.',
+  'IMPORTANT NOTICES': 'ಪ್ರಮುಖ ಸೂಚನೆಗಳು',
+  'Circulars, Advisories and Public Alerts.': 'ಸುತ್ತೋಲೆಗಳು, ಸಲಹೆಗಳು ಮತ್ತು ಸಾರ್ವಜನಿಕ ಎಚ್ಚರಿಕೆಗಳು.',
+  'LATEST ANNOUNCEMENTS': 'ಇತ್ತೀಚಿನ ಪ್ರಕಟಣೆಗಳು',
+  'View All →': 'ಎಲ್ಲಾ ನೋಡಿ →',
+  'NEW': 'ಹೊಸದು',
+  'District Police – Training Programme Schedule': 'ಜಿಲ್ಲಾ ಪೊಲೀಸ್ – ತರಬೇತಿ ಕಾರ್ಯಕ್ರಮದ ವೇಳಾಪಟ್ಟಿ',
+  'Demonstration Notice · Shivamogga Police Training Cell': 'ಪ್ರಕಟಣೆ · ಶಿವಮೊಗ್ಗ ಪೊಲೀಸ್ ತರಬೇತಿ ಘಟಕ',
+  'Traffic Regulation and Road Safety Awareness Drive': 'ಸಂಚಾರ ನಿಯಂತ್ರಣ ಮತ್ತು ರಸ್ತೆ ಸುರಕ್ಷತಾ ಜಾಗೃತಿ ಅಭಿಯಾನ',
+  'Demonstration Notice · Vinobhanagara Traffic & Beat': 'ಪ್ರಕಟಣೆ · ವಿನೋಬನಗರ ಸಂಚಾರ ಮತ್ತು ಬೀಟ್',
+  'Public Advisory – Beware of Online Financial Frauds': 'ಸಾರ್ವಜನಿಕ ಸಲಹೆ – ಆನ್‌ಲೈನ್ ಆರ್ಥಿಕ ವಂಚನೆಗಳಿಂದ ಎಚ್ಚರ',
+  'Demonstration Notice · District Cyber Awareness': 'ಪ್ರಕಟಣೆ · ಜಿಲ್ಲಾ ಸೈಬರ್ ಜಾಗೃತಿ',
+  'Guidelines for Citizen Complaints and Grievances': 'ನಾಗರಿಕ ದೂರುಗಳು ಮತ್ತು ಕುಂದುಕೊರತೆಗಳ ಮಾರ್ಗಸೂಚಿಗಳು',
+  'Sample Demonstration Circular': 'ಇಲಾಖಾ ಸುತ್ತೋಲೆ',
+  'Advisory on Cyber Crime Prevention': 'ಸೈಬರ್ ಅಪರಾಧ ತಡೆಗಟ್ಟುವ ಕುರಿತು ಸಲಹೆ',
+  'Traffic Diversion – Upcoming Public Event': 'ಸಂಚಾರ ಮಾರ್ಗ ಬದಲಾವಣೆ – ಮುಂಬರುವ ಸಾರ್ವಜನಿಕ ಕಾರ್ಯಕ್ರಮ',
+  'Instructions for Visitors to Police Stations': 'ಪೊಲೀಸ್ ಠಾಣೆಗಳಿಗೆ ಭೇಟಿ ನೀಡುವವರಿಗೆ ಸೂಚನೆಗಳು',
+  'SHIVAMOGGA DISTRICT POLICE': 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
+  'Karnataka State Police': 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್',
+  'Government of Karnataka': 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ',
+  'QUICK LINKS': 'ತ್ವರಿತ ಲಿಂಕ್‌ಗಳು',
+  'Home': 'ಮುಖಪುಟ',
+  'About Police': 'ಪೊಲೀಸ್ ಕುರಿತು',
+  'Police Administration': 'ಪೊಲೀಸ್ ಆಡಳಿತ',
+  'Police Stations': 'ಪೊಲೀಸ್ ಠಾಣೆಗಳು',
+  'IMPORTANT LINKS': 'ಪ್ರಮುಖ ಲಿಂಕ್‌ಗಳು',
+  'Citizen Services': 'ನಾಗರಿಕ ಸೇವೆಗಳು',
+  'Media & News': 'ಮಾಧ್ಯಮ ಮತ್ತು ಸುದ್ದಿ',
+  'Notifications': 'ಅಧಿಸೂಚನೆಗಳು',
+  'SUPPORT AND POLICY': 'ಬೆಂಬಲ ಮತ್ತು ನೀತಿ',
+  'Contact Us': 'ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ',
+  'Feedback': 'ಪ್ರತಿಕ್ರಿಯೆ',
+  'Help & FAQs': 'ಸಹಾಯ ಮತ್ತು ಪ್ರಶ್ನೋತ್ತರ',
+  'Privacy Policy': 'ಗೌಪ್ಯತಾ ನೀತಿ',
+  'Terms & Conditions': 'ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು',
+  'Terms and Conditions': 'ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು',
+  'Accessibility Statement': 'ಪ್ರವೇಶಿಸುವಿಕೆ ಹೇಳಿಕೆ',
+  'Accessibility': 'ಪ್ರವೇಶಿಸುವಿಕೆ',
+  '© 2026 Shivamogga District Police, Government of Karnataka. All Rights Reserved.': '© 2026 ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್, ಕರ್ನಾಟಕ ಸರ್ಕಾರ. ಎಲ್ಲಾ ಹಕ್ಕುಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ.',
+  '© 2026 Shivamogga District Police – Karnataka State Police (Vinobhanagara Police Station). All Rights Reserved.': '© 2026 ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್ – ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆ). ಎಲ್ಲಾ ಹಕ್ಕುಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ.',
+  'Forgot Password?': 'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರುವಿರಾ?',
+  'Demo / Training Account IDs:': 'ಖಾತೆ ಐಡಿಗಳು:',
+
+  // Post-login User Bar, Breadcrumbs, Role Navigation Tabs
+  'Welcome,': 'ಸ್ವಾಗತ,',
+  'Vinobhanagara Police Station': 'ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆ',
+  'Vinobhanagara PS': 'ವಿನೋಬನಗರ ಪೊ.ಠಾಣೆ',
+  'Shivamogga District Police': 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
+  'Quick Jump': 'ತ್ವರಿತ ಹುಡುಕಾಟ',
+  'Sign Out': 'ಲಾಗ್ ಔಟ್',
+  'Executive Overview': 'ಕಾರ್ಯನಿರ್ವಾಹಕ ಅವಲೋಕನ',
+  'Personnel & Service Register': 'ಸಿಬ್ಬಂದಿ ಮತ್ತು ಸೇವಾ ನೋಂದಣಿ',
+  'Org & Rank Management': 'ಸಂಘಟನೆ ಮತ್ತು ಶ್ರೇಣಿ ನಿರ್ವಹಣೆ',
+  'Leave & Attendance Console': 'ರಜೆ ಮತ್ತು ಹಾಜರಾತಿ ವಿಭಾಗ',
+  'Duty & Roster Oversight': 'ಕರ್ತವ್ಯ ಮತ್ತು ರೋಸ್ಟರ್ ಮೇಲ್ವಿಚಾರಣೆ',
+  'Document & File Tracking': 'ದಾಖಲೆ ಮತ್ತು ಕಡತ ಟ್ರ್ಯಾಕಿಂಗ್',
+  'Reports & Audit Trail': 'ವರದಿಗಳು ಮತ್ತು ಆಡಿಟ್ ದಾಖಲೆ',
+  'Personnel Management': 'ಸಿಬ್ಬಂದಿ ನಿರ್ವಹಣೆ',
+  'Leave & Availability': 'ರಜೆ ಮತ್ತು ಲಭ್ಯತೆ',
+  'Duty Requirements': 'ಕರ್ತವ್ಯ ಅವಶ್ಯಕತೆಗಳು',
+  'Smart Roster Generation': 'ಸ್ಮಾರ್ಟ್ ರೋಸ್ಟರ್ ರಚನೆ',
+  'Approval & Audit': 'ಅನುಮೋದನೆ ಮತ್ತು ಆಡಿಟ್',
+  'Station Overview': 'ಠಾಣಾ ಅವಲೋಕನ',
+  'Smart Roster & Explainability': 'ಸ್ಮಾರ್ಟ್ ರೋಸ್ಟರ್ ಮತ್ತು ವಿವರಣೆ',
+  'Approval, Print & Reports': 'ಅನುಮೋದನೆ, ಮುದ್ರಣ ಮತ್ತು ವರದಿಗಳು',
+  'My Duties': 'ನನ್ನ ಕರ್ತವ್ಯಗಳು',
+  'Assigned Personnel': 'ನಿಯೋಜಿತ ಸಿಬ್ಬಂದಿ',
+  'Team Duty Schedules': 'ತಂಡದ ಕರ್ತವ್ಯ ವೇಳಾಪಟ್ಟಿ',
+  'Attendance Monitoring': 'ಹಾಜರಾತಿ ಮೇಲ್ವಿಚಾರಣೆ',
+  'Duty Completion Reports': 'ಕರ್ತವ್ಯ ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ ವರದಿಗಳು',
+  'Leave Approvals & My Leave': 'ರಜೆ ಅನುಮೋದನೆ ಮತ್ತು ನನ್ನ ರಜೆ',
+  'My Shift Overview': 'ನನ್ನ ಪಾಳಿ ಅವಲೋಕನ',
+  'Assigned Squad': 'ನಿಯೋಜಿತ ತಂಡ',
+  'Attendance & Check-In': 'ಹಾಜರಾತಿ ಮತ್ತು ಚೆಕ್-ಇನ್',
+  'Completion & Handover': 'ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ ಮತ್ತು ಹಸ್ತಾಂತರ',
+  'My Duties & Leave': 'ನನ್ನ ಕರ್ತವ್ಯಗಳು ಮತ್ತು ರಜೆ',
+  'My Duty Roster': 'ನನ್ನ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
+  'Duty Location & Timings': 'ಕರ್ತವ್ಯ ಸ್ಥಳ ಮತ್ತು ಸಮಯ',
+  'Leave Requests': 'ರಜೆ ಅರ್ಜಿಗಳು',
+  'Attendance': 'ಹಾಜರಾತಿ',
+  'Personnel Strength, Availability and Station Readiness Overview.': 'ಸಿಬ್ಬಂದಿ ಬಲ, ಲಭ್ಯತೆ ಮತ್ತು ಠಾಣಾ ಸನ್ನದ್ಧತೆ ಅವಲೋಕನ.',
+
+  // KPI Cards, Table Headers, Common Buttons & Labels
+  'Sanctioned Strength': 'ಮಂಜೂರಾದ ಬಲ',
+  'Actual Strength': 'ಪ್ರಸ್ತುತ ಬಲ',
+  'Available Today': 'ಇಂದು ಲಭ್ಯವಿರುವವರು',
+  'Unavailable Today': 'ಇಂದು ಅಲಭ್ಯವಿರುವವರು',
+  'Authorized': 'ಅಧಿಕೃತ',
+  'Active Roll': 'ಸಕ್ರಿಯ ಪಟ್ಟಿ',
+  'Deployable': 'ನಿಯೋಜನೆಗೆ ಲಭ್ಯ',
+  'Shortage Alerts': 'ಕೊರತೆ ಎಚ್ಚರಿಕೆಗಳು',
+  'Station Roster Status': 'ಠಾಣಾ ರೋಸ್ಟರ್ ಸ್ಥಿತಿ',
+  'Roster': 'ರೋಸ್ಟರ್',
+  'Week': 'ವಾರ',
+  'Status': 'ಸ್ಥಿತಿ',
+  'Action': 'ಕ್ರಿಯೆ',
+  'Actions': 'ಕ್ರಿಯೆಗಳು',
+  'Actor': 'ಕಾರ್ಯನಿರ್ವಾಹಕ',
+  'Actual': 'ವಾಸ್ತವ',
+  'Sanctioned': 'ಮಂಜೂರಾದ',
+  'Available': 'ಲಭ್ಯ',
+  'Unavailable': 'ಅಲಭ್ಯ',
+  'Add Document / File': 'ದಾಖಲೆ / ಕಡತ ಸೇರಿಸಿ',
+  'Add Personnel': 'ಸಿಬ್ಬಂದಿ ಸೇರಿಸಿ',
+  'Alert': 'ಎಚ್ಚರಿಕೆ',
+  'All': 'ಎಲ್ಲಾ',
+  'Applicant': 'ಅರ್ಜಿದಾರರು',
+  'Approve': 'ಅನುಮೋದಿಸಿ',
+  'Approver': 'ಅನುಮೋದಕರು',
+  'Approving Authority': 'ಅನುಮೋದನಾ ಪ್ರಾಧಿಕಾರ',
+  'Assigned Beat / Post Location': 'ನಿಯೋಜಿತ ಬೀಟ್ / ಪೋಸ್ಟ್ ಸ್ಥಳ',
+  'Assigned Duty': 'ನಿಯೋಜಿತ ಕರ್ತವ್ಯ',
+  'Assigned Officer': 'ನಿಯೋಜಿತ ಅಧಿಕಾರಿ',
+  'Availability': 'ಲಭ್ಯತೆ',
+  'Avg. Night Duties': 'ಸರಾಸರಿ ರಾತ್ರಿ ಕರ್ತವ್ಯಗಳು',
+  'Cancel': 'ರದ್ದುಮಾಡಿ',
+  'Category': 'ವರ್ಗ',
+  'Check In to Post': 'ಪೋಸ್ಟ್‌ಗೆ ಚೆಕ್-ಇನ್ ಮಾಡಿ',
+  'Check-In Time': 'ಚೆಕ್-ಇನ್ ಸಮಯ',
+  'Close': 'ಮುಚ್ಚಿ',
+  'Completion Status': 'ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ ಸ್ಥಿತಿ',
+  'Confirm Override': 'ಬದಲಾವಣೆ ದೃಢೀಕರಿಸಿ',
+  'Confirm Rejection': 'ತಿರಸ್ಕಾರ ದೃಢೀಕರಿಸಿ',
+  'Create Account / Add Personnel': 'ಖಾತೆ ರಚಿಸಿ / ಸಿಬ್ಬಂದಿ ಸೇರಿಸಿ',
+  'Date': 'ದಿನಾಂಕ',
+  'Day': 'ಹಗಲು',
+  'Days': 'ದಿನಗಳು',
+  'Description': 'ವಿವರಣೆ',
+  'Designation': 'ಹುದ್ದೆ',
+  'Details': 'ವಿವರಗಳು',
+  'Details / Reason': 'ವಿವರಗಳು / ಕಾರಣ',
+  'Doc ID': 'ದಾಖಲೆ ಐಡಿ',
+  'Document Type': 'ದಾಖಲೆ ಪ್ರಕಾರ',
+  'Duty Allocation Justification': 'ಕರ್ತವ್ಯ ನಿಯೋಜನೆ ಸಮರ್ಥನೆ',
+  'Duty Role': 'ಕರ್ತವ್ಯ ಪಾತ್ರ',
+  'Employee Service Register': 'ಸಿಬ್ಬಂದಿ ಸೇವಾ ನೋಂದಣಿ',
+  'Employment Status': 'ಸೇವಾ ಸ್ಥಿತಿ',
+  'End Date': 'ಅಂತಿಮ ದಿನಾಂಕ',
+  'Escalate to SI / CPI-1': 'SI / CPI-1 ಗೆ ವರದಿ ಮಾಡಿ',
+  'File No.': 'ಕಡತ ಸಂಖ್ಯೆ',
+  'File Number': 'ಕಡತ ಸಂಖ್ಯೆ',
+  'Gender': 'ಲಿಂಗ',
+  'Generate Smart Roster': 'ಸ್ಮಾರ್ಟ್ ರೋಸ್ಟರ್ ರಚಿಸಿ',
+  'Handover Remarks': 'ಹಸ್ತಾಂತರ ಟಿಪ್ಪಣಿ',
+  'Headcount': 'ಸಿಬ್ಬಂದಿ ಸಂಖ್ಯೆ',
+  'ID': 'ಐಡಿ',
+  'Info': 'ಮಾಹಿತಿ',
+  'Label': 'ಲೇಬಲ್',
+  'Leave Request Details': 'ರಜೆ ಅರ್ಜಿ ವಿವರಗಳು',
+  'Leave Type': 'ರಜೆ ಪ್ರಕಾರ',
+  'Level': 'ಮಟ್ಟ',
+  'Location': 'ಸ್ಥಳ',
+  'Location / Beat': 'ಸ್ಥಳ / ಬೀಟ್',
+  'Mandatory Override Reason': 'ಬದಲಾವಣೆಗೆ ಕಡ್ಡಾಯ ಕಾರಣ',
+  'Mandatory Rejection Reason': 'ತಿರಸ್ಕಾರಕ್ಕೆ ಕಡ್ಡಾಯ ಕಾರಣ',
+  'Mark Attendance': 'ಹಾಜರಾತಿ ಗುರುತಿಸಿ',
+  'Marked By': 'ಗುರುತಿಸಿದವರು',
+  'Night': 'ರಾತ್ರಿ',
+  'Night Duties': 'ರಾತ್ರಿ ಕರ್ತವ್ಯಗಳು',
+  'Officer': 'ಅಧಿಕಾರಿ',
+  'Officers': 'ಅಧಿಕಾರಿಗಳು',
+  'Override Duty Assignment': 'ಕರ್ತವ್ಯ ನಿಯೋಜನೆ ಬದಲಾಯಿಸಿ',
+  'Period': 'ಅವಧಿ',
+  'Personnel': 'ಸಿಬ್ಬಂದಿ',
+  'Post / Beat': 'ಪೋಸ್ಟ್ / ಬೀಟ್',
+  'Print / Export A4': 'ಮುದ್ರಣ / A4 ರಫ್ತು',
+  'Print A4': 'A4 ಮುದ್ರಣ',
+  'Publish': 'ಪ್ರಕಟಿಸಿ',
+  'Rank': 'ಶ್ರೇಣಿ',
+  'Rank Group': 'ಶ್ರೇಣಿ ಗುಂಪು',
+  'Reason': 'ಕಾರಣ',
+  'Recorded On': 'ದಾಖಲಿಸಿದ ದಿನಾಂಕ',
+  'Register Document / Inward File': 'ದಾಖಲೆ / ಒಳಬರುವ ಕಡತ ನೋಂದಣಿ',
+  'Reject Leave Request': 'ರಜೆ ಅರ್ಜಿ ತಿರಸ್ಕರಿಸಿ',
+  'Remarks': 'ಟಿಪ್ಪಣಿಗಳು',
+  'Replacement Officer': 'ಬದಲಿ ಅಧಿಕಾರಿ',
+  'Req. Rank': 'ಅಗತ್ಯ ಶ್ರೇಣಿ',
+  'Request Type': 'ಅರ್ಜಿ ಪ್ರಕಾರ',
+  'Required Rank': 'ಅಗತ್ಯವಿರುವ ಶ್ರೇಣಿ',
+  'Review': 'ಪರಿಶೀಲಿಸಿ',
+  'Role': 'ಪಾತ್ರ',
+  'Roll-Call Status': 'ಹಾಜರಾತಿ ಸ್ಥಿತಿ',
+  'Save Document': 'ದಾಖಲೆ ಉಳಿಸಿ',
+  'Save Personnel': 'ಸಿಬ್ಬಂದಿ ಉಳಿಸಿ',
+  'Scheduled Time': 'ನಿಗದಿತ ಸಮಯ',
+  'Service No.': 'ಸೇವಾ ಸಂಖ್ಯೆ',
+  'Shift': 'ಪಾಳಿ',
+  'Shift Remarks': 'ಪಾಳಿ ಟಿಪ್ಪಣಿಗಳು',
+  'Shortfall': 'ಕೊರತೆ',
+  'Start / End Time': 'ಪ್ರಾರಂಭ / ಅಂತ್ಯ ಸಮಯ',
+  'Start Date': 'ಪ್ರಾರಂಭ ದಿನಾಂಕ',
+  'Submit Leave Request': 'ರಜೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
+  'Submit Report': 'ವರದಿ ಸಲ್ಲಿಸಿ',
+  'Submit Request': 'ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
+  'Submit Shift Report': 'ಪಾಳಿ ವರದಿ ಸಲ್ಲಿಸಿ',
+  'Submit to CPI': 'CPI ಗೆ ಸಲ್ಲಿಸಿ',
+  'Submit to CPI-1': 'CPI-1 ಗೆ ಸಲ್ಲಿಸಿ',
+  'Submit to SI': 'SI ಗೆ ಸಲ್ಲಿಸಿ',
+  'Submitted By': 'ಸಲ್ಲಿಸಿದವರು',
+  'Supervisor': 'ಮೇಲ್ವಿಚಾರಕರು',
+  'Target': 'ಗುರಿ',
+  'Temporary Password': 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್',
+  'Timestamp': 'ಸಮಯ ಮುದ್ರೆ',
+  'Timing': 'ಸಮಯ',
+  'Timings': 'ಸಮಯಗಳು',
+  'Title': 'ಶೀರ್ಷಿಕೆ',
+  'Title / Subject': 'ಶೀರ್ಷಿಕೆ / ವಿಷಯ',
+  'Total Duties': 'ಒಟ್ಟು ಕರ್ತವ್ಯಗಳು',
+  'Type': 'ಪ್ರಕಾರ',
+  'Unfilled': 'ಭರ್ತಿಯಾಗದ',
+  'Upcoming': 'ಮುಂಬರುವ',
+  'Uploaded By': 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿದವರು',
+  'Verified By': 'ಪರಿಶೀಲಿಸಿದವರು',
+};
+
+const ORIGINAL_EN_TEXT = new WeakMap();
+let isTranslatingDOM = false;
+
+function translateDOM(root, lang) {
+  if (!root || isTranslatingDOM) return;
+  isTranslatingDOM = true;
+  try {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        const tag = parent.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CODE' || tag === 'TEXTAREA') {
+          return NodeFilter.FILTER_REJECT;
+        }
+        const trimmed = node.nodeValue.trim();
+        if (!trimmed) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!ORIGINAL_EN_TEXT.has(node)) {
+        ORIGINAL_EN_TEXT.set(node, node.nodeValue);
+      }
+      const orig = ORIGINAL_EN_TEXT.get(node);
+      if (lang === 'en') {
+        if (node.nodeValue !== orig) node.nodeValue = orig;
+      } else {
+        const trimmed = orig.trim();
+        if (KN_PHRASES[trimmed]) {
+          node.nodeValue = orig.replace(trimmed, KN_PHRASES[trimmed]);
+        }
+      }
+    }
+  } finally {
+    isTranslatingDOM = false;
+  }
+}
+
+const domTranslateObserver = new MutationObserver(() => {
+  if (currentLang === 'kn' && !isTranslatingDOM) {
+    translateDOM(document.body, 'kn');
+  }
+});
+domTranslateObserver.observe(document.body, { childList: true, subtree: true });
 
 ['langEnBtn', 'langKnBtn', 'appLangEnBtn', 'appLangKnBtn'].forEach((btnId) => {
   const el = document.getElementById(btnId);
@@ -369,6 +662,7 @@ function applyLanguage(lang) {
   }
 });
 
+// Language initialization (runs after KN_PHRASES & translateDOM are defined)
 applyLanguage(currentLang);
 
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -499,6 +793,9 @@ function switchTab(tabId, labelText) {
         ? 'Personnel Strength, Availability and Station Readiness Overview.'
         : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · Vinobhanagara Police Station`;
   }
+  if (currentLang === 'kn') {
+    translateDOM(document.body, 'kn');
+  }
 
   if (tabId === 'hrms-overview') loadHrmsOverview();
   if (tabId === 'hrms-personnel') loadHrmsPersonnel();
@@ -520,21 +817,6 @@ function switchTab(tabId, labelText) {
   if (tabId.startsWith('hc-')) loadHcPortal();
   if (tabId.startsWith('my-')) loadMyPortal();
 }
-
-[
-  { id: 'appFontDecBtn', size: '12px' },
-  { id: 'appFontResetBtn', size: '13.5px' },
-  { id: 'appFontIncBtn', size: '15.5px' },
-].forEach((cfg, _, arr) => {
-  const el = document.getElementById(cfg.id);
-  if (el) {
-    el.addEventListener('click', () => {
-      document.body.style.fontSize = cfg.size;
-      arr.forEach((b) => document.getElementById(b.id)?.classList.remove('active'));
-      el.classList.add('active');
-    });
-  }
-});
 
 // Quick Jump (Ctrl+K)
 function openQuickJump() {
