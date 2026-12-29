@@ -18,11 +18,33 @@ const spRoutes = require('./routes/sp');
 const operationsRoutes = require('./routes/operations');
 const geoRoutes = require('./routes/geo');
 const profileRoutes = require('./routes/profile');
+const attendanceRoutes = require('./routes/attendance');
+const payrollRoutes = require('./routes/payroll');
+const transferRoutes = require('./routes/transfers');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
 
-app.use(cors());
+app.disable('x-powered-by');
+
+const allowedOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.length === 0) return callback(null, true);
+      if (allowedOrigins.includes(origin) || (process.env.ALLOW_VERCEL_PREVIEWS === 'true' && origin.endsWith('.vercel.app'))) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -38,6 +60,17 @@ app.use('/api/sp', spRoutes);
 app.use('/api/operations', operationsRoutes);
 app.use('/api/geo', geoRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/payroll', payrollRoutes);
+app.use('/api/transfers', transferRoutes);
+
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'OK',
+    service: 'police360-backend',
+    dbState: mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED',
+  });
+});
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -51,12 +84,20 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+app.use((err, req, res, next) => {
+  console.error('Unhandled server error:', err.message);
+  res.status(err.status || 500).json({ error: IS_PROD ? 'Internal server error.' : err.message });
+});
+
 async function connectDatabase() {
   const configuredUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/police360';
   try {
-    await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 2500 });
-    console.log('Connected to MongoDB:', configuredUri);
+    await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 10000 });
+    console.log('Connected to MongoDB:', configuredUri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@'));
   } catch (err) {
+    if (IS_PROD) {
+      throw new Error(`MongoDB Atlas connection failed in production: ${err.message}`);
+    }
     console.warn('Local MongoDB unavailable, starting in-memory MongoDB instance...');
     const mongod = await MongoMemoryServer.create();
     const memUri = mongod.getUri();

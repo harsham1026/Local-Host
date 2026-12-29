@@ -3173,3 +3173,27 @@ tr:last-child td {
   font-weight: 500;
 }
 
+.profile-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.profile-tag {
+  display: inline-block;
+  background: #eff6ff;
+  color: #1e3a8a;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.profile-tag-gold {
+  background: #fefce8;
+  color: #854d0e;
+  border-color: #fde047;
+}
+

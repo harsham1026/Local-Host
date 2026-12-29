@@ -14,6 +14,10 @@ const DutyReport = require('./DutyReport');
 const GeoBeat = require('./GeoBeat');
 const GeoAssignment = require('./GeoAssignment');
 const ProfileCorrectionRequest = require('./ProfileCorrectionRequest');
+const SalaryProfile = require('./SalaryProfile');
+const PayrollRecord = require('./PayrollRecord');
+const TransferOrder = require('./TransferOrder');
+const PostingHistory = require('./PostingHistory');
 
 module.exports = {
   PoliceStation,
@@ -32,4 +36,8 @@ module.exports = {
   GeoBeat,
   GeoAssignment,
   ProfileCorrectionRequest,
+  SalaryProfile,
+  PayrollRecord,
+  TransferOrder,
+  PostingHistory,
 };

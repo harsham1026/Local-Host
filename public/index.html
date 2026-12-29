@@ -630,29 +630,90 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-header-row no-print">
-              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <div class="card-title">Station Roster Oversight</div>
-                <span id="hrmsRosterStatusPill" class="pill pill-amber">-</span>
+          <!-- Generate Smart Duty Roster Configuration Panel -->
+          <div class="card no-print" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Generate Smart Duty Roster</div>
+              <span id="hrmsRosterStatusPill" class="pill pill-amber">-</span>
+            </div>
+            <div class="form-grid-2" style="margin-bottom:12px;">
+              <div class="form-group">
+                <label for="hrmsRosterType">Roster Type</label>
+                <select id="hrmsRosterType">
+                  <option value="DAILY">Daily Roster (1 Day)</option>
+                  <option value="WEEKLY" selected>Weekly Roster (7 Days)</option>
+                  <option value="MONTHLY">Monthly Roster (30 Days)</option>
+                  <option value="CUSTOM">Custom Date Range</option>
+                </select>
               </div>
-              <div class="toolbar">
-                <input type="date" id="hrmsRosterDateInput" class="toolbar-date" />
-                <button id="hrmsGenerateRosterBtn" class="btn btn-primary btn-sm">Generate Smart Roster</button>
-                <button id="hrmsApproveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
-                <button id="hrmsPublishRosterBtn" class="btn btn-secondary btn-sm">Publish</button>
-                <button id="hrmsPrintRosterBtn" class="btn btn-secondary btn-sm">Print A4</button>
+              <div class="form-group">
+                <label for="hrmsRosterStation">Police Station</label>
+                <select id="hrmsRosterStation">
+                  <option value="Vinobhanagara Police Station">Vinobhanagara Police Station (SMG-VNB-01)</option>
+                </select>
               </div>
+              <div class="form-group">
+                <label for="hrmsRosterDateInput">Roster Start Date</label>
+                <input type="date" id="hrmsRosterDateInput" class="toolbar-date" style="width:100%;" />
+              </div>
+              <div class="form-group">
+                <label for="hrmsRosterEndDateInput">Roster End Date</label>
+                <input type="date" id="hrmsRosterEndDateInput" class="toolbar-date" style="width:100%;" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:12px; font-size:12px;">
+              <div>
+                <strong>Duty Shifts:</strong>
+                <label style="margin-left:8px;"><input type="checkbox" class="hrms-shift-cb" value="DAY" checked /> DAY</label>
+                <label style="margin-left:8px;"><input type="checkbox" class="hrms-shift-cb" value="NIGHT" checked /> NIGHT</label>
+                <label style="margin-left:8px;"><input type="checkbox" class="hrms-shift-cb" value="GENERAL" checked /> GENERAL</label>
+              </div>
+              <div>
+                <strong>Allocation Rules:</strong>
+                <label style="margin-left:8px;"><input type="checkbox" id="ruleBalanceWorkload" checked /> Balance Workload</label>
+                <label style="margin-left:8px;"><input type="checkbox" id="ruleAvoidConsecNight" checked /> Avoid Consecutive Night Shifts</label>
+                <label style="margin-left:8px;"><input type="checkbox" id="ruleRespectLeaves" checked /> Respect Leaves / W-OFF</label>
+                <label style="margin-left:8px;"><input type="checkbox" id="ruleRespectTraining" checked /> Respect Training</label>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <button id="hrmsGenerateRosterBtn" class="btn btn-primary btn-sm">Generate Smart Roster</button>
+              <button id="hrmsProposeRosterBtn" class="btn btn-secondary btn-sm">Submit Proposed</button>
+              <button id="hrmsApproveRosterBtn" class="btn btn-secondary btn-sm">Approve Roster</button>
+              <button id="hrmsPublishRosterBtn" class="btn btn-gold btn-sm">Publish Roster</button>
+              <button id="hrmsPrintRosterBtn" class="btn btn-secondary btn-sm">Print / Export PDF</button>
+            </div>
+          </div>
+
+          <!-- Automatic Conflict Detection Panel -->
+          <div id="hrmsRosterConflictsPanel" class="card no-print hidden" style="margin-bottom:16px; border-left:4px solid #d97706;">
+            <div class="card-header-row">
+              <div class="card-title">Detected Conflicts &amp; Unfilled Slot Alerts</div>
+              <span id="hrmsConflictCountPill" class="pill pill-amber">0 Conflicts</span>
+            </div>
+            <div id="hrmsRosterConflictsList" class="alert-list tabular"></div>
+          </div>
+
+          <!-- Roster Preview Table -->
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Smart Duty Roster Preview &amp; Supervisory Review</div>
+              <div id="hrmsRosterMetaInfo" style="font-size:12px; color:#64748b;"></div>
             </div>
             <div class="table-wrap">
               <table class="tabular">
                 <thead>
                   <tr>
+                    <th>Date</th>
                     <th>Shift</th>
-                    <th>Duty Role</th>
+                    <th>Duty Name</th>
                     <th>Category</th>
-                    <th>Req. Rank</th>
-                    <th>Assigned Officer</th>
+                    <th>Assigned Personnel</th>
+                    <th>Service No.</th>
+                    <th>Rank</th>
+                    <th>Location &amp; Reporting</th>
                     <th>Status</th>
                     <th class="no-print">Actions</th>
                   </tr>
@@ -660,6 +721,20 @@
                 <tbody id="hrmsRosterTableBody"></tbody>
               </table>
             </div>
+          </div>
+
+          <!-- Roster Analytics & Reports -->
+          <div class="card" id="hrmsRosterReportsCard">
+            <div class="card-header-row no-print">
+              <div class="card-title">Roster Reports &amp; Modification History</div>
+              <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-xs roster-rep-btn" data-rep="rank">Rank Allocation</button>
+                <button type="button" class="btn btn-secondary btn-xs roster-rep-btn" data-rep="workload">Personnel Workload</button>
+                <button type="button" class="btn btn-secondary btn-xs roster-rep-btn" data-rep="unfilled">Unfilled Duties</button>
+                <button type="button" class="btn btn-secondary btn-xs roster-rep-btn" data-rep="history">Modification History</button>
+              </div>
+            </div>
+            <div id="hrmsRosterReportBody" class="table-wrap"></div>
           </div>
         </section>
 
@@ -1854,6 +1929,349 @@
           </div>
         </section>
 
+        <!-- ==================== DAILY ATTENDANCE MANAGEMENT (ALL SUPERVISORY DASHBOARDS) ==================== -->
+        <section id="tab-daily-attendance" class="tab-panel hidden">
+          <div class="kpi-grid tabular" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom:16px;">
+            <div class="card"><div class="kpi-label">Total Personnel</div><div class="kpi-value" id="attTotalPersonnel">0</div></div>
+            <div class="card"><div class="kpi-label">Present Today</div><div class="kpi-value" id="attPresentToday" style="color:#16a34a;">0</div></div>
+            <div class="card"><div class="kpi-label">Absent Today</div><div class="kpi-value" id="attAbsentToday" style="color:#dc2626;">0</div></div>
+            <div class="card"><div class="kpi-label">On Duty</div><div class="kpi-value" id="attOnDuty" style="color:#2563eb;">0</div></div>
+            <div class="card"><div class="kpi-label">On Approved Leave</div><div class="kpi-value" id="attOnLeave" style="color:#d97706;">0</div></div>
+            <div class="card"><div class="kpi-label">Weekly Off</div><div class="kpi-value" id="attWeeklyOff">0</div></div>
+            <div class="card"><div class="kpi-label">Under Training</div><div class="kpi-value" id="attTraining">0</div></div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row no-print">
+              <div class="card-title">Daily Attendance Register (Smart Duty Roster Integrated)</div>
+              <div class="toolbar">
+                <input type="date" id="attDateInput" class="toolbar-date" />
+                <select id="attRankFilter" class="toolbar-filter">
+                  <option value="">All Ranks</option>
+                  <option value="CPI">CPI</option>
+                  <option value="SI">SI</option>
+                  <option value="ASI">ASI</option>
+                  <option value="HC">HC</option>
+                  <option value="PC">PC</option>
+                  <option value="WPC">WPC</option>
+                </select>
+                <input type="text" id="attStationFilter" class="toolbar-search" placeholder="Filter station..." style="width:150px;" />
+                <select id="attStatusFilter" class="toolbar-filter">
+                  <option value="">All Statuses</option>
+                  <option value="PRESENT">Present</option>
+                  <option value="ABSENT">Absent</option>
+                  <option value="ON_DUTY">On Duty</option>
+                  <option value="ON_LEAVE">On Leave</option>
+                  <option value="WEEKLY_OFF">Weekly Off</option>
+                  <option value="TRAINING">Training</option>
+                  <option value="UNMARKED">Unmarked</option>
+                </select>
+                <button type="button" id="attRefreshBtn" class="btn btn-secondary btn-xs">Refresh</button>
+                <button type="button" id="attPrintBtn" class="btn btn-secondary btn-xs">Print / PDF</button>
+                <button type="button" id="attExportCsvBtn" class="btn btn-gold btn-xs">Export Excel (CSV)</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Personnel Name</th>
+                    <th>Rank</th>
+                    <th>Assigned Duty</th>
+                    <th>Assigned Location</th>
+                    <th>Status</th>
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    <th>Marked / Verified</th>
+                    <th class="no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dailyAttendanceBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row no-print">
+              <div class="card-title">Attendance Reports</div>
+              <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-xs att-rep-btn" data-rep="daily">Daily Report</button>
+                <button type="button" class="btn btn-secondary btn-xs att-rep-btn" data-rep="weekly">Weekly Report</button>
+                <button type="button" class="btn btn-secondary btn-xs att-rep-btn" data-rep="monthly">Monthly Report</button>
+                <button type="button" class="btn btn-secondary btn-xs att-rep-btn" data-rep="rank">Rank-Wise Report</button>
+              </div>
+            </div>
+            <div id="attReportBody" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ==================== SALARY & PAYROLL MANAGEMENT (HRMS / SUPERVISORS) ==================== -->
+        <section id="tab-payroll-admin" class="tab-panel hidden">
+          <div class="kpi-grid tabular" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom:16px;">
+            <div class="card"><div class="kpi-label">Total Personnel</div><div class="kpi-value" id="payTotalPersonnel">0</div></div>
+            <div class="card"><div class="kpi-label">Total Monthly Payroll</div><div class="kpi-value" id="payTotalMonthly">&#8377;0</div></div>
+            <div class="card"><div class="kpi-label">Salary Processed</div><div class="kpi-value" id="payProcessed" style="color:#16a34a;">0</div></div>
+            <div class="card"><div class="kpi-label">Salary Pending</div><div class="kpi-value" id="payPending" style="color:#d97706;">0</div></div>
+            <div class="card"><div class="kpi-label">Total Allowances</div><div class="kpi-value" id="payTotalAllowances">&#8377;0</div></div>
+            <div class="card"><div class="kpi-label">Total Deductions</div><div class="kpi-value" id="payTotalDeductions">&#8377;0</div></div>
+          </div>
+
+          <!-- Monthly Payroll Processing -->
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row no-print">
+              <div class="card-title">Monthly Payroll Processing &amp; Approval</div>
+              <div class="toolbar">
+                <select id="payMonthSelect" class="toolbar-filter">
+                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                  <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                </select>
+                <input type="number" id="payYearInput" class="toolbar-filter" style="width:84px;" min="2020" max="2035" />
+                <select id="payRankFilter" class="toolbar-filter">
+                  <option value="">All Ranks</option>
+                  <option value="CPI">CPI</option><option value="SI">SI</option><option value="ASI">ASI</option>
+                  <option value="HC">HC</option><option value="PC">PC</option><option value="WPC">WPC</option>
+                </select>
+                <input type="text" id="payStationFilter" class="toolbar-search" placeholder="Filter station..." style="width:140px;" />
+                <button type="button" id="payGenerateBtn" class="btn btn-primary btn-xs">Generate Monthly Payroll</button>
+                <button type="button" id="paySubmitReviewBtn" class="btn btn-secondary btn-xs">Submit for Review</button>
+                <button type="button" id="payExportCsvBtn" class="btn btn-gold btn-xs">Export Excel (CSV)</button>
+                <button type="button" id="payPrintBtn" class="btn btn-secondary btn-xs">Print / PDF</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Ref No.</th>
+                    <th>Service No.</th>
+                    <th>Officer</th>
+                    <th>Rank</th>
+                    <th>Gross</th>
+                    <th>Deductions</th>
+                    <th>Net Salary</th>
+                    <th>Attendance / Leave</th>
+                    <th>Status</th>
+                    <th class="no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="payrollRecordsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Individual Salary Profiles & Increment Management -->
+          <div class="card" id="salaryProfilesCard" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Personnel Salary Profiles &amp; Increment Management</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Name</th>
+                    <th>Rank</th>
+                    <th>Bank Account</th>
+                    <th>Basic Pay</th>
+                    <th>Allowances</th>
+                    <th>Gross Salary</th>
+                    <th>Deductions</th>
+                    <th>Net Salary</th>
+                    <th class="no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="salaryProfilesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Payroll Reports -->
+          <div class="card">
+            <div class="card-header-row no-print">
+              <div class="card-title">Payroll Reports</div>
+              <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-xs pay-rep-btn" data-rep="monthly">Monthly Payroll</button>
+                <button type="button" class="btn btn-secondary btn-xs pay-rep-btn" data-rep="rank">Rank-Wise Salary</button>
+                <button type="button" class="btn btn-secondary btn-xs pay-rep-btn" data-rep="allowances">Allowances</button>
+                <button type="button" class="btn btn-secondary btn-xs pay-rep-btn" data-rep="deductions">Deductions</button>
+                <button type="button" class="btn btn-secondary btn-xs pay-rep-btn" data-rep="pending">Pending Payroll</button>
+                <button type="button" class="btn btn-secondary btn-xs pay-rep-btn" data-rep="annual">Annual Summary</button>
+              </div>
+            </div>
+            <div id="payrollReportBody" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ==================== MY SALARY (ALL 7 DASHBOARDS) ==================== -->
+        <section id="tab-my-salary" class="tab-panel hidden">
+          <div class="kpi-grid tabular" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom:16px;">
+            <div class="card"><div class="kpi-label">Net Monthly Salary</div><div class="kpi-value" id="mySalNet" style="color:#16a34a;">&#8377;0</div></div>
+            <div class="card"><div class="kpi-label">Basic Pay</div><div class="kpi-value" id="mySalBasic">&#8377;0</div></div>
+            <div class="card"><div class="kpi-label">Total Allowances</div><div class="kpi-value" id="mySalAllowances">&#8377;0</div></div>
+            <div class="card"><div class="kpi-label">Total Deductions</div><div class="kpi-value" id="mySalDeductions" style="color:#dc2626;">&#8377;0</div></div>
+            <div class="card"><div class="kpi-label">Payment Status</div><div class="kpi-value" id="mySalStatus" style="font-size:16px;">-</div></div>
+            <div class="card"><div class="kpi-label">Last Payment Date</div><div class="kpi-value" id="mySalLastPaid" style="font-size:15px;">-</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">My Monthly Salary History &amp; Payslips</div>
+              <div id="mySalBankInfo" style="font-size:12px; color:#64748b;"></div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Period</th>
+                    <th>Basic Pay</th>
+                    <th>Allowances</th>
+                    <th>Gross Salary</th>
+                    <th>Deductions</th>
+                    <th>Net Salary</th>
+                    <th>Status</th>
+                    <th>Salary Slip</th>
+                  </tr>
+                </thead>
+                <tbody id="mySalaryHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TRANSFER & POSTING MANAGEMENT (HRMS / SUPERVISORS) ==================== -->
+        <section id="tab-transfers-admin" class="tab-panel hidden">
+          <div class="kpi-grid tabular" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom:16px;">
+            <div class="card"><div class="kpi-label">Total Personnel</div><div class="kpi-value" id="trfTotalPersonnel">0</div></div>
+            <div class="card"><div class="kpi-label">Pending Requests</div><div class="kpi-value" id="trfPending" style="color:#d97706;">0</div></div>
+            <div class="card"><div class="kpi-label">Approved Transfers</div><div class="kpi-value" id="trfApproved" style="color:#2563eb;">0</div></div>
+            <div class="card"><div class="kpi-label">Recently Transferred</div><div class="kpi-value" id="trfCompleted" style="color:#16a34a;">0</div></div>
+            <div class="card"><div class="kpi-label">Pending Joining</div><div class="kpi-value" id="trfPendingJoining" style="color:#dc2626;">0</div></div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row no-print">
+              <div class="card-title">Transfer Orders &amp; Approval Workflow</div>
+              <div class="toolbar">
+                <input type="text" id="trfDistrictFilter" class="toolbar-search" placeholder="District..." style="width:110px;" />
+                <input type="text" id="trfSubdivFilter" class="toolbar-search" placeholder="Subdivision..." style="width:120px;" />
+                <input type="text" id="trfCircleFilter" class="toolbar-search" placeholder="Circle..." style="width:110px;" />
+                <input type="text" id="trfStationFilter" class="toolbar-search" placeholder="Station..." style="width:120px;" />
+                <select id="trfRankFilter" class="toolbar-filter">
+                  <option value="">All Ranks</option>
+                  <option value="CPI">CPI</option><option value="SI">SI</option><option value="ASI">ASI</option>
+                  <option value="HC">HC</option><option value="PC">PC</option><option value="WPC">WPC</option>
+                </select>
+                <select id="trfStatusFilter" class="toolbar-filter">
+                  <option value="">All Statuses</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="SUBMITTED">Submitted</option>
+                  <option value="UNDER_REVIEW">Under Review</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="AWAITING_JOINING">Awaiting Joining</option>
+                  <option value="JOINED">Joined</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+                <button type="button" id="openCreateTransferBtn" class="btn btn-primary btn-xs">Create Transfer Order</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Order No.</th>
+                    <th>Officer</th>
+                    <th>Rank</th>
+                    <th>Transfer Type</th>
+                    <th>From Station</th>
+                    <th>To Station</th>
+                    <th>Effective Date</th>
+                    <th>Status</th>
+                    <th class="no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="transferOrdersBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Permanent Posting History Ledger</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Order Ref</th>
+                    <th>Service No.</th>
+                    <th>Officer</th>
+                    <th>Previous Station</th>
+                    <th>New Posting</th>
+                    <th>Relieving Date</th>
+                    <th>Joining Date</th>
+                  </tr>
+                </thead>
+                <tbody id="postingHistoryLedgerBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== MY POSTINGS & TRANSFERS (ALL 7 DASHBOARDS) ==================== -->
+        <section id="tab-my-transfers" class="tab-panel hidden">
+          <div id="myCurrentPostingCard" class="card" style="margin-bottom:16px;"></div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">My Transfer Orders</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Order No.</th>
+                    <th>Type</th>
+                    <th>From Station</th>
+                    <th>To Station</th>
+                    <th>Relieving Date</th>
+                    <th>Reporting Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="myTransfersBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Previous Postings History</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Order Ref</th>
+                    <th>Previous Station</th>
+                    <th>Previous District</th>
+                    <th>New Posting</th>
+                    <th>Relieving Date</th>
+                    <th>Joining Date</th>
+                    <th>Reporting Officer</th>
+                  </tr>
+                </thead>
+                <tbody id="myPostingHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- ==================== MY PROFILE (ALL 7 DASHBOARDS) ==================== -->
         <section id="tab-my-profile" class="tab-panel hidden">
           <div id="myProfileContent">
@@ -2231,19 +2649,320 @@
               <input type="text" id="myProfAddress" placeholder="Police Quarters / Residential Address" />
             </div>
             <div class="form-group">
-              <label for="myProfEmergency">Emergency Contact</label>
-              <input type="text" id="myProfEmergency" placeholder="Name &amp; Phone Number" />
+              <label for="myProfEmName">Emergency Contact Name</label>
+              <input type="text" id="myProfEmName" placeholder="e.g. Kavya Hegde" />
+            </div>
+            <div class="form-group">
+              <label for="myProfEmNumber">Emergency Contact Number</label>
+              <input type="text" id="myProfEmNumber" placeholder="e.g. +91 90001 20001" />
             </div>
           </div>
         </div>
 
+        <div class="form-section-box">
+          <div class="form-section-heading">3. Educational Qualifications</div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="myProfQual">Highest Qualification</label><input type="text" id="myProfQual" placeholder="e.g. B.A. / M.Sc." /></div>
+            <div class="form-group"><label for="myProfInst">College / Institution</label><input type="text" id="myProfInst" placeholder="University / College" /></div>
+            <div class="form-group"><label for="myProfCerts">Additional Certifications (comma-separated)</label><input type="text" id="myProfCerts" /></div>
+            <div class="form-group"><label for="myProfTraining">Professional Training (comma-separated)</label><input type="text" id="myProfTraining" /></div>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-heading">4. Personal Interests, Hobbies &amp; Skills (comma-separated)</div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="myProfHobbies">Hobbies</label><input type="text" id="myProfHobbies" placeholder="Reading, Photography, Music" /></div>
+            <div class="form-group"><label for="myProfSports">Favourite Sports</label><input type="text" id="myProfSports" placeholder="Cricket, Badminton" /></div>
+            <div class="form-group"><label for="myProfInterests">Areas of Interest</label><input type="text" id="myProfInterests" placeholder="Cyber Forensics, Community Policing" /></div>
+            <div class="form-group"><label for="myProfLangs">Languages Known</label><input type="text" id="myProfLangs" placeholder="Kannada, English, Hindi" /></div>
+            <div class="form-group"><label for="myProfSkills">Special Skills</label><input type="text" id="myProfSkills" placeholder="CCTNS Operations, First Aid" /></div>
+            <div class="form-group"><label for="myProfCommunity">Community / Social Activities</label><input type="text" id="myProfCommunity" placeholder="Road-Safety Awareness" /></div>
+          </div>
+        </div>
+
         <p style="font-size:12px; color:#64748b; margin:0;">
-          Official service fields (Service Number, Rank, Police Station, District, Joining Date, Employment Status, Reporting Officer) require HRMS verification. Use <strong>Request Correction</strong> to update them.
+          Official service fields (Service Number, Rank, Police Station, District, Joining Date, Employment Status, Reporting Officer) are managed by HRMS.
         </p>
         <div id="editMyProfileError" class="error-msg" style="margin-top:8px;"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-close="editMyProfileModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- CREATE TRANSFER ORDER MODAL (HRMS / SP) -->
+  <div id="createTransferModal" class="modal-backdrop hidden">
+    <form id="createTransferForm" class="modal modal-wide">
+      <div class="modal-header">
+        <h3>Create Transfer &amp; Posting Order</h3>
+        <button type="button" class="modal-close" data-close="createTransferModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-section-box">
+          <div class="form-section-heading">1. Personnel &amp; Current Posting</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="trfPersonnelSelect">Select Personnel *</label>
+              <select id="trfPersonnelSelect" required></select>
+            </div>
+            <div class="form-group">
+              <label for="trfCurrentInfo">Current Station / Rank</label>
+              <input type="text" id="trfCurrentInfo" readonly style="background:#f1f5f9; color:#475569;" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-heading">2. New Posting Details</div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="trfNewDistrict">New District *</label><input type="text" id="trfNewDistrict" value="Shivamogga" required /></div>
+            <div class="form-group"><label for="trfNewSubdivision">New Subdivision</label><input type="text" id="trfNewSubdivision" placeholder="e.g. Bhadravathi / Sagar" /></div>
+            <div class="form-group"><label for="trfNewCircle">New Circle</label><input type="text" id="trfNewCircle" placeholder="e.g. Bhadravathi Town Circle" /></div>
+            <div class="form-group"><label for="trfNewStation">New Police Station *</label><select id="trfNewStation" required></select></div>
+            <div class="form-group"><label for="trfNewSpecialUnit">Special Unit (Optional)</label><input type="text" id="trfNewSpecialUnit" placeholder="e.g. CEN / Cyber / Traffic" /></div>
+            <div class="form-group"><label for="trfNewRepOfficer">New Reporting Officer</label><input type="text" id="trfNewRepOfficer" placeholder="e.g. Circle Police Inspector" /></div>
+            <div class="form-group"><label for="trfNewRepSvc">Reporting Officer Service No.</label><input type="text" id="trfNewRepSvc" placeholder="e.g. CPI-1" /></div>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-heading">3. Transfer Order &amp; Schedule</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="trfType">Transfer Type *</label>
+              <select id="trfType" required>
+                <option value="Administrative Transfer">Administrative Transfer</option>
+                <option value="Requested Transfer">Requested Transfer</option>
+                <option value="Mutual Transfer">Mutual Transfer</option>
+                <option value="Promotion-Based Posting">Promotion-Based Posting</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="trfOrderNo">Transfer Order Number</label><input type="text" id="trfOrderNo" placeholder="Auto-generated if blank" /></div>
+            <div class="form-group"><label for="trfOrderDate">Order Date</label><input type="date" id="trfOrderDate" /></div>
+            <div class="form-group"><label for="trfEffectiveDate">Effective Date *</label><input type="date" id="trfEffectiveDate" required /></div>
+            <div class="form-group"><label for="trfRelievingDate">Expected Relieving Date</label><input type="date" id="trfRelievingDate" /></div>
+            <div class="form-group"><label for="trfReportingDate">Expected Reporting Date</label><input type="date" id="trfReportingDate" /></div>
+          </div>
+          <div class="form-group"><label for="trfRemarks">Remarks</label><textarea id="trfRemarks" rows="2" placeholder="Official administrative note"></textarea></div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="trfSubmitNow" checked style="width:auto;" />
+            <label for="trfSubmitNow" style="margin:0; font-size:13px;">Submit immediately for approval workflow</label>
+          </div>
+        </div>
+        <div id="createTransferError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="createTransferModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Create Transfer Order</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- OFFICIAL TRANSFER ORDER DOCUMENT MODAL -->
+  <div id="transferDocModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="modal-header no-print">
+        <h3>Official Transfer &amp; Posting Order</h3>
+        <button type="button" class="modal-close" data-close="transferDocModal">&times;</button>
+      </div>
+      <div class="modal-body" id="transferDocBody"></div>
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="transferDocModal">Close</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Download / Print PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT SALARY PROFILE / INCREMENT MODAL (HRMS / SP) -->
+  <div id="editSalaryModal" class="modal-backdrop hidden">
+    <form id="editSalaryForm" class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="editSalaryModalTitle">Edit Salary Structure</h3>
+        <button type="button" class="modal-close" data-close="editSalaryModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editSalPersonnelId" />
+        <div class="form-section-box">
+          <div class="form-section-heading">1. Revision &amp; Bank Details</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="salRevisionType">Revision Type</label>
+              <select id="salRevisionType">
+                <option value="ANNUAL_INCREMENT">Annual Increment</option>
+                <option value="PROMOTION_REVISION">Promotion Pay Revision</option>
+                <option value="ALLOWANCE_CHANGE">Allowance Change</option>
+                <option value="ADJUSTMENT">Authorized Adjustment</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="salEffectiveDate">Effective Date</label>
+              <input type="date" id="salEffectiveDate" />
+            </div>
+            <div class="form-group"><label for="salBankName">Bank Name</label><input type="text" id="salBankName" /></div>
+            <div class="form-group"><label for="salAccountNo">Account Number</label><input type="text" id="salAccountNo" /></div>
+            <div class="form-group"><label for="salIfsc">IFSC Code</label><input type="text" id="salIfsc" /></div>
+            <div class="form-group"><label for="salBranch">Branch</label><input type="text" id="salBranch" /></div>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-heading">2. Earnings &amp; Allowances (&#8377;)</div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="salBasic">Basic Pay</label><input type="number" id="salBasic" class="sal-calc" min="0" required /></div>
+            <div class="form-group"><label for="salDa">Dearness Allowance (DA)</label><input type="number" id="salDa" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salHra">House Rent Allowance (HRA)</label><input type="number" id="salHra" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salTa">Travel Allowance</label><input type="number" id="salTa" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salMed">Medical Allowance</label><input type="number" id="salMed" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salNight">Night Duty Allowance</label><input type="number" id="salNight" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salSpecial">Special Duty Allowance</label><input type="number" id="salSpecial" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salOtherAllow">Other Allowances</label><input type="number" id="salOtherAllow" class="sal-calc" min="0" /></div>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-heading">3. Authorized Deductions (&#8377;)</div>
+          <div class="form-grid-2">
+            <div class="form-group"><label for="salPf">Provident Fund / NPS</label><input type="number" id="salPf" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salPt">Professional Tax</label><input type="number" id="salPt" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salIt">Income Tax</label><input type="number" id="salIt" class="sal-calc" min="0" /></div>
+            <div class="form-group"><label for="salOtherDed">Other Authorized Deductions</label><input type="number" id="salOtherDed" class="sal-calc" min="0" /></div>
+          </div>
+        </div>
+
+        <div class="drawer-meta-box tabular" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div><strong>Gross Salary:</strong> <span id="salCalcGross">&#8377;0</span></div>
+          <div><strong>Total Deductions:</strong> <span id="salCalcDed">&#8377;0</span></div>
+          <div><strong>Net Salary:</strong> <span id="salCalcNet" style="color:#16a34a; font-weight:700;">&#8377;0</span></div>
+        </div>
+
+        <div class="form-group">
+          <label for="salRemarks">Revision Remarks</label>
+          <input type="text" id="salRemarks" placeholder="e.g. Annual increment 2026 / Promotion pay fixation" />
+        </div>
+        <div id="editSalaryError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="editSalaryModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Salary Structure</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- OFFICIAL GOVERNMENT SALARY SLIP MODAL (PRINT / PDF) -->
+  <div id="salarySlipModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="modal-header no-print">
+        <h3>Official Government Salary Slip</h3>
+        <button type="button" class="modal-close" data-close="salarySlipModal">&times;</button>
+      </div>
+      <div class="modal-body" id="salarySlipBody"></div>
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="salarySlipModal">Close</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Download / Print PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT / MARK ATTENDANCE MODAL -->
+  <div id="editAttendanceModal" class="modal-backdrop hidden">
+    <form id="editAttendanceForm" class="modal">
+      <div class="modal-header">
+        <h3 id="editAttModalTitle">Mark / Edit Attendance</h3>
+        <button type="button" class="modal-close" data-close="editAttendanceModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editAttPersonnelId" />
+        <input type="hidden" id="editAttDate" />
+        <div class="drawer-meta-box tabular" id="editAttMetaBox" style="margin-bottom:12px;"></div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="editAttStatus">Attendance Status *</label>
+            <select id="editAttStatus" required>
+              <option value="PRESENT">Present</option>
+              <option value="ON_DUTY">On Duty</option>
+              <option value="ABSENT">Absent</option>
+              <option value="ON_LEAVE">On Leave</option>
+              <option value="WEEKLY_OFF">Weekly Off</option>
+              <option value="TRAINING">Training</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editAttShift">Shift</label>
+            <select id="editAttShift">
+              <option value="DAY">DAY</option>
+              <option value="NIGHT">NIGHT</option>
+              <option value="GENERAL">GENERAL</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editAttCheckIn">Check-in Time</label>
+            <input type="time" id="editAttCheckIn" />
+          </div>
+          <div class="form-group">
+            <label for="editAttCheckOut">Check-out Time</label>
+            <input type="time" id="editAttCheckOut" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editAttRemarks">Remarks</label>
+          <textarea id="editAttRemarks" rows="2" placeholder="Optional remarks or duty note"></textarea>
+        </div>
+        <div id="editAttError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="editAttendanceModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Attendance</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- INDIVIDUAL ATTENDANCE HISTORY MODAL -->
+  <div id="attendanceHistoryModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="attHistoryModalTitle">Individual Attendance History</h3>
+        <button type="button" class="modal-close" data-close="attendanceHistoryModal">&times;</button>
+      </div>
+      <div class="modal-body" id="attHistoryModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" data-close="attendanceHistoryModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT DUTY ASSIGNMENT MODAL -->
+  <div id="editDutyAssignmentModal" class="modal-backdrop hidden">
+    <form id="editDutyAssignmentForm" class="modal">
+      <div class="modal-header">
+        <h3>Edit Duty Assignment</h3>
+        <button type="button" class="modal-close" data-close="editDutyAssignmentModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editDutyAssignmentId" />
+        <div class="drawer-meta-box tabular" id="editDutyMetaBox" style="margin-bottom:12px;"></div>
+        <div id="editDutyPublishedWarn" class="alert-item medium hidden" style="margin-bottom:12px; font-size:12px;">
+          Published roster modification: saving will notify affected personnel and log an official audit record.
+        </div>
+        <div class="form-group">
+          <label for="editDutySearchInput">Search Eligible Personnel</label>
+          <input type="text" id="editDutySearchInput" placeholder="Filter by Service No. or Name..." />
+        </div>
+        <div class="form-group">
+          <label for="editDutyPersonnelSelect">Replacement Officer (Eligible &amp; Available) *</label>
+          <select id="editDutyPersonnelSelect" required size="6" style="height:auto; padding:6px;"></select>
+        </div>
+        <div class="form-group">
+          <label for="editDutyReason">Reason for Changing Assignment *</label>
+          <textarea id="editDutyReason" rows="2" placeholder="Enter official reason for reassignment" required></textarea>
+        </div>
+        <div id="editDutyError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="editDutyAssignmentModal">Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
       </div>
     </form>
@@ -2576,6 +3295,7 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/config.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

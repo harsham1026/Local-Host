@@ -6,6 +6,8 @@ const {
   Roster,
   DutyAssignment,
   Availability,
+  LeaveRequest,
+  GeoBeat,
   GeoAssignment,
   AuditLog,
 } = require('../models');
@@ -26,7 +28,6 @@ function endOfDay(dateInput) {
 function getWeekBounds(dateInput) {
   const d = startOfDay(dateInput);
   const day = d.getDay();
-  // Weekly routine (Sun-Sat)
   const weekStart = new Date(d);
   weekStart.setDate(d.getDate() - day);
   const weekEnd = new Date(weekStart);
@@ -43,15 +44,6 @@ function getIsoWeekNumber(dateInput) {
   return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
 }
 
-/**
- * Resolves eligible rank(s) for a duty role according to station rules:
- * - Night SHO: 5 HC (pool/rounds), weekly rotation (Sun-Sat)
- * - Night Sentry: PC
- * - Night Beat: PC
- * - ERSS Duty: Night SHO / Sentry pool (HC or PC)
- * - Akka Pade: WASI / WPC (female)
- * - Good Morning Beat (G/M Beat): PC / HC
- */
 function getEligibleRanksForRole(role) {
   const dn = String(role.duty_name || '').toLowerCase();
   if (dn.includes('night sho')) return ['HC'];
@@ -63,86 +55,150 @@ function getEligibleRanksForRole(role) {
   return [role.required_rank];
 }
 
+function enumerateDates(startDate, endDate) {
+  const dates = [];
+  const cur = startOfDay(startDate);
+  const last = startOfDay(endDate);
+  // Cap at 31 days to keep generation responsive
+  for (let i = 0; i < 31 && cur <= last; i++) {
+    dates.push(new Date(cur));
+    cur.setDate(cur.getDate() + 1);
+  }
+  return dates;
+}
+
 /**
- * Generates an explainable smart duty roster for Vinobhanagara Police Station
- * for the specified dutyDate following all station allocation rules.
+ * Generates an explainable smart duty roster for Daily, Weekly, Monthly, or Custom ranges
+ * with availability checks, conflict detection, workload balancing, and geo integration.
  */
-async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMIN', actorRole = 'HRMS' } = {}) {
+async function generateSmartRoster({
+  dutyDate = new Date(),
+  rosterType = 'DAILY',
+  startDate = null,
+  endDate = null,
+  stationName = 'Vinobhanagara Police Station',
+  shifts = null,
+  dutyRoleIds = null,
+  geoBeatIds = null,
+  rules = {},
+  actorId = 'HRMS-ADMIN',
+  actorRole = 'HRMS',
+} = {}) {
   const station = await PoliceStation.findOne({ station_id: 1 });
   if (!station) {
     throw new Error('Vinobhanagara Police Station not found in database.');
   }
 
-  const targetDate = startOfDay(dutyDate);
-  const dayEnd = endOfDay(dutyDate);
-  const { weekStart, weekEnd } = getWeekBounds(targetDate);
+  const normalizedType = ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'].includes(String(rosterType).toUpperCase())
+    ? String(rosterType).toUpperCase()
+    : 'DAILY';
+
+  const baseStart = startOfDay(startDate || dutyDate);
+  let baseEnd;
+  if (endDate) {
+    baseEnd = endOfDay(endDate);
+  } else if (normalizedType === 'WEEKLY') {
+    baseEnd = new Date(baseStart);
+    baseEnd.setDate(baseStart.getDate() + 6);
+    baseEnd = endOfDay(baseEnd);
+  } else if (normalizedType === 'MONTHLY') {
+    baseEnd = new Date(baseStart);
+    baseEnd.setDate(baseStart.getDate() + 29);
+    baseEnd = endOfDay(baseEnd);
+  } else {
+    baseEnd = endOfDay(baseStart);
+  }
+
+  if (baseEnd < baseStart) {
+    throw new Error('Roster End Date cannot be earlier than Start Date.');
+  }
+
+  const dateList = enumerateDates(baseStart, baseEnd);
+  const { weekStart, weekEnd } = getWeekBounds(baseStart);
   const prevWeekStart = new Date(weekStart);
   prevWeekStart.setDate(weekStart.getDate() - 7);
-  const prevMonthStart = new Date(targetDate);
-  prevMonthStart.setDate(targetDate.getDate() - 30);
+  const prevMonthStart = new Date(baseStart);
+  prevMonthStart.setDate(baseStart.getDate() - 30);
 
-  const [ranks, personnelList, dutyRoles, overlappingAvailabilities, activeGeoAssignments, recentAssignments] =
-    await Promise.all([
-      Rank.find(),
-      Personnel.find({ station_id: station._id, employment_status: 'ACTIVE' }).populate('rank_id'),
-      DutyRole.find().sort({ duty_role_id: 1 }),
-      Availability.find({
-        availability_type: { $in: UNAVAILABLE_TYPES },
-        start_date: { $lte: dayEnd },
-        end_date: { $gte: targetDate },
-      }),
-      GeoAssignment.find({
-        status: 'ACTIVE',
-        start_date: { $lte: dayEnd },
-        end_date: { $gte: targetDate },
-      }).populate('beat_id', 'beat_name'),
-      DutyAssignment.find({
-        duty_date: { $gte: prevMonthStart, $lt: targetDate },
-        assignment_status: 'ASSIGNED',
-        personnel_id: { $ne: null },
-      }).populate('duty_role_id', 'duty_name'),
-    ]);
+  const allocRules = {
+    balanceWorkload: rules.balanceWorkload !== false,
+    avoidConsecutiveNight: rules.avoidConsecutiveNight !== false,
+    respectLeaves: rules.respectLeaves !== false,
+    respectTraining: rules.respectTraining !== false,
+    respectGeo: rules.respectGeo !== false,
+    maxConsecutiveShifts: Number(rules.maxConsecutiveShifts) || 2,
+  };
 
-  const unavailableMap = new Map();
-  for (const av of overlappingAvailabilities) {
-    unavailableMap.set(av.personnel_id.toString(), av.availability_type);
+  const roleQuery = {};
+  if (Array.isArray(dutyRoleIds) && dutyRoleIds.length > 0) {
+    roleQuery._id = { $in: dutyRoleIds };
+  }
+  if (Array.isArray(shifts) && shifts.length > 0) {
+    roleQuery.default_shift = { $in: shifts };
   }
 
-  const geoAssignmentMap = new Map();
-  for (const ga of activeGeoAssignments) {
-    geoAssignmentMap.set(ga.personnel_id.toString(), ga);
+  const [
+    personnelList,
+    dutyRoles,
+    overlappingAvailabilities,
+    approvedLeaves,
+    activeGeoAssignments,
+    geoBeats,
+    recentAssignments,
+    existingRangeAssignments,
+  ] = await Promise.all([
+    Personnel.find({
+      station_id: station._id,
+      employment_status: 'ACTIVE',
+      account_status: { $ne: 'INACTIVE' },
+    }).populate('rank_id'),
+    DutyRole.find(roleQuery).sort({ duty_role_id: 1 }),
+    Availability.find({
+      availability_type: { $in: UNAVAILABLE_TYPES },
+      start_date: { $lte: baseEnd },
+      end_date: { $gte: baseStart },
+    }),
+    LeaveRequest.find({
+      approval_status: 'APPROVED',
+      start_date: { $lte: baseEnd },
+      end_date: { $gte: baseStart },
+    }),
+    GeoAssignment.find({
+      status: 'ACTIVE',
+      start_date: { $lte: baseEnd },
+      end_date: { $gte: baseStart },
+    }).populate('beat_id', 'beat_name latitude longitude'),
+    GeoBeat.find(
+      Array.isArray(geoBeatIds) && geoBeatIds.length > 0 ? { _id: { $in: geoBeatIds } } : {}
+    ).lean(),
+    DutyAssignment.find({
+      duty_date: { $gte: prevMonthStart, $lt: baseStart },
+      assignment_status: { $in: ['ASSIGNED', 'APPROVED', 'OVERRIDDEN'] },
+      personnel_id: { $ne: null },
+    }).populate('duty_role_id', 'duty_name'),
+    DutyAssignment.find({
+      duty_date: { $gte: baseStart, $lte: baseEnd },
+      assignment_status: { $in: ['ASSIGNED', 'APPROVED', 'OVERRIDDEN'] },
+      personnel_id: { $ne: null },
+    }).lean(),
+  ]);
+
+  if (dutyRoles.length === 0) {
+    throw new Error('No matching Station Duty Requirements found for the selected filters.');
   }
 
-  // Minimum Available ("Only Duty / Bunda Beku"): 4 HC, 6 PC, 3 WPC
-  const availHC = personnelList.filter(
-    (p) => p.rank_id?.abbreviation === 'HC' && !unavailableMap.has(p._id.toString())
-  ).length;
-  const availPC = personnelList.filter(
-    (p) => p.rank_id?.abbreviation === 'PC' && p.gender !== 'Female' && !unavailableMap.has(p._id.toString())
-  ).length;
-  const availWPC = personnelList.filter(
-    (p) =>
-      (p.rank_id?.abbreviation === 'WPC' || (p.rank_id?.abbreviation === 'PC' && p.gender === 'Female')) &&
-      !unavailableMap.has(p._id.toString())
-  ).length;
-
-  const minThresholds = { HC: 4, PC: 6, WPC: 3 };
-  const thresholdShortfalls = [];
-  if (availHC < minThresholds.HC) thresholdShortfalls.push(`HC ${availHC}/${minThresholds.HC}`);
-  if (availPC < minThresholds.PC) thresholdShortfalls.push(`PC ${availPC}/${minThresholds.PC}`);
-  if (availWPC < minThresholds.WPC) thresholdShortfalls.push(`WPC ${availWPC}/${minThresholds.WPC}`);
-
-  // Historical rotation sets from recentAssignments
+  // Historical rotation sets
   const prevWeekErssSet = new Set();
   const prevWeekNightShoSet = new Set();
   const prevMonthAkkaSet = new Set();
   const currentWeekNightSentrySet = new Set();
   const currentWeekNightBeatSet = new Set();
+  const lastNightDutyByPersonnel = new Map();
 
   for (const ra of recentAssignments) {
     const pid = ra.personnel_id.toString();
     const dn = String(ra.duty_role_id?.duty_name || '').toLowerCase();
-    const rDate = new Date(ra.duty_date);
+    const rDate = startOfDay(ra.duty_date);
 
     if (rDate >= prevWeekStart && rDate < weekStart) {
       if (dn.includes('erss')) prevWeekErssSet.add(pid);
@@ -153,213 +209,328 @@ async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMI
       if (dn.includes('night beat')) currentWeekNightBeatSet.add(pid);
     }
     if (dn.includes('akka')) prevMonthAkkaSet.add(pid);
+
+    if (ra.shift === 'NIGHT') {
+      const prev = lastNightDutyByPersonnel.get(pid);
+      if (!prev || rDate > prev) lastNightDutyByPersonnel.set(pid, rDate);
+    }
   }
 
-  // Create roster for this date/week (Sun-Sat)
+  // Existing published/assigned shifts per day to prevent overlapping assignments
+  const existingByDatePersonnel = new Map();
+  for (const ea of existingRangeAssignments) {
+    const key = `${startOfDay(ea.duty_date).toISOString().slice(0, 10)}:${ea.personnel_id.toString()}`;
+    if (!existingByDatePersonnel.has(key)) existingByDatePersonnel.set(key, new Set());
+    existingByDatePersonnel.get(key).add(ea.shift);
+  }
+
   const lastRoster = await Roster.findOne().sort({ roster_id: -1 });
   const nextRosterId = lastRoster ? lastRoster.roster_id + 1 : 1;
 
   const roster = await Roster.create({
     roster_id: nextRosterId,
     station_id: station._id,
-    week_start: weekStart,
-    week_end: weekEnd,
-    roster_status: 'PROPOSED',
+    station_name: stationName || station.station_name,
+    roster_type: normalizedType,
+    week_start: baseStart,
+    week_end: baseEnd,
+    roster_status: 'GENERATED',
+    generated_by: actorId,
+    allocation_rules: allocRules,
   });
-
-  // Track assignments made during this generation run
-  const assignedShiftsByPersonnel = new Map();
-  const assignedDayPersonnel = new Set();
-  const assignedNightSentryRun = new Set();
-  const assignedNightBeatRun = new Set();
 
   const lastAssignment = await DutyAssignment.findOne().sort({ assignment_id: -1 });
   let nextAssignmentId = lastAssignment ? lastAssignment.assignment_id + 1 : 1;
 
   const dutyLoad = new Map();
+  const consecutiveShiftCount = new Map();
   for (const p of personnelList) {
     dutyLoad.set(p._id.toString(), {
       total: p.total_duties || 0,
       night: p.night_duties || 0,
     });
+    consecutiveShiftCount.set(p._id.toString(), 0);
   }
 
-  const weekNum = getIsoWeekNumber(targetDate);
+  const conflicts = [];
   const createdAssignments = [];
 
-  for (const role of dutyRoles) {
-    const dn = String(role.duty_name || '').toLowerCase();
-    const eligibleRanks = getEligibleRanksForRole(role);
-    const requiresFemaleRole = role.requires_female || dn.includes('akka');
+  for (const targetDate of dateList) {
+    const dayStart = startOfDay(targetDate);
+    const dayEnd = endOfDay(targetDate);
+    const dayKey = dayStart.toISOString().slice(0, 10);
+    const yesterday = new Date(dayStart);
+    yesterday.setDate(dayStart.getDate() - 1);
 
-    for (let slot = 0; slot < role.required_personnel; slot++) {
-      const rankMatched = personnelList.filter(
-        (p) => p.rank_id && eligibleRanks.includes(p.rank_id.abbreviation)
-      );
-
-      const excludedReasons = [];
-      const eligible = [];
-
-      for (const candidate of rankMatched) {
-        const pid = candidate._id.toString();
-
-        if (requiresFemaleRole && candidate.gender !== 'Female') {
-          excludedReasons.push(`${candidate.service_number} (gender mismatch)`);
-          continue;
-        }
-
-        // Exclude from station routine duties while on OOD / Leave / W-OFF / Training / Absent
-        if (unavailableMap.has(pid)) {
-          const avType = unavailableMap.get(pid);
-          excludedReasons.push(
-            avType === 'OOD'
-              ? `${candidate.service_number} excluded (on SPL/OOD)`
-              : `${candidate.service_number} on ${avType}`
-          );
-          continue;
-        }
-
-        // Night Sentry and Night Beat must NOT be the same person
-        if (dn.includes('night sentry') && (assignedNightBeatRun.has(pid) || currentWeekNightBeatSet.has(pid))) {
-          excludedReasons.push(`${candidate.service_number} on Night Beat (Sentry/Beat separation)`);
-          continue;
-        }
-        if (dn.includes('night beat') && (assignedNightSentryRun.has(pid) || currentWeekNightSentrySet.has(pid))) {
-          excludedReasons.push(`${candidate.service_number} on Night Sentry (Sentry/Beat separation)`);
-          continue;
-        }
-
-        const geoAssigned = geoAssignmentMap.get(pid);
-        if (geoAssigned && (geoAssigned.shift !== role.default_shift || geoAssigned.duty_type !== role.duty_name)) {
-          excludedReasons.push(
-            `${candidate.service_number} geo-assigned (${geoAssigned.beat_id?.beat_name || 'Beat'} ${geoAssigned.shift})`
-          );
-          continue;
-        }
-
-        const existingShifts = assignedShiftsByPersonnel.get(pid);
-        if (existingShifts && (existingShifts.has(role.default_shift) || assignedDayPersonnel.has(pid))) {
-          excludedReasons.push(`${candidate.service_number} already assigned`);
-          continue;
-        }
-
-        eligible.push(candidate);
+    // Build day-specific unavailability map
+    const unavailableMap = new Map();
+    for (const av of overlappingAvailabilities) {
+      if (av.start_date <= dayEnd && av.end_date >= dayStart) {
+        if (!allocRules.respectTraining && av.availability_type === 'TRAINING') continue;
+        if (!allocRules.respectLeaves && ['CL', 'LEAVE', 'COM_LEAVE'].includes(av.availability_type)) continue;
+        unavailableMap.set(av.personnel_id.toString(), av.availability_type);
       }
+    }
+    if (allocRules.respectLeaves) {
+      for (const lv of approvedLeaves) {
+        if (lv.start_date <= dayEnd && lv.end_date >= dayStart) {
+          unavailableMap.set(lv.personnel_id.toString(), lv.leave_type);
+        }
+      }
+    }
 
-      if (eligible.length === 0) {
-        const reasonDetail =
-          rankMatched.length === 0
-            ? `No active personnel found for required rank(s) ${eligibleRanks.join('/')}.`
-            : `All ${rankMatched.length} ${eligibleRanks.join('/')} personnel unavailable or excluded (${excludedReasons.join('; ')}).`;
+    const geoAssignmentMap = new Map();
+    if (allocRules.respectGeo) {
+      for (const ga of activeGeoAssignments) {
+        if (ga.start_date <= dayEnd && ga.end_date >= dayStart) {
+          geoAssignmentMap.set(ga.personnel_id.toString(), ga);
+        }
+      }
+    }
 
-        const unfilled = await DutyAssignment.create({
+    const assignedShiftsToday = new Map();
+    const assignedDayPersonnel = new Set();
+    const assignedNightSentryToday = new Set();
+    const assignedNightBeatToday = new Set();
+    const weekNum = getIsoWeekNumber(dayStart);
+
+    for (const role of dutyRoles) {
+      const dn = String(role.duty_name || '').toLowerCase();
+      const eligibleRanks = getEligibleRanksForRole(role);
+      const requiresFemaleRole = role.requires_female || dn.includes('akka');
+
+      // Match geographical beat if applicable
+      const matchedBeat =
+        geoBeats.find((b) => dn.includes(String(b.beat_name || '').toLowerCase())) ||
+        geoBeats.find((b) => b.category === role.duty_category) ||
+        null;
+      const dutyLocation = matchedBeat
+        ? `${matchedBeat.beat_name} (${role.location || stationName})`
+        : role.location || stationName;
+      const geoCoords = matchedBeat && matchedBeat.latitude && matchedBeat.longitude
+        ? `${matchedBeat.latitude}, ${matchedBeat.longitude}`
+        : '';
+      const reportingPoint = role.reporting_point || 'Station House Desk';
+
+      for (let slot = 0; slot < role.required_personnel; slot++) {
+        const rankMatched = personnelList.filter(
+          (p) => p.rank_id && eligibleRanks.includes(p.rank_id.abbreviation)
+        );
+
+        const excludedReasons = [];
+        const eligible = [];
+        let leaveCount = 0;
+        let trainingCount = 0;
+
+        for (const candidate of rankMatched) {
+          const pid = candidate._id.toString();
+
+          if (requiresFemaleRole && candidate.gender !== 'Female') {
+            excludedReasons.push(`${candidate.service_number} (gender mismatch)`);
+            continue;
+          }
+
+          if (unavailableMap.has(pid)) {
+            const avType = unavailableMap.get(pid);
+            if (avType === 'TRAINING') trainingCount++;
+            else leaveCount++;
+            excludedReasons.push(
+              avType === 'OOD'
+                ? `${candidate.service_number} excluded (on SPL/OOD)`
+                : `${candidate.service_number} on ${avType}`
+            );
+            continue;
+          }
+
+          if (dn.includes('night sentry') && (assignedNightBeatToday.has(pid) || currentWeekNightBeatSet.has(pid))) {
+            excludedReasons.push(`${candidate.service_number} on Night Beat (Sentry/Beat separation)`);
+            continue;
+          }
+          if (dn.includes('night beat') && (assignedNightSentryToday.has(pid) || currentWeekNightSentrySet.has(pid))) {
+            excludedReasons.push(`${candidate.service_number} on Night Sentry (Sentry/Beat separation)`);
+            continue;
+          }
+
+          const geoAssigned = geoAssignmentMap.get(pid);
+          if (geoAssigned && (geoAssigned.shift !== role.default_shift || geoAssigned.duty_type !== role.duty_name)) {
+            excludedReasons.push(
+              `${candidate.service_number} geo-assigned (${geoAssigned.beat_id?.beat_name || 'Beat'} ${geoAssigned.shift})`
+            );
+            continue;
+          }
+
+          const existingToday = existingByDatePersonnel.get(`${dayKey}:${pid}`);
+          if (existingToday && existingToday.has(role.default_shift)) {
+            excludedReasons.push(`${candidate.service_number} already has ${role.default_shift} assignment`);
+            continue;
+          }
+
+          const runShifts = assignedShiftsToday.get(pid);
+          if (runShifts && (runShifts.has(role.default_shift) || assignedDayPersonnel.has(pid))) {
+            excludedReasons.push(`${candidate.service_number} already assigned on ${dayKey}`);
+            continue;
+          }
+
+          eligible.push(candidate);
+        }
+
+        if (eligible.length === 0) {
+          const reasonDetail =
+            rankMatched.length === 0
+              ? `No active personnel found for required rank(s) ${eligibleRanks.join('/')}.`
+              : `All ${rankMatched.length} ${eligibleRanks.join('/')} personnel unavailable or excluded (${excludedReasons.slice(0, 5).join('; ')}).`;
+
+          const conflictType =
+            trainingCount > 0 && leaveCount === 0
+              ? 'TRAINING_CONFLICT'
+              : leaveCount > 0
+                ? 'LEAVE_CONFLICT'
+                : 'INSUFFICIENT_MANPOWER';
+
+          conflicts.push({
+            type: conflictType,
+            severity: 'HIGH',
+            duty_date: dayStart,
+            duty_name: role.duty_name,
+            shift: role.default_shift,
+            message: `${dayKey} ${role.duty_name} (${role.default_shift}) UNFILLED: ${reasonDetail}`,
+          });
+
+          const unfilled = await DutyAssignment.create({
+            assignment_id: nextAssignmentId++,
+            roster_id: roster._id,
+            personnel_id: null,
+            duty_role_id: role._id,
+            duty_date: dayStart,
+            shift: role.default_shift,
+            duty_location: dutyLocation,
+            reporting_point: reportingPoint,
+            geo_coordinates: geoCoords,
+            conflict_flags: [conflictType, 'UNFILLED_DUTY'],
+            assignment_status: 'UNFILLED',
+            allocation_reason: `UNFILLED: ${reasonDetail}`,
+          });
+          createdAssignments.push(unfilled);
+          continue;
+        }
+
+        // Sort by rotation rules, consecutive shift avoidance, and workload fairness
+        eligible.sort((a, b) => {
+          const pidA = a._id.toString();
+          const pidB = b._id.toString();
+
+          if (allocRules.avoidConsecutiveNight) {
+            const lastNightA = lastNightDutyByPersonnel.get(pidA);
+            const lastNightB = lastNightDutyByPersonnel.get(pidB);
+            const hadNightYestA = lastNightA && startOfDay(lastNightA).getTime() === yesterday.getTime() ? 1 : 0;
+            const hadNightYestB = lastNightB && startOfDay(lastNightB).getTime() === yesterday.getTime() ? 1 : 0;
+            if (hadNightYestA !== hadNightYestB) return hadNightYestA - hadNightYestB;
+          }
+
+          if (dn.includes('erss')) {
+            const prevA = prevWeekErssSet.has(pidA) ? 1 : 0;
+            const prevB = prevWeekErssSet.has(pidB) ? 1 : 0;
+            if (prevA !== prevB) return prevA - prevB;
+          }
+          if (dn.includes('night sho')) {
+            const prevA = prevWeekNightShoSet.has(pidA) ? 1 : 0;
+            const prevB = prevWeekNightShoSet.has(pidB) ? 1 : 0;
+            if (prevA !== prevB) return prevA - prevB;
+          }
+          if (dn.includes('akka')) {
+            const prevA = prevMonthAkkaSet.has(pidA) ? 1 : 0;
+            const prevB = prevMonthAkkaSet.has(pidB) ? 1 : 0;
+            if (prevA !== prevB) return prevA - prevB;
+          }
+
+          if (allocRules.balanceWorkload) {
+            const loadA = dutyLoad.get(pidA);
+            const loadB = dutyLoad.get(pidB);
+            if (role.default_shift === 'NIGHT') {
+              if (loadA.night !== loadB.night) return loadA.night - loadB.night;
+              if (loadA.total !== loadB.total) return loadA.total - loadB.total;
+            } else {
+              if (loadA.total !== loadB.total) return loadA.total - loadB.total;
+              if (loadA.night !== loadB.night) return loadA.night - loadB.night;
+            }
+          }
+          return ((a.personnel_id + weekNum) % 100) - ((b.personnel_id + weekNum) % 100);
+        });
+
+        const chosen = eligible[0];
+        const chosenId = chosen._id.toString();
+        const chosenLoad = dutyLoad.get(chosenId);
+
+        const slotConflicts = [];
+        const prevNight = lastNightDutyByPersonnel.get(chosenId);
+        if (prevNight && startOfDay(prevNight).getTime() === yesterday.getTime()) {
+          slotConflicts.push('CONSECUTIVE_SHIFT');
+          conflicts.push({
+            type: 'CONSECUTIVE_SHIFT',
+            severity: 'MEDIUM',
+            duty_date: dayStart,
+            duty_name: role.duty_name,
+            shift: role.default_shift,
+            message: `${chosen.service_number} had a NIGHT duty on ${yesterday.toISOString().slice(0, 10)} before ${dayKey} ${role.default_shift}.`,
+          });
+        }
+
+        const metricText =
+          role.default_shift === 'NIGHT'
+            ? `lowest night duty count (${chosenLoad.night} night, ${chosenLoad.total} total)`
+            : `lowest total duty count (${chosenLoad.total} total, ${chosenLoad.night} night)`;
+
+        const ruleNotes = [];
+        if (dn.includes('night sho')) ruleNotes.push('Weekly HC pool rotation (Sun-Sat).');
+        if (dn.includes('night sentry') || dn.includes('night beat')) ruleNotes.push('Night Sentry != Night Beat enforced.');
+        if (dn.includes('erss')) ruleNotes.push('Alternative-week ERSS rotation.');
+        if (dn.includes('akka')) ruleNotes.push('Monthly alternative WASI/WPC rotation.');
+
+        const exclusionSummary =
+          excludedReasons.length > 0
+            ? `Excluded ${excludedReasons.length}: ${excludedReasons.slice(0, 3).join(', ')}${excludedReasons.length > 3 ? '...' : ''}. `
+            : 'All rank officers available. ';
+
+        const allocationReason =
+          `Selected ${chosen.service_number} (${chosen.name}) for ${role.duty_name} (${role.default_shift}) on ${dayKey}: ` +
+          `matched rank ${eligibleRanks.join('/')}. ${ruleNotes.join(' ')} ${exclusionSummary}` +
+          `Balanced workload via ${metricText} among ${eligible.length} eligible officer(s). Location: ${dutyLocation}, Reporting: ${reportingPoint}.`;
+
+        const assignment = await DutyAssignment.create({
           assignment_id: nextAssignmentId++,
           roster_id: roster._id,
-          personnel_id: null,
+          personnel_id: chosen._id,
           duty_role_id: role._id,
-          duty_date: targetDate,
+          duty_date: dayStart,
           shift: role.default_shift,
-          assignment_status: 'UNFILLED',
-          allocation_reason: `UNFILLED: ${reasonDetail}`,
+          duty_location: dutyLocation,
+          reporting_point: reportingPoint,
+          geo_coordinates: geoCoords,
+          conflict_flags: slotConflicts,
+          assignment_status: 'PROPOSED',
+          allocation_reason: allocationReason,
         });
-        createdAssignments.push(unfilled);
-        continue;
-      }
 
-      // Sort by rotation rules + workload fairness
-      eligible.sort((a, b) => {
-        const pidA = a._id.toString();
-        const pidB = b._id.toString();
+        createdAssignments.push(assignment);
 
-        // ERSS Duty: Alternative Weeks (deprioritize officers who did ERSS last week)
-        if (dn.includes('erss')) {
-          const prevA = prevWeekErssSet.has(pidA) ? 1 : 0;
-          const prevB = prevWeekErssSet.has(pidB) ? 1 : 0;
-          if (prevA !== prevB) return prevA - prevB;
-        }
+        if (!assignedShiftsToday.has(chosenId)) assignedShiftsToday.set(chosenId, new Set());
+        assignedShiftsToday.get(chosenId).add(role.default_shift);
+        assignedDayPersonnel.add(chosenId);
 
-        // Night SHO: Rotate among HCs on a weekly basis (Sun-Sat)
-        if (dn.includes('night sho')) {
-          const prevA = prevWeekNightShoSet.has(pidA) ? 1 : 0;
-          const prevB = prevWeekNightShoSet.has(pidB) ? 1 : 0;
-          if (prevA !== prevB) return prevA - prevB;
-        }
+        if (dn.includes('night sentry')) assignedNightSentryToday.add(chosenId);
+        if (dn.includes('night beat')) assignedNightBeatToday.add(chosenId);
 
-        // Akka Pade: Monthly alternative rotation
-        if (dn.includes('akka')) {
-          const prevA = prevMonthAkkaSet.has(pidA) ? 1 : 0;
-          const prevB = prevMonthAkkaSet.has(pidB) ? 1 : 0;
-          if (prevA !== prevB) return prevA - prevB;
-        }
-
-        const loadA = dutyLoad.get(pidA);
-        const loadB = dutyLoad.get(pidB);
+        chosenLoad.total += 1;
         if (role.default_shift === 'NIGHT') {
-          if (loadA.night !== loadB.night) return loadA.night - loadB.night;
-          if (loadA.total !== loadB.total) return loadA.total - loadB.total;
-        } else {
-          if (loadA.total !== loadB.total) return loadA.total - loadB.total;
-          if (loadA.night !== loadB.night) return loadA.night - loadB.night;
+          chosenLoad.night += 1;
+          lastNightDutyByPersonnel.set(chosenId, dayStart);
         }
-        return ((a.personnel_id + weekNum) % 100) - ((b.personnel_id + weekNum) % 100);
-      });
-
-      const chosen = eligible[0];
-      const chosenId = chosen._id.toString();
-      const chosenLoad = dutyLoad.get(chosenId);
-
-      const metricText =
-        role.default_shift === 'NIGHT'
-          ? `lowest night duty count (${chosenLoad.night} night, ${chosenLoad.total} total)`
-          : `lowest total duty count (${chosenLoad.total} total, ${chosenLoad.night} night)`;
-
-      const ruleNotes = [];
-      if (dn.includes('night sho')) ruleNotes.push('Weekly HC pool rotation (Sun–Sat).');
-      if (dn.includes('night sentry') || dn.includes('night beat')) ruleNotes.push('Verified Night Sentry ≠ Night Beat.');
-      if (dn.includes('erss')) ruleNotes.push('Alternative-week ERSS rotation.');
-      if (dn.includes('akka')) ruleNotes.push('Monthly alternative WASI/WPC rotation.');
-      if (dn.includes('g/m') || dn.includes('gm beat')) ruleNotes.push('Routine PC/HC rotation.');
-
-      const exclusionSummary =
-        excludedReasons.length > 0
-          ? `Excluded ${excludedReasons.length}: ${excludedReasons.slice(0, 4).join(', ')}${excludedReasons.length > 4 ? '...' : ''}. `
-          : 'All rank officers available. ';
-
-      const femaleNote = requiresFemaleRole ? 'Verified WASI/WPC eligibility. ' : '';
-
-      const allocationReason =
-        `Selected ${chosen.service_number} (${chosen.name}) for ${role.duty_name} (${role.default_shift}): ` +
-        `matched rank ${eligibleRanks.join('/')}. ${femaleNote}${ruleNotes.join(' ')} ${exclusionSummary}` +
-        `Balanced workload via ${metricText} among ${eligible.length} eligible officer(s).`;
-
-      const assignment = await DutyAssignment.create({
-        assignment_id: nextAssignmentId++,
-        roster_id: roster._id,
-        personnel_id: chosen._id,
-        duty_role_id: role._id,
-        duty_date: targetDate,
-        shift: role.default_shift,
-        assignment_status: 'ASSIGNED',
-        allocation_reason: allocationReason,
-      });
-
-      createdAssignments.push(assignment);
-
-      if (!assignedShiftsByPersonnel.has(chosenId)) {
-        assignedShiftsByPersonnel.set(chosenId, new Set());
-      }
-      assignedShiftsByPersonnel.get(chosenId).add(role.default_shift);
-      assignedDayPersonnel.add(chosenId);
-
-      if (dn.includes('night sentry')) assignedNightSentryRun.add(chosenId);
-      if (dn.includes('night beat')) assignedNightBeatRun.add(chosenId);
-
-      chosenLoad.total += 1;
-      if (role.default_shift === 'NIGHT') {
-        chosenLoad.night += 1;
       }
     }
   }
+
+  roster.conflicts = conflicts;
+  await roster.save();
 
   await AuditLog.create({
     actor_id: actorId,
@@ -367,17 +538,13 @@ async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMI
     action: 'GENERATE_SMART_ROSTER',
     target_collection: 'rosters',
     target_id: String(roster.roster_id),
-    reason:
-      `Generated explainable duty roster for ${targetDate.toISOString().slice(0, 10)} (${createdAssignments.length} slots).` +
-      (thresholdShortfalls.length
-        ? ` Min Available ("Bunda Beku" 4 HC, 6 PC, 3 WPC) warning: ${thresholdShortfalls.join(', ')}.`
-        : ' Min Available ("Bunda Beku" 4 HC, 6 PC, 3 WPC) satisfied.'),
+    reason: `Generated ${normalizedType} smart roster (${baseStart.toISOString().slice(0, 10)} to ${baseEnd.toISOString().slice(0, 10)}) with ${createdAssignments.length} slots and ${conflicts.length} detected conflict(s).`,
     changes: {
       roster_id: roster.roster_id,
-      duty_date: targetDate.toISOString().slice(0, 10),
+      roster_type: normalizedType,
       total_slots: createdAssignments.length,
       unfilled_slots: createdAssignments.filter((a) => a.assignment_status === 'UNFILLED').length,
-      minimum_available: { availHC, availPC, availWPC, thresholds: minThresholds, shortfalls: thresholdShortfalls },
+      conflicts_detected: conflicts.length,
     },
   });
 
@@ -386,4 +553,5 @@ async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMI
 
 module.exports = {
   generateSmartRoster,
+  getEligibleRanksForRole,
 };

@@ -98,6 +98,31 @@ async function seedDatabase(force = true) {
   let nextPersonnelId = 1;
   const personnelPayloads = [];
 
+  const MALE_FIRST = ['Arjun', 'Pradeep', 'Raghavendra', 'Kiran', 'Mahesh', 'Santosh', 'Naveen', 'Vikram', 'Harish', 'Deepak', 'Suresh', 'Chetan', 'Vinay', 'Manjunath', 'Rohan', 'Karthik', 'Ashok', 'Girish', 'Puneeth', 'Darshan', 'Shashank', 'Nithin', 'Pavan', 'Rakesh', 'Bharath', 'Yogesh', 'Lokesh', 'Umesh', 'Anil', 'Sachin', 'Ganesh', 'Mohan', 'Prakash', 'Tejas', 'Adithya', 'Siddharth'];
+  const FEMALE_FIRST = ['Kavya', 'Deepa', 'Ananya', 'Nethra', 'Sahana', 'Divya', 'Spoorthi', 'Meghana'];
+  const LAST_NAMES = ['Hegde', 'Gowda', 'Kulkarni', 'Naik', 'Shetty', 'Bhat', 'Rao', 'Patil', 'Murthy', 'Deshpande', 'Joshi', 'Kamath', 'Poojary', 'Urs', 'achar', 'Reddy'];
+  const QUALIFICATIONS = [
+    ['M.A. Criminology', 'Kuvempu University, Shivamogga'],
+    ['B.A. Political Science', 'Sahyadri Arts College, Shivamogga'],
+    ['B.Sc. Computer Science', 'DVS College of Arts & Science, Shivamogga'],
+    ['B.Com', 'ATNCC College, Shivamogga'],
+    ['LL.B.', 'National Law College, Shivamogga'],
+    ['B.E. Electronics', 'JNNCE, Shivamogga'],
+    ['M.Sc. Forensic Science', 'Karnataka University, Dharwad'],
+    ['B.A. History & Sociology', 'Government First Grade College, Bhadravathi'],
+  ];
+  const HOBBY_POOL = ['Reading', 'Photography', 'Gardening', 'Classical Music', 'Trekking', 'Chess', 'Cycling', 'Sketching', 'Yoga', 'Travelling'];
+  const SPORT_POOL = ['Cricket', 'Badminton', 'Athletics', 'Volleyball', 'Kabaddi', 'Table Tennis', 'Swimming', 'Football'];
+  const INTEREST_POOL = ['Cyber Forensics', 'Community Policing', 'Traffic Analytics', 'Youth Outreach', 'Disaster Response', 'Women & Child Safety', 'Beat Intelligence', 'Legal Procedure'];
+  const SKILL_POOL = ['CCTNS Operations', 'First Aid & CPR', 'Crowd Management', 'Digital Evidence Handling', 'Conflict De-escalation', 'Defensive Driving', 'Public Speaking', 'GIS Beat Mapping'];
+  const COMMUNITY_POOL = ['School Road-Safety Awareness', 'Blood Donation Camp Volunteer', 'Senior Citizen Beat Outreach', 'Youth Anti-Drug Campaign', 'Neighborhood Watch Coordination'];
+  const LANG_SETS = [
+    ['Kannada', 'English', 'Hindi'],
+    ['Kannada', 'English', 'Tulu'],
+    ['Kannada', 'English', 'Telugu', 'Hindi'],
+    ['Kannada', 'English', 'Marathi'],
+  ];
+
   for (const def of RANK_DEFINITIONS) {
     const rankDoc = rankByAbbr.get(def.abbreviation);
     const gender = def.abbreviation === 'WPC' ? 'Female' : 'Male';
@@ -107,23 +132,120 @@ async function seedDatabase(force = true) {
         : [def.abbreviation];
 
     for (let i = 1; i <= def.sanctioned; i++) {
+      const idx = nextPersonnelId;
+      const firstName =
+        gender === 'Female'
+          ? FEMALE_FIRST[(i - 1) % FEMALE_FIRST.length]
+          : MALE_FIRST[(idx - 1) % MALE_FIRST.length];
+      const lastName = LAST_NAMES[(idx * 3 + i) % LAST_NAMES.length];
+      const fullName = `${firstName} ${lastName.charAt(0).toUpperCase() + lastName.slice(1)}`;
+      const qual = QUALIFICATIONS[idx % QUALIFICATIONS.length];
+      const svcNo = `${def.abbreviation}-${i}`;
+      const dobYear = def.hierarchy_level <= 2 ? 1978 + (idx % 8) : def.hierarchy_level <= 4 ? 1983 + (idx % 9) : 1990 + (idx % 9);
+      const dob = new Date(dobYear, (idx * 2) % 12, 5 + (idx % 22));
+      const joinYear = Math.max(dobYear + 21, 2012 + (idx % 10));
+      const joinDate = new Date(joinYear, idx % 12, 10 + (i % 15));
+
+      let repName = 'HC 1';
+      let repSvc = 'HC-1';
+      let supRank = 'HC';
+      if (def.abbreviation === 'CPI') {
+        repName = 'District SP / HRMS';
+        repSvc = 'HRMS';
+        supRank = 'SP';
+      } else if (def.abbreviation === 'SI') {
+        repName = 'CPI 1';
+        repSvc = 'CPI-1';
+        supRank = 'CPI';
+      } else if (def.abbreviation === 'ASI') {
+        repName = 'SI 1';
+        repSvc = 'SI-1';
+        supRank = 'SI';
+      } else if (def.abbreviation === 'HC') {
+        repName = 'ASI 1';
+        repSvc = 'ASI-1';
+        supRank = 'ASI';
+      }
+
+      const emFirst = FEMALE_FIRST[(idx + 2) % FEMALE_FIRST.length];
+      const emName = `${emFirst} ${lastName.charAt(0).toUpperCase() + lastName.slice(1)}`;
+      const phoneTail = String(10000 + idx).slice(-5);
+      const emTail = String(20000 + idx).slice(-5);
+
       personnelPayloads.push({
         personnel_id: nextPersonnelId++,
-        service_number: `${def.abbreviation}-${i}`,
-        name: `${def.abbreviation} ${i}`,
+        service_number: svcNo,
+        name: fullName,
         rank_id: rankDoc._id,
         station_id: station._id,
         gender,
+        date_of_birth: dob,
+        department: i % 4 === 0 ? 'Crime & Investigation' : i % 3 === 0 ? 'Traffic & Beat Patrol' : 'Law & Order',
+        police_station_name: 'Vinobhanagara Police Station',
+        district: 'Shivamogga',
         employment_status: 'ACTIVE',
+        mobile_number: `+91 90000 ${phoneTail}`,
+        email: `${svcNo.toLowerCase().replace('-', '')}.demo@ksp-police360.in`,
+        residential_address: `Qtr No. ${100 + idx}, Police Quarters, Vinobhanagara, Shivamogga - 577204`,
+        emergency_contact: `${emName} (+91 90001 ${emTail})`,
+        emergency_contact_name: emName,
+        emergency_contact_number: `+91 90001 ${emTail}`,
+        reporting_officer_name: repName,
+        reporting_officer_service_number: repSvc,
+        supervisory_rank: supRank,
+        assigned_police_station: 'Vinobhanagara Police Station',
+        login_user_id: svcNo,
+        account_status: 'ACTIVE',
         total_duties: (i % 5) + 8,
         night_duties: i % 4,
         password_hash: defaultPasswordHash,
         role_access: roleAccess,
-        joining_date: new Date(2016 + (i % 7), (i % 12), 10),
+        joining_date: joinDate,
+        education: {
+          highest_qualification: qual[0],
+          institution: qual[1],
+          certifications: [
+            SKILL_POOL[idx % SKILL_POOL.length],
+            'CCTNS & Digital Policing Certification',
+          ],
+          professional_training: [
+            'Karnataka Police Academy Induction Course',
+            def.abbreviation === 'WPC' ? 'Akka Pade Women & Child Safety Training' : 'Smart Beat & Emergency Response Drill',
+          ],
+        },
+        interests: {
+          hobbies: [
+            HOBBY_POOL[idx % HOBBY_POOL.length],
+            HOBBY_POOL[(idx + 3) % HOBBY_POOL.length],
+            HOBBY_POOL[(idx + 6) % HOBBY_POOL.length],
+          ],
+          favourite_sports: [
+            SPORT_POOL[idx % SPORT_POOL.length],
+            SPORT_POOL[(idx + 2) % SPORT_POOL.length],
+          ],
+          areas_of_interest: [
+            INTEREST_POOL[idx % INTEREST_POOL.length],
+            INTEREST_POOL[(idx + 4) % INTEREST_POOL.length],
+          ],
+          languages_known: LANG_SETS[idx % LANG_SETS.length],
+          special_skills: [
+            SKILL_POOL[idx % SKILL_POOL.length],
+            SKILL_POOL[(idx + 3) % SKILL_POOL.length],
+          ],
+          community_activities: [
+            COMMUNITY_POOL[idx % COMMUNITY_POOL.length],
+          ],
+        },
+        achievements: {
+          awards: idx % 3 === 0 ? [`District SP Commendation Badge (${2022 + (idx % 4)})`] : [`Best Beat Discipline Recognition (${2023 + (idx % 3)})`],
+          professional_achievements: [`Zero-pending warrant disposal milestone (${svcNo})`],
+          training_achievements: [`Top 10% in Annual Physical & Drill Assessment (${2024 + (idx % 2)})`],
+          commendations: [`Appreciation Certificate for Festival Bandobast Duty`],
+        },
         service_register: {
           posting_history: [
-            `Shivamogga Rural PS (${2017 + (i % 3)} - ${2020 + (i % 2)})`,
-            `Vinobhanagara Police Station (${2021 + (i % 3)} - Present)`,
+            `Shivamogga Rural PS (${joinYear} - ${joinYear + 2})`,
+            `Vinobhanagara Police Station (${joinYear + 2} - Present)`,
           ],
           promotions: def.hierarchy_level <= 4 ? [`Promoted to ${def.abbreviation} (${2022 + (i % 3)})`] : [],
           transfers: [`Transferred to Vinobhanagara PS on administrative order #${100 + i}`],

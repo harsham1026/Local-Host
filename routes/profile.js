@@ -37,6 +37,14 @@ const CORRECTABLE_OFFICIAL_FIELDS = new Map([
   ['service_number', { dbField: 'service_number', label: 'Service Number' }],
 ]);
 
+function calcYears(dateVal) {
+  if (!dateVal) return null;
+  const d = new Date(dateVal);
+  if (Number.isNaN(d.getTime())) return null;
+  const diffMs = Date.now() - d.getTime();
+  return Math.max(0, Math.floor(diffMs / (365.25 * 24 * 60 * 60 * 1000)));
+}
+
 function formatProfile(p) {
   const stationName = p.police_station_name || p.station_id?.station_name || '';
   return {
@@ -46,6 +54,7 @@ function formatProfile(p) {
     name: p.name,
     profile_photo: p.profile_photo || '',
     date_of_birth: p.date_of_birth || null,
+    age: calcYears(p.date_of_birth),
     gender: p.gender || '',
     rank: p.rank_id?.abbreviation || '',
     rank_name: p.rank_id?.rank_name || '',
@@ -54,15 +63,38 @@ function formatProfile(p) {
     police_station: stationName,
     district: p.district || '',
     joining_date: p.joining_date || null,
+    years_of_service: calcYears(p.joining_date),
     employment_status: p.employment_status || 'ACTIVE',
     mobile_number: p.mobile_number || '',
     email: p.email || '',
     residential_address: p.residential_address || '',
     emergency_contact: p.emergency_contact || '',
+    emergency_contact_name: p.emergency_contact_name || '',
+    emergency_contact_number: p.emergency_contact_number || '',
     reporting_officer_name: p.reporting_officer_name || '',
     reporting_officer_service_number: p.reporting_officer_service_number || '',
     supervisory_rank: p.supervisory_rank || '',
     assigned_police_station: p.assigned_police_station || stationName,
+    education: p.education || {
+      highest_qualification: '',
+      institution: '',
+      certifications: [],
+      professional_training: [],
+    },
+    interests: p.interests || {
+      hobbies: [],
+      favourite_sports: [],
+      areas_of_interest: [],
+      languages_known: [],
+      special_skills: [],
+      community_activities: [],
+    },
+    achievements: p.achievements || {
+      awards: [],
+      professional_achievements: [],
+      training_achievements: [],
+      commendations: [],
+    },
     login_user_id: p.login_user_id || p.service_number,
     account_status: p.account_status || 'ACTIVE',
     created_at: p.createdAt || null,
@@ -135,6 +167,10 @@ router.put('/me', authenticateToken, async (req, res) => {
       email,
       residential_address,
       emergency_contact,
+      emergency_contact_name,
+      emergency_contact_number,
+      education,
+      interests,
     } = req.body;
 
     if (name !== undefined) {
@@ -186,6 +222,36 @@ router.put('/me', authenticateToken, async (req, res) => {
 
     if (emergency_contact !== undefined) {
       officer.emergency_contact = String(emergency_contact).trim();
+    }
+    if (emergency_contact_name !== undefined) {
+      officer.emergency_contact_name = String(emergency_contact_name).trim();
+    }
+    if (emergency_contact_number !== undefined) {
+      officer.emergency_contact_number = String(emergency_contact_number).trim();
+    }
+    if (education && typeof education === 'object') {
+      officer.education = {
+        highest_qualification: String(education.highest_qualification || officer.education?.highest_qualification || '').trim(),
+        institution: String(education.institution || officer.education?.institution || '').trim(),
+        certifications: Array.isArray(education.certifications)
+          ? education.certifications.map((s) => String(s).trim()).filter(Boolean)
+          : officer.education?.certifications || [],
+        professional_training: Array.isArray(education.professional_training)
+          ? education.professional_training.map((s) => String(s).trim()).filter(Boolean)
+          : officer.education?.professional_training || [],
+      };
+    }
+    if (interests && typeof interests === 'object') {
+      const cleanArr = (arr, fallback) =>
+        Array.isArray(arr) ? arr.map((s) => String(s).trim()).filter(Boolean) : fallback || [];
+      officer.interests = {
+        hobbies: cleanArr(interests.hobbies, officer.interests?.hobbies),
+        favourite_sports: cleanArr(interests.favourite_sports, officer.interests?.favourite_sports),
+        areas_of_interest: cleanArr(interests.areas_of_interest, officer.interests?.areas_of_interest),
+        languages_known: cleanArr(interests.languages_known, officer.interests?.languages_known),
+        special_skills: cleanArr(interests.special_skills, officer.interests?.special_skills),
+        community_activities: cleanArr(interests.community_activities, officer.interests?.community_activities),
+      };
     }
 
     if (profile_photo !== undefined) {
