@@ -13,6 +13,7 @@ const Attendance = require('./Attendance');
 const DutyReport = require('./DutyReport');
 const GeoBeat = require('./GeoBeat');
 const GeoAssignment = require('./GeoAssignment');
+const ProfileCorrectionRequest = require('./ProfileCorrectionRequest');
 
 module.exports = {
   PoliceStation,
@@ -30,4 +31,5 @@ module.exports = {
   DutyReport,
   GeoBeat,
   GeoAssignment,
+  ProfileCorrectionRequest,
 };

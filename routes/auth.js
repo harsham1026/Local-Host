@@ -100,11 +100,21 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: `Service Number "${lookupServiceNo}" not found.` });
     }
 
+    if (user.account_status === 'INACTIVE') {
+      return res.status(403).json({ error: 'This account has been deactivated. Contact HRMS Admin.' });
+    }
+
     const isDistrictPass = detected.isDistrictPortalAuth && password.trim() === 'ksp@2026';
     const passwordValid = isDistrictPass || (await bcrypt.compare(password, user.password_hash));
     if (!passwordValid) {
       return res.status(401).json({ error: 'Invalid password.' });
     }
+
+    user.last_login = new Date();
+    if (!user.login_user_id) {
+      user.login_user_id = user.service_number;
+    }
+    await user.save();
 
     const rankAbbr = user.rank_id ? user.rank_id.abbreviation : '';
 
@@ -116,13 +126,15 @@ router.post('/login', async (req, res) => {
       role,
       rank: rankAbbr,
       station_id: user.station_id._id.toString(),
-      station_name: detected.stationName || user.station_id.station_name,
+      station_name: detected.stationName || user.police_station_name || user.station_id.station_name,
       station_code: detected.stationCode || 'SMG-VNB-01',
       circle_id: detected.circleId || 'CITY-SMG-01',
       circle_name: detected.circleName || 'Doddapete Circle',
       station_phone: detected.stationPhone || '',
       station_email: detected.stationEmail || '',
       station_address: detected.stationAddress || '',
+      account_status: user.account_status || 'ACTIVE',
+      last_login: user.last_login,
     };
 
     const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: '12h' });
