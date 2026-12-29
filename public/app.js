@@ -2226,7 +2226,7 @@ function renderRoster() {
               <td class="no-print">
                 <div class="toolbar">
                   <button class="btn btn-secondary btn-xs" onclick="openWhyDrawer('${a._id}')">Why?</button>
-                  <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Change</button>
+                  <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Assign</button>
                 </div>
               </td>
             </tr>
@@ -2323,9 +2323,62 @@ document.getElementById('overrideForm').addEventListener('submit', async (e) => 
       }),
     });
     document.getElementById('overrideModal').classList.add('hidden');
-    showToast('Override saved and logged.');
+    showToast('Assignment saved.');
     if (getRoleGroup(state.user?.role) === 'HRMS') await loadHrmsRoster();
     else await loadRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('openHeadAssignBtn')?.addEventListener('click', async () => {
+  try {
+    const [rolesRes, persRes] = await Promise.all([
+      apiFetch('/api/duty-roles'),
+      state.personnel.length ? Promise.resolve({ personnel: state.personnel }) : apiFetch('/api/personnel'),
+    ]);
+    const roles = rolesRes.dutyRoles || [];
+    const people = persRes.personnel || [];
+    if (!state.personnel.length) state.personnel = people;
+
+    document.getElementById('headAssignRoleSelect').innerHTML = roles
+      .map((r) => `<option value="${r._id}" data-shift="${r.default_shift}">${r.duty_name} (${r.required_rank} · ${r.default_shift})</option>`)
+      .join('');
+
+    document.getElementById('headAssignPersonnelSelect').innerHTML = people
+      .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.availability_status}</option>`)
+      .join('');
+
+    document.getElementById('headAssignNoteInput').value = '';
+    document.getElementById('headAssignModal').classList.remove('hidden');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('headAssignRoleSelect')?.addEventListener('change', (e) => {
+  const opt = e.target.selectedOptions?.[0];
+  if (opt?.dataset?.shift) {
+    document.getElementById('headAssignShiftSelect').value = opt.dataset.shift;
+  }
+});
+
+document.getElementById('headAssignForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/roster/assign', {
+      method: 'POST',
+      body: JSON.stringify({
+        dutyRoleId: document.getElementById('headAssignRoleSelect').value,
+        personnelId: document.getElementById('headAssignPersonnelSelect').value,
+        shift: document.getElementById('headAssignShiftSelect').value,
+        dutyDate: document.getElementById('rosterDateInput')?.value,
+        reason: document.getElementById('headAssignNoteInput').value.trim(),
+      }),
+    });
+    document.getElementById('headAssignModal').classList.add('hidden');
+    showToast('Duty assigned to officer.');
+    await loadRoster();
   } catch (err) {
     showToast(err.message, true);
   }

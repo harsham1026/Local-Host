@@ -2,6 +2,8 @@ const express = require('express');
 const {
   Roster,
   DutyAssignment,
+  DutyRole,
+  PoliceStation,
   Personnel,
   Document,
   AuditLog,
@@ -208,9 +210,7 @@ router.post(
   async (req, res) => {
     try {
       const { newPersonnelId, reason } = req.body;
-      if (!reason || !reason.trim()) {
-        return res.status(400).json({ error: 'Mandatory override reason is required.' });
-      }
+      const finalReason = (reason && reason.trim()) || 'Assigned by Station Head';
       if (!newPersonnelId) {
         return res.status(400).json({ error: 'Replacement personnel must be selected.' });
       }
@@ -231,9 +231,9 @@ router.post(
 
       assignment.personnel_id = newOfficer._id;
       assignment.assignment_status = 'OVERRIDDEN';
-      assignment.override_reason = reason.trim();
+      assignment.override_reason = finalReason;
       assignment.allocation_reason =
-        `MANUAL OVERRIDE by ${req.user.service_number} (${req.user.role}): Replaced ${previousLabel} with ${newOfficer.service_number} (${newOfficer.name}). Reason: ${reason.trim()}`;
+        `ASSIGNED by ${req.user.service_number} (${req.user.role}): Replaced ${previousLabel} with ${newOfficer.service_number} (${newOfficer.name}). Note: ${finalReason}`;
       await assignment.save();
 
       await AuditLog.create({
@@ -242,7 +242,7 @@ router.post(
         action: 'OVERRIDE_DUTY_ASSIGNMENT',
         target_collection: 'duty_assignments',
         target_id: String(assignment.assignment_id),
-        reason: reason.trim(),
+        reason: finalReason,
         changes: {
           previous_personnel: previousLabel,
           new_personnel: newOfficer.service_number,
@@ -251,6 +251,81 @@ router.post(
       });
 
       res.json({ message: 'Assignment overridden.', assignment });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+// Head direct duty assignment (adds a new duty slot to the current/selected date roster)
+router.post(
+  '/assign',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CSI', 'CPI', 'SI'),
+  async (req, res) => {
+    try {
+      const { dutyRoleId, personnelId, shift, dutyDate, reason } = req.body;
+      if (!dutyRoleId || !personnelId) {
+        return res.status(400).json({ error: 'Duty Role and Officer must be selected.' });
+      }
+
+      const [role, officer] = await Promise.all([
+        DutyRole.findById(dutyRoleId),
+        Personnel.findById(personnelId).populate('rank_id'),
+      ]);
+      if (!role) return res.status(404).json({ error: 'Duty role not found.' });
+      if (!officer) return res.status(404).json({ error: 'Officer not found.' });
+
+      let roster = await Roster.findOne().sort({ roster_id: -1 });
+      const targetDate = dutyDate ? new Date(dutyDate) : new Date();
+      targetDate.setHours(0, 0, 0, 0);
+
+      if (!roster) {
+        const station = await PoliceStation.findOne({ station_id: 1 });
+        const weekStart = new Date(targetDate);
+        weekStart.setDate(targetDate.getDate() - targetDate.getDay());
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+        roster = await Roster.create({
+          roster_id: 1,
+          station_id: station._id,
+          week_start: weekStart,
+          week_end: weekEnd,
+          roster_status: 'PROPOSED',
+        });
+      }
+
+      const lastAssign = await DutyAssignment.findOne().sort({ assignment_id: -1 });
+      const nextId = lastAssign ? lastAssign.assignment_id + 1 : 1;
+      const finalShift = shift || role.default_shift || 'DAY';
+      const finalReason = (reason && reason.trim()) || `Directly assigned by ${req.user.service_number} (${req.user.role})`;
+
+      const assignment = await DutyAssignment.create({
+        assignment_id: nextId,
+        roster_id: roster._id,
+        personnel_id: officer._id,
+        duty_role_id: role._id,
+        duty_date: targetDate,
+        shift: finalShift,
+        assignment_status: 'ASSIGNED',
+        allocation_reason: `HEAD ASSIGNMENT by ${req.user.service_number} (${req.user.role}): ${officer.service_number} (${officer.name}) assigned to ${role.duty_name} (${finalShift}). ${finalReason}`,
+      });
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'HEAD_ASSIGN_DUTY',
+        target_collection: 'duty_assignments',
+        target_id: String(assignment.assignment_id),
+        reason: finalReason,
+        changes: {
+          duty_role: role.duty_name,
+          shift: finalShift,
+          officer: officer.service_number,
+        },
+      });
+
+      res.status(201).json({ message: 'Duty assigned to officer.', assignment });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

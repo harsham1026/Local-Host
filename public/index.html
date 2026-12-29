@@ -909,7 +909,8 @@
               </div>
               <div class="toolbar">
                 <input type="date" id="rosterDateInput" class="toolbar-date" />
-                <button id="generateRosterBtn" class="btn btn-primary btn-sm">Generate Roster</button>
+                <button id="openHeadAssignBtn" type="button" class="btn btn-primary btn-sm">+ Assign Duty</button>
+                <button id="generateRosterBtn" class="btn btn-secondary btn-sm">Generate Roster</button>
                 <button id="submitCpiRosterBtn" class="btn btn-secondary btn-sm hidden">Submit to CPI-1</button>
                 <button id="approveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
                 <button id="publishRosterBtn" class="btn btn-secondary btn-sm hidden">Publish</button>
@@ -1886,17 +1887,53 @@
         <input type="hidden" id="overrideAssignmentId" />
         <div id="overrideSlotMeta" class="drawer-meta-box tabular"></div>
         <div class="form-group">
-          <label for="overridePersonnelSelect">Replacement Officer</label>
+          <label for="overridePersonnelSelect">Assign Officer</label>
           <select id="overridePersonnelSelect" required></select>
         </div>
         <div class="form-group">
-          <label for="overrideReasonInput">Mandatory Override Reason</label>
-          <textarea id="overrideReasonInput" rows="3" placeholder="Enter administrative reason for overriding automated roster" required></textarea>
+          <label for="overrideReasonInput">Note / Reason (Optional)</label>
+          <textarea id="overrideReasonInput" rows="2" placeholder="Optional note for this assignment"></textarea>
         </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-close="overrideModal">Cancel</button>
-        <button type="submit" class="btn btn-primary btn-sm">Confirm Override</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Assignment</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- HEAD DIRECT ASSIGN DUTY MODAL -->
+  <div id="headAssignModal" class="modal-backdrop hidden">
+    <form id="headAssignForm" class="modal">
+      <div class="modal-header">
+        <h3>Assign Duty to Officer</h3>
+        <button type="button" class="modal-close" data-close="headAssignModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="headAssignRoleSelect">Duty / Work</label>
+          <select id="headAssignRoleSelect" required></select>
+        </div>
+        <div class="form-group">
+          <label for="headAssignPersonnelSelect">Officer</label>
+          <select id="headAssignPersonnelSelect" required></select>
+        </div>
+        <div class="form-group">
+          <label for="headAssignShiftSelect">Shift</label>
+          <select id="headAssignShiftSelect">
+            <option value="DAY">DAY</option>
+            <option value="NIGHT">NIGHT</option>
+            <option value="GENERAL">GENERAL</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="headAssignNoteInput">Instructions / Note (Optional)</label>
+          <textarea id="headAssignNoteInput" rows="2" placeholder="Optional instructions for the officer"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="headAssignModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Assign Duty</button>
       </div>
     </form>
   </div>
