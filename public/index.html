@@ -2196,32 +2196,116 @@
     </div>
   </div>
 
+  <!-- EDIT MY PROFILE MODAL (SELF-SERVICE FOR ALL 7 ROLES) -->
+  <div id="editMyProfileModal" class="modal-backdrop hidden">
+    <form id="editMyProfileForm" class="modal modal-wide">
+      <div class="modal-header">
+        <h3>Edit My Profile</h3>
+        <button type="button" class="modal-close" data-close="editMyProfileModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="myProfilePhotoData" />
+
+        <div class="form-section-box">
+          <div class="form-section-heading">1. Personal Information</div>
+          <div class="photo-upload-row" style="margin-bottom:12px;">
+            <div id="myProfilePhotoPreview" class="profile-photo-lg" style="width:68px; height:68px; font-size:20px;">KSP</div>
+            <div style="flex:1; min-width:200px;">
+              <label for="myProfilePhotoFile" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Profile Photograph (JPG, JPEG, PNG &mdash; max 5 MB)</label>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <input type="file" id="myProfilePhotoFile" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="font-size:12px;" />
+                <button type="button" id="clearMyProfilePhotoBtn" class="btn btn-secondary btn-xs">Remove Photo</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="myProfName">Full Name *</label>
+              <input type="text" id="myProfName" required />
+            </div>
+            <div class="form-group">
+              <label for="myProfDob">Date of Birth</label>
+              <input type="date" id="myProfDob" />
+            </div>
+            <div class="form-group">
+              <label for="myProfGender">Gender *</label>
+              <select id="myProfGender" required>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-heading">2. Contact Information</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="myProfMobile">Mobile Number</label>
+              <input type="text" id="myProfMobile" placeholder="e.g. +91 98450 12345" />
+            </div>
+            <div class="form-group">
+              <label for="myProfEmail">Email Address</label>
+              <input type="email" id="myProfEmail" placeholder="e.g. officer@ksp.gov.in" />
+            </div>
+            <div class="form-group">
+              <label for="myProfAddress">Residential Address</label>
+              <input type="text" id="myProfAddress" placeholder="Police Quarters / Residential Address" />
+            </div>
+            <div class="form-group">
+              <label for="myProfEmergency">Emergency Contact</label>
+              <input type="text" id="myProfEmergency" placeholder="Name &amp; Phone Number" />
+            </div>
+          </div>
+        </div>
+
+        <p style="font-size:12px; color:#64748b; margin:0;">
+          Official service fields (Service Number, Rank, Police Station, District, Joining Date, Employment Status, Reporting Officer) require HRMS verification. Use <strong>Request Correction</strong> to update them.
+        </p>
+        <div id="editMyProfileError" class="error-msg" style="margin-top:8px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="editMyProfileModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
   <!-- REQUEST PROFILE CORRECTION MODAL -->
   <div id="profileCorrectionModal" class="modal-backdrop hidden">
     <form id="profileCorrectionForm" class="modal">
       <div class="modal-header">
-        <h3>Request Profile Correction</h3>
+        <h3>Request Official Profile Correction</h3>
         <button type="button" class="modal-close" data-close="profileCorrectionModal">&times;</button>
       </div>
       <div class="modal-body">
         <p style="font-size:12px; color:#64748b; margin-bottom:12px;">
-          Note: Service Number, Designation/Rank, and Administrative Permissions can only be modified by HRMS / SP.
+          Official service details are verified by HRMS / SP before taking effect.
         </p>
         <div class="form-group">
           <label for="corrFieldName">Field to Correct *</label>
           <select id="corrFieldName" required>
-            <option value="name">Full Name</option>
-            <option value="date_of_birth">Date of Birth</option>
-            <option value="gender">Gender</option>
-            <option value="mobile_number">Mobile Number</option>
-            <option value="email">Email Address</option>
-            <option value="residential_address">Residential Address</option>
-            <option value="emergency_contact">Emergency Contact</option>
+            <option value="police_station">Police Station</option>
+            <option value="department">Department</option>
+            <option value="district">District</option>
+            <option value="joining_date">Date of Joining</option>
+            <option value="reporting_officer_name">Reporting Officer</option>
+            <option value="reporting_officer_service_number">Reporting Officer Service Number</option>
+            <option value="supervisory_rank">Supervisory Rank</option>
+            <option value="assigned_police_station">Assigned Police Station</option>
+            <option value="rank">Designation / Rank</option>
+            <option value="employment_status">Employment Status</option>
+            <option value="service_number">Service Number</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="corrRequestedValue">Corrected Value *</label>
-          <input type="text" id="corrRequestedValue" placeholder="Enter accurate value" required />
+          <label for="corrCurrentValue">Current Value</label>
+          <input type="text" id="corrCurrentValue" readonly style="background:#f1f5f9; color:#475569;" />
+        </div>
+        <div class="form-group">
+          <label for="corrRequestedValue">Requested New Value *</label>
+          <input type="text" id="corrRequestedValue" placeholder="Enter requested value" required />
         </div>
         <div class="form-group">
           <label for="corrReason">Reason / Supporting Reference *</label>

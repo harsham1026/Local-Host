@@ -3897,13 +3897,15 @@ function renderProfileHtml(p, options = {}) {
       </div>
       <div class="toolbar">
         ${
-          canEdit
-            ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditPersonnel('${p._id}')">Edit Profile</button>`
-            : ''
+          isOwn
+            ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditMyProfileModal()">Edit Profile</button>`
+            : canEdit
+              ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditPersonnel('${p._id}')">Edit Profile</button>`
+              : ''
         }
         ${
-          isOwn && !canEdit
-            ? `<button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('profileCorrectionModal').classList.remove('hidden')">Request Correction</button>`
+          isOwn
+            ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openProfileCorrectionModal()">Request Correction</button>`
             : ''
         }
       </div>
@@ -4014,12 +4016,157 @@ window.openOfficerProfileModal = async (id) => {
   }
 };
 
-document.getElementById('openCorrectionReqBtn')?.addEventListener('click', () => {
+function setMyProfilePhotoPreview(photoData, label) {
+  const preview = document.getElementById('myProfilePhotoPreview');
+  document.getElementById('myProfilePhotoData').value = photoData || '';
+  if (photoData) {
+    preview.innerHTML = `<img src="${photoData}" alt="Preview" style="width:100%; height:100%; object-fit:cover;" />`;
+  } else {
+    const initials = String(label || 'KSP')
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0] || '')
+      .join('')
+      .toUpperCase() || 'KSP';
+    preview.textContent = initials;
+  }
+}
+
+document.getElementById('myProfilePhotoFile')?.addEventListener('change', (e) => {
+  const errEl = document.getElementById('editMyProfileError');
+  errEl.textContent = '';
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    errEl.textContent = 'Invalid file format. Please upload a JPG, JPEG, or PNG image.';
+    e.target.value = '';
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    errEl.textContent = 'File size exceeds 5 MB limit.';
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 320;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const compressed = canvas.toDataURL(outMime, 0.85);
+      setMyProfilePhotoPreview(compressed, document.getElementById('myProfName').value);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('clearMyProfilePhotoBtn')?.addEventListener('click', () => {
+  document.getElementById('myProfilePhotoFile').value = '';
+  setMyProfilePhotoPreview('', document.getElementById('myProfName').value);
+});
+
+window.openEditMyProfileModal = () => {
+  const p = state.myProfile;
+  if (!p) return;
+  document.getElementById('myProfName').value = p.name || '';
+  document.getElementById('myProfDob').value = p.date_of_birth ? String(p.date_of_birth).slice(0, 10) : '';
+  document.getElementById('myProfGender').value = p.gender || 'Male';
+  document.getElementById('myProfMobile').value = p.mobile_number || '';
+  document.getElementById('myProfEmail').value = p.email || '';
+  document.getElementById('myProfAddress').value = p.residential_address || '';
+  document.getElementById('myProfEmergency').value = p.emergency_contact || '';
+  document.getElementById('myProfilePhotoFile').value = '';
+  setMyProfilePhotoPreview(p.profile_photo || '', p.name);
+  document.getElementById('editMyProfileError').textContent = '';
+  document.getElementById('editMyProfileModal').classList.remove('hidden');
+};
+
+document.getElementById('editMyProfileForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('editMyProfileError');
+  errEl.textContent = '';
+
+  const name = document.getElementById('myProfName').value.trim();
+  const mobile = document.getElementById('myProfMobile').value.trim();
+  const email = document.getElementById('myProfEmail').value.trim();
+
+  if (!name) {
+    errEl.textContent = 'Full Name is required.';
+    return;
+  }
+  if (mobile && !/^[+\d\s()-]{7,20}$/.test(mobile)) {
+    errEl.textContent = 'Please enter a valid mobile number.';
+    return;
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errEl.textContent = 'Please enter a valid email address.';
+    return;
+  }
+
+  const payload = {
+    name,
+    date_of_birth: document.getElementById('myProfDob').value || null,
+    gender: document.getElementById('myProfGender').value,
+    profile_photo: document.getElementById('myProfilePhotoData').value || '',
+    mobile_number: mobile,
+    email,
+    residential_address: document.getElementById('myProfAddress').value.trim(),
+    emergency_contact: document.getElementById('myProfEmergency').value.trim(),
+  };
+
+  try {
+    const data = await apiFetch('/api/profile/me', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    state.myProfile = data.profile;
+    document.getElementById('editMyProfileModal').classList.add('hidden');
+    showToast('Your profile changes have been saved.');
+    await loadMyProfile();
+    await refreshTopbarProfileAvatar();
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
+
+function updateCorrectionCurrentValue() {
+  const field = document.getElementById('corrFieldName').value;
+  const p = state.myProfile || {};
+  let val = p[field];
+  if (field === 'joining_date' && val) {
+    val = String(val).slice(0, 10);
+  }
+  document.getElementById('corrCurrentValue').value =
+    val && String(val).trim() !== '' ? String(val) : 'Information Not Provided';
+}
+
+window.openProfileCorrectionModal = () => {
   document.getElementById('correctionFormError').textContent = '';
   document.getElementById('corrRequestedValue').value = '';
   document.getElementById('corrReason').value = '';
+  updateCorrectionCurrentValue();
   document.getElementById('profileCorrectionModal').classList.remove('hidden');
-});
+};
+
+document.getElementById('corrFieldName')?.addEventListener('change', updateCorrectionCurrentValue);
+document.getElementById('openCorrectionReqBtn')?.addEventListener('click', window.openProfileCorrectionModal);
 
 document.getElementById('profileCorrectionForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
