@@ -98,6 +98,9 @@ async function connectDatabase() {
   if (dbConnectPromise) return dbConnectPromise;
 
   dbConnectPromise = (async () => {
+    if (IS_PROD && !process.env.MONGODB_URI) {
+      throw new Error('MONGODB_URI environment variable is not set in Render.');
+    }
     const configuredUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/police360';
     try {
       await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 10000 });
