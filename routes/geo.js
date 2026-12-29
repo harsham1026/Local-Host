@@ -214,6 +214,77 @@ router.post(
   }
 );
 
+// Live police worker location feed for HRMS Smart Duty Roster map
+router.get(
+  '/live-locations',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI'),
+  async (req, res) => {
+    try {
+      const [station, beats, latestRoster, geoAssigns] = await Promise.all([
+        PoliceStation.findOne({ station_id: 1 }).lean(),
+        GeoBeat.find().lean(),
+        require('../models').Roster.findOne().sort({ roster_id: -1 }).lean(),
+        GeoAssignment.find({ status: { $in: ['ACTIVE', 'PUBLISHED'] } })
+          .populate('beat_id', 'beat_name latitude longitude')
+          .populate('personnel_id', 'service_number name')
+          .lean(),
+      ]);
+
+      let dutyAssigns = [];
+      if (latestRoster) {
+        dutyAssigns = await DutyAssignment.find({
+          roster_id: latestRoster._id,
+          personnel_id: { $ne: null },
+        })
+          .populate('duty_role_id', 'duty_name location')
+          .populate({
+            path: 'personnel_id',
+            select: 'service_number name rank_id',
+            populate: { path: 'rank_id', select: 'abbreviation' },
+          })
+          .lean();
+      }
+
+      const workers = dutyAssigns.map((a) => {
+        const beat = beats.find((b) =>
+          String(a.duty_location || a.duty_role_id?.location || '').toLowerCase().includes(String(b.beat_name || '').toLowerCase())
+        );
+        const hasLiveGps = a.check_in_lat != null && a.check_in_lng != null;
+        return {
+          assignment_id: a._id,
+          service_number: a.personnel_id?.service_number || '',
+          name: a.personnel_id?.name || '',
+          rank: a.personnel_id?.rank_id?.abbreviation || '',
+          duty_name: a.duty_role_id?.duty_name || '-',
+          shift: a.shift,
+          duty_date: a.duty_date,
+          assigned_location: a.duty_location || a.duty_role_id?.location || 'Vinobhanagara PS',
+          has_live_gps: hasLiveGps,
+          lat: hasLiveGps ? a.check_in_lat : beat?.latitude || 13.9299,
+          lng: hasLiveGps ? a.check_in_lng : beat?.longitude || 75.5681,
+          check_in_time: a.check_in_time || null,
+          within_station_limit: a.within_station_limit ?? null,
+          distance_meters: a.distance_meters ?? null,
+        };
+      });
+
+      res.json({
+        station: {
+          station_name: station?.station_name || 'Vinobhanagara Police Station',
+          latitude: 13.9299,
+          longitude: 75.5681,
+        },
+        beats,
+        workers,
+        geoAssigns,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
 router.post(
   '/beats',
   authenticateToken,
