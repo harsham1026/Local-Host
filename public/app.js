@@ -166,10 +166,6 @@ const HERO_SLIDES_I18N = {
       tagline: 'Service to the Public &ndash; Commitment to Safety',
     },
     {
-      title: '33 POLICE STATIONS<br/>10 CIRCLES',
-      tagline: 'Shivamogga District HRMS &amp; Explainable Smart Duty Roster',
-    },
-    {
       title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
       tagline: 'Transparent Manpower &amp; Shift Management Portal',
     },
@@ -178,10 +174,6 @@ const HERO_SLIDES_I18N = {
     {
       title: 'ಶಿವಮೊಗ್ಗ<br/>ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
       tagline: 'ಜನಸೇವೆ &ndash; ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
-    },
-    {
-      title: '33 ಪೊಲೀಸ್ ಠಾಣೆಗಳು<br/>10 ವೃತ್ತಗಳು',
-      tagline: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ HRMS ಮತ್ತು ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
     },
     {
       title: 'ಶಿಸ್ತು ಮತ್ತು<br/>ಸಾರ್ವಜನಿಕ ವಿಶ್ವಾಸ',
