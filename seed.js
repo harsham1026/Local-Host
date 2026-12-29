@@ -26,8 +26,8 @@ const RANK_DEFINITIONS = [
   { rank_id: 2, abbreviation: 'SI',  rank_name: 'Sub-Inspector',           hierarchy_level: 2, sanctioned: 3 },
   { rank_id: 3, abbreviation: 'ASI', rank_name: 'Assistant Sub-Inspector', hierarchy_level: 3, sanctioned: 4 },
   { rank_id: 4, abbreviation: 'HC',  rank_name: 'Head Constable',          hierarchy_level: 4, sanctioned: 8 },
-  { rank_id: 5, abbreviation: 'PC',  rank_name: 'Police Constable',        hierarchy_level: 5, sanctioned: 20 },
-  { rank_id: 6, abbreviation: 'WPC', rank_name: 'Woman Police Constable',  hierarchy_level: 5, sanctioned: 4 },
+  { rank_id: 5, abbreviation: 'PC',  rank_name: 'Police Constable',        hierarchy_level: 5, sanctioned: 12 },
+  { rank_id: 6, abbreviation: 'WPC', rank_name: 'Woman Police Constable',  hierarchy_level: 5, sanctioned: 12 },
 ];
 
 const DUTY_ROLES_SEED = [
@@ -107,13 +107,16 @@ async function seedDatabase(force = true) {
         : [def.abbreviation];
 
     for (let i = 1; i <= def.sanctioned; i++) {
+      const isWomanHC = def.abbreviation === 'HC' && i >= def.sanctioned - 1;
+      const itemGender = isWomanHC ? 'Female' : gender;
+      const displayName = isWomanHC ? `WHC ${i} (Woman HC)` : `${def.abbreviation} ${i}`;
       personnelPayloads.push({
         personnel_id: nextPersonnelId++,
         service_number: `${def.abbreviation}-${i}`,
-        name: `${def.abbreviation} ${i}`,
+        name: displayName,
         rank_id: rankDoc._id,
         station_id: station._id,
-        gender,
+        gender: itemGender,
         employment_status: 'ACTIVE',
         total_duties: (i % 5) + 8,
         night_duties: i % 4,
