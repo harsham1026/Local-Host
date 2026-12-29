@@ -1870,6 +1870,56 @@ async function loadHrmsRoster() {
 }
 
 const _liveMapInstances = new Map();
+const KSP_JURISDICTION_BOUNDS = [
+  [13.80, 75.42],
+  [14.06, 75.72],
+];
+
+function createRestrictedMap(containerId, lat = 13.9299, lng = 75.5681, zoom = 14) {
+  const map = window.L.map(containerId, {
+    scrollWheelZoom: false,
+    minZoom: 12,
+    maxZoom: 19,
+    maxBounds: KSP_JURISDICTION_BOUNDS,
+    maxBoundsViscosity: 1.0,
+  }).setView([lat, lng], zoom);
+
+  window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap',
+  }).addTo(map);
+
+  const ZoomLockControl = window.L.Control.extend({
+    options: { position: 'topright' },
+    onAdd() {
+      const btn = window.L.DomUtil.create('button', 'btn btn-secondary btn-xs');
+      btn.type = 'button';
+      btn.style.cssText = 'background:#ffffff; color:#0b2545; border:1px solid #94a3b8; padding:4px 8px; font-size:11px; font-weight:600; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,0.2);';
+      let unlocked = false;
+      const syncLabel = () => {
+        btn.textContent = unlocked ? 'Scroll Zoom: ON (Click to Lock)' : 'Scroll Zoom: OFF (Click to Zoom)';
+      };
+      syncLabel();
+      window.L.DomEvent.disableClickPropagation(btn);
+      btn.addEventListener('click', () => {
+        unlocked = !unlocked;
+        if (unlocked) map.scrollWheelZoom.enable();
+        else map.scrollWheelZoom.disable();
+        syncLabel();
+      });
+      map.on('mouseout', () => {
+        if (unlocked) {
+          unlocked = false;
+          map.scrollWheelZoom.disable();
+          syncLabel();
+        }
+      });
+      return btn;
+    },
+  });
+  map.addControl(new ZoomLockControl());
+  return map;
+}
 
 async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = null) {
   const container = document.getElementById(containerId);
@@ -1877,11 +1927,7 @@ async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = nu
 
   let inst = _liveMapInstances.get(containerId);
   if (!inst) {
-    const map = L.map(containerId).setView([13.9299, 75.5681], 14);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
-    }).addTo(map);
+    const map = createRestrictedMap(containerId, 13.9299, 75.5681, 14);
     const layerGroup = L.layerGroup().addTo(map);
     inst = { map, layerGroup, markers: new Map(), watchedId: null };
     _liveMapInstances.set(containerId, inst);
@@ -4001,11 +4047,7 @@ function renderGeoMap(data, filteredAssignments) {
   if (!container) return;
 
   if (!state.geoMap) {
-    state.geoMap = window.L.map('geoMapContainer').setView([data.station.latitude, data.station.longitude], 14);
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(state.geoMap);
+    state.geoMap = createRestrictedMap('geoMapContainer', data.station.latitude, data.station.longitude, 14);
     state.geoLayerGroup = window.L.layerGroup().addTo(state.geoMap);
 
     // Click on map while Create Beat or Allocate Duty modal is open fills coordinates
