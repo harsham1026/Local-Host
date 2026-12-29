@@ -189,6 +189,7 @@ async function generateSmartRoster({
   // Historical rotation sets (tracks previous cycle so next cycle picks unassigned officers)
   const prevWeekErssSet = new Set();
   const prevWeekNightShoSet = new Set();
+  const prevWeekNightShiftSet = new Set();
   const prevMonthAkkaSet = new Set();
   const prevCycleByDuty = new Map(); // duty_name_lower -> Set of personnelIds assigned in previous cycle
   const currentWeekNightSentrySet = new Set();
@@ -196,12 +197,18 @@ async function generateSmartRoster({
   const lastNightDutyByPersonnel = new Map();
   const curMonthStart = new Date(baseStart.getFullYear(), baseStart.getMonth(), 1);
 
+  const avgTotalDuties =
+    personnelList.length > 0
+      ? personnelList.reduce((acc, p) => acc + (p.total_duties || 0), 0) / personnelList.length
+      : 0;
+
   for (const ra of recentAssignments) {
     const pid = ra.personnel_id.toString();
     const dn = String(ra.duty_role_id?.duty_name || '').toLowerCase();
     const rDate = startOfDay(ra.duty_date);
 
     if (rDate >= prevWeekStart && rDate < weekStart) {
+      if (ra.shift === 'NIGHT') prevWeekNightShiftSet.add(pid);
       if (dn.includes('erss')) prevWeekErssSet.add(pid);
       if (dn.includes('night sho')) prevWeekNightShoSet.add(pid);
       if (!prevCycleByDuty.has(dn)) prevCycleByDuty.set(dn, new Set());
@@ -457,6 +464,23 @@ async function generateSmartRoster({
             if (prevA !== prevB) return prevA - prevB;
           }
 
+          // Weekly Night <-> Day alternative rotation for PC/HC:
+          // Worked NIGHT last week -> avoid NIGHT this week, prefer DAY this week
+          if (role.default_shift === 'NIGHT') {
+            const nwA = prevWeekNightShiftSet.has(pidA) ? 1 : 0;
+            const nwB = prevWeekNightShiftSet.has(pidB) ? 1 : 0;
+            if (nwA !== nwB) return nwA - nwB;
+          } else if (role.default_shift === 'DAY') {
+            const nwA = prevWeekNightShiftSet.has(pidA) ? 1 : 0;
+            const nwB = prevWeekNightShiftSet.has(pidB) ? 1 : 0;
+            if (nwA !== nwB) return nwB - nwA;
+          }
+
+          // Excuse officers who worked extra duties above station average when peers are available
+          const extraA = (dutyLoad.get(pidA)?.total || 0) > avgTotalDuties + 1 ? 1 : 0;
+          const extraB = (dutyLoad.get(pidB)?.total || 0) > avgTotalDuties + 1 ? 1 : 0;
+          if (extraA !== extraB) return extraA - extraB;
+
           if (allocRules.balanceWorkload) {
             const loadA = dutyLoad.get(pidA);
             const loadB = dutyLoad.get(pidB);
@@ -499,6 +523,14 @@ async function generateSmartRoster({
         if (dn.includes('night sentry') || dn.includes('night beat')) ruleNotes.push('Night Sentry != Night Beat enforced.');
         if (dn.includes('erss')) ruleNotes.push('Alternative-week ERSS rotation.');
         if (dn.includes('akka')) ruleNotes.push('Monthly alternative WASI/WPC rotation.');
+        if (role.default_shift === 'DAY' && prevWeekNightShiftSet.has(chosenId)) {
+          ruleNotes.push('Rotated from last week NIGHT shift to DAY shift.');
+        } else if (role.default_shift === 'NIGHT' && !prevWeekNightShiftSet.has(chosenId)) {
+          ruleNotes.push('Weekly alternative Night/Day rotation.');
+        }
+        if (chosenLoad.total > avgTotalDuties + 1) {
+          ruleNotes.push(`Note: Officer worked extra duties (${chosenLoad.total} vs avg ${Math.round(avgTotalDuties)}) — notify for rest/excusal.`);
+        }
 
         const exclusionSummary =
           excludedReasons.length > 0

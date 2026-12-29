@@ -5605,11 +5605,27 @@ function renderEditDutyOptions(q = '') {
     ? filtered
         .map(
           (c) =>
-            `<option value="${c._id}">${c.service_number} (${c.name}) &mdash; ${c.rank} | ${c.availability_status} | Duties: ${c.total_duties} (Night: ${c.night_duties})</option>`
+            `<option value="${c._id}">${c.service_number} (${c.name}) &mdash; ${c.rank} | Duties: ${c.total_duties} (Night: ${c.night_duties})${c.worked_extra ? ' [EXTRA WORKLOAD - EXCUSE]' : ''}${c.prev_week_night ? ' [PREV NIGHT]' : ''}</option>`
         )
         .join('')
     : '<option value="" disabled>No eligible available officers match your search</option>';
+  updateEditDutyExcusalBanner();
 }
+
+function updateEditDutyExcusalBanner() {
+  const sel = document.getElementById('editDutyPersonnelSelect');
+  const banner = document.getElementById('editDutyExcusalNotice');
+  if (!sel || !banner) return;
+  const c = _editDutyEligibleList.find((x) => x._id === sel.value);
+  if (c && c.excusal_notice) {
+    banner.textContent = `Notice for ${c.service_number}: ${c.excusal_notice}`;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
+document.getElementById('editDutyPersonnelSelect')?.addEventListener('change', updateEditDutyExcusalBanner);
 
 document.getElementById('editDutySearchInput')?.addEventListener('input', (e) => {
   renderEditDutyOptions(e.target.value);

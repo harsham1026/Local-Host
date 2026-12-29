@@ -215,8 +215,10 @@ router.get(
       dayStart.setHours(0, 0, 0, 0);
       const dayEnd = new Date(assignment.duty_date);
       dayEnd.setHours(23, 59, 59, 999);
+      const prevWeekStart = new Date(dayStart);
+      prevWeekStart.setDate(dayStart.getDate() - 7);
 
-      const [candidates, availabilities, approvedLeaves, sameDayAssignments] = await Promise.all([
+      const [candidates, availabilities, approvedLeaves, sameDayAssignments, prevWeekNightAssignments] = await Promise.all([
         Personnel.find({
           employment_status: 'ACTIVE',
           account_status: { $ne: 'INACTIVE' },
@@ -240,6 +242,12 @@ router.get(
           personnel_id: { $ne: null },
           assignment_status: { $nin: ['UNFILLED', 'REJECTED'] },
         }).lean(),
+        DutyAssignment.find({
+          duty_date: { $gte: prevWeekStart, $lt: dayStart },
+          shift: 'NIGHT',
+          personnel_id: { $ne: null },
+          assignment_status: { $nin: ['UNFILLED', 'REJECTED'] },
+        }).lean(),
       ]);
 
       const unavailableIds = new Set([
@@ -247,27 +255,49 @@ router.get(
         ...approvedLeaves.map((l) => l.personnel_id.toString()),
       ]);
       const busyIds = new Set(sameDayAssignments.map((a) => a.personnel_id.toString()));
+      const prevNightIds = new Set(prevWeekNightAssignments.map((a) => a.personnel_id.toString()));
 
-      const eligible = candidates
+      const rankCandidates = candidates.filter(
+        (c) => c.rank_id && eligibleRanks.includes(c.rank_id.abbreviation) && (!requiresFemale || c.gender === 'Female')
+      );
+      const avgDuties =
+        rankCandidates.length > 0
+          ? rankCandidates.reduce((sum, c) => sum + (c.total_duties || 0), 0) / rankCandidates.length
+          : 0;
+
+      const eligible = rankCandidates
         .filter((c) => {
           const cid = c._id.toString();
-          if (!c.rank_id || !eligibleRanks.includes(c.rank_id.abbreviation)) return false;
-          if (requiresFemale && c.gender !== 'Female') return false;
           if (unavailableIds.has(cid)) return false;
           if (busyIds.has(cid)) return false;
           return true;
         })
         .sort((a, b) => (a.total_duties || 0) - (b.total_duties || 0))
-        .map((c) => ({
-          _id: c._id,
-          personnel_id: c.personnel_id,
-          service_number: c.service_number,
-          name: c.name,
-          rank: c.rank_id.abbreviation,
-          availability_status: 'AVAILABLE',
-          total_duties: c.total_duties || 0,
-          night_duties: c.night_duties || 0,
-        }));
+        .map((c) => {
+          const cid = c._id.toString();
+          const workedExtra = (c.total_duties || 0) > avgDuties + 1;
+          const prevWeekNight = prevNightIds.has(cid);
+          const notices = [];
+          if (workedExtra) {
+            notices.push(`Worked extra duties (${c.total_duties || 0} vs avg ${Math.round(avgDuties)}) — eligible for rest/excusal`);
+          }
+          if (prevWeekNight && assignment.shift === 'NIGHT') {
+            notices.push('Worked NIGHT shift last week — rotate to DAY shift');
+          }
+          return {
+            _id: c._id,
+            personnel_id: c.personnel_id,
+            service_number: c.service_number,
+            name: c.name,
+            rank: c.rank_id.abbreviation,
+            availability_status: 'AVAILABLE',
+            total_duties: c.total_duties || 0,
+            night_duties: c.night_duties || 0,
+            worked_extra: workedExtra,
+            prev_week_night: prevWeekNight,
+            excusal_notice: notices.join(' | '),
+          };
+        });
 
       res.json({
         eligible,
