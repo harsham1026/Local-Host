@@ -5,6 +5,7 @@ const {
   GeoAssignment,
   Roster,
   Attendance,
+  Availability,
   DutyReport,
   LeaveRequest,
   AuditLog,
@@ -604,6 +605,122 @@ router.get(
         myLeaves,
         notifications: notifications.slice(0, 15),
       });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+// Hierarchy-Wise Subordinate Duty, Presence & Replacement Tracker
+router.get(
+  '/hierarchy-tracker',
+  authenticateToken,
+  authorizeRoles('HC', 'ASI', 'SI', 'CSI', 'CPI', 'HRMS', 'SP'),
+  async (req, res) => {
+    try {
+      const HIERARCHY_SUBORDINATES = {
+        HC: ['PC', 'WPC'],
+        ASI: ['HC', 'PC', 'WPC'],
+        SI: ['ASI', 'HC', 'PC', 'WPC'],
+        CSI: ['SI', 'ASI', 'HC', 'PC', 'WPC'],
+        CPI: ['SI', 'ASI', 'HC', 'PC', 'WPC'],
+        HRMS: ['CPI', 'SI', 'ASI', 'HC', 'PC', 'WPC'],
+        SP: ['CPI', 'SI', 'ASI', 'HC', 'PC', 'WPC'],
+      };
+      const visibleRanks = HIERARCHY_SUBORDINATES[req.user.role] || ['PC', 'WPC'];
+
+      const dateStr = req.query.date || new Date().toISOString().slice(0, 10);
+      const dayStart = new Date(`${dateStr}T00:00:00.000Z`);
+      const dayEnd = new Date(`${dateStr}T23:59:59.999Z`);
+
+      const [personnelList, latestRoster, attendances, availabilities, overrideLogs] = await Promise.all([
+        Personnel.find({ employment_status: 'ACTIVE' }).populate('rank_id', 'abbreviation rank_name').sort({ personnel_id: 1 }).lean(),
+        Roster.findOne().sort({ roster_id: -1 }).lean(),
+        Attendance.find({ $or: [{ date_key: dateStr }, { duty_date: { $gte: dayStart, $lte: dayEnd } }] }).lean(),
+        Availability.find({ start_date: { $lte: dayEnd }, end_date: { $gte: dayStart } }).lean(),
+        AuditLog.find({ action: { $in: ['OVERRIDE_DUTY_ASSIGNMENT', 'HEAD_ASSIGN_DUTY'] } })
+          .sort({ timestamp: -1 })
+          .limit(50)
+          .lean(),
+      ]);
+
+      const assignments = latestRoster
+        ? await DutyAssignment.find({ roster_id: latestRoster._id })
+            .populate('duty_role_id', 'duty_name location')
+            .populate('personnel_id', 'service_number name')
+            .lean()
+        : [];
+
+      const attMap = new Map(attendances.map((a) => [a.personnel_id.toString(), a]));
+      const avMap = new Map(availabilities.map((av) => [av.personnel_id.toString(), av.availability_type]));
+      const assignMap = new Map();
+      for (const a of assignments) {
+        if (a.personnel_id) assignMap.set(a.personnel_id._id.toString(), a);
+      }
+
+      // Build replacement lookup from override logs
+      const replacedByMap = new Map(); // previous_personnel -> "Replaced by NEW (by ACTOR)"
+      const coveringForMap = new Map(); // new_personnel -> "Covering for PREV (by ACTOR)"
+      for (const log of overrideLogs) {
+        const ch = log.changes || {};
+        if (log.action === 'OVERRIDE_DUTY_ASSIGNMENT' && ch.previous_personnel && ch.new_personnel) {
+          if (!replacedByMap.has(ch.previous_personnel)) {
+            replacedByMap.set(
+              ch.previous_personnel,
+              `Replaced by ${ch.new_personnel} (by ${log.actor_id}: ${log.reason || 'Override'})`
+            );
+          }
+          if (!coveringForMap.has(ch.new_personnel)) {
+            coveringForMap.set(
+              ch.new_personnel,
+              `Assigned in place of ${ch.previous_personnel} (by ${log.actor_id})`
+            );
+          }
+        } else if (log.action === 'HEAD_ASSIGN_DUTY' && ch.officer) {
+          if (!coveringForMap.has(ch.officer)) {
+            coveringForMap.set(ch.officer, `Directly assigned by ${log.actor_id} (${log.actor_role})`);
+          }
+        }
+      }
+
+      const subordinates = personnelList
+        .filter((p) => visibleRanks.includes(p.rank_id?.abbreviation))
+        .map((p) => {
+          const pid = p._id.toString();
+          const att = attMap.get(pid);
+          const av = avMap.get(pid);
+          const asg = assignMap.get(pid);
+
+          let presence = 'UNMARKED';
+          if (att) presence = att.status;
+          else if (av === 'W_OFF') presence = 'WEEKLY_OFF';
+          else if (av === 'ABSENT') presence = 'ABSENT';
+          else if (av) presence = av;
+
+          const dutyName = asg?.duty_role_id?.duty_name || (att?.assigned_duty || 'Unassigned / Pool');
+          const location = asg?.assigned_location || asg?.duty_role_id?.location || att?.assigned_location || '-';
+          const shift = asg?.shift || att?.shift || '-';
+
+          const replacementInfo =
+            replacedByMap.get(p.service_number) ||
+            coveringForMap.get(p.service_number) ||
+            (asg?.assignment_status === 'OVERRIDDEN' ? asg.override_reason || 'Overridden' : 'Standard Roster');
+
+          return {
+            service_number: p.service_number,
+            name: p.name,
+            rank: p.rank_id?.abbreviation || '-',
+            assigned_duty: dutyName,
+            assigned_location: location,
+            shift,
+            presence,
+            check_in_time: att?.check_in_time || '-',
+            marked_by: att?.marked_by || '-',
+            replacement_info: replacementInfo,
+          };
+        });
+
+      res.json({ viewerRole: req.user.role, visibleRanks, date: dateStr, subordinates });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
