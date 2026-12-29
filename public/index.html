@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#002b5c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="POLICE360" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <title>POLICE360 — Vinobhanagara Police Station HRMS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/styles.css" />
@@ -56,11 +61,36 @@
           <a href="#noticesSection" id="navNoticesLink" class="gov-nav-link">Announcements &amp; Notices</a>
           <a href="#govHomeFooter" id="navContactLink" class="gov-nav-link">Contact &amp; Helplines</a>
         </div>
-        <button type="button" id="openHeaderLoginBtn" class="gov-btn gov-btn-gold gov-nav-login-btn">
-          Login
-        </button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" id="openPwaModalBtn" class="gov-btn gov-btn-outline-light" style="border:1px solid rgba(255,255,255,0.45);color:#fff;background:rgba(255,255,255,0.08);padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">
+            Mobile App (PWA)
+          </button>
+          <button type="button" id="openHeaderLoginBtn" class="gov-btn gov-btn-gold gov-nav-login-btn">
+            Login
+          </button>
+        </div>
       </div>
     </nav>
+
+    <!-- PWA Mobile Install Banner (shown in ?mode=pwa on mobile browsers) -->
+    <div id="pwaInstallBanner" class="hidden" style="background:linear-gradient(90deg,#002b5c,#0b3d75);color:#fff;padding:12px 16px;border-bottom:2px solid #d4a017;">
+      <div class="gov-container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:14px;color:#ffd54f;">POLICE360 Field Officer Mobile App</strong>
+          <div id="pwaBannerDesc" style="font-size:12px;opacity:0.92;margin-top:2px;">
+            Install on your phone for one-tap GPS Check-In &amp; Duty Roster access. Login allowed only for CPI, SI, ASI, HC, PC &amp; WPC.
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="pwaBannerInstallBtn" class="gov-btn gov-btn-gold" style="padding:7px 14px;font-size:12px;font-weight:700;">
+            Download / Install App
+          </button>
+          <button type="button" id="pwaBannerLoginBtn" class="gov-btn" style="background:#fff;color:#002b5c;padding:7px 14px;font-size:12px;font-weight:700;border:none;border-radius:6px;cursor:pointer;">
+            Officer Login
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- 5. Photographic Hero Banner -->
     <section class="hero-banner" aria-label="Shivamogga District Police Banner">
@@ -222,6 +252,39 @@
       </div>
     </footer>
   </section>
+
+  <!-- PWA DOWNLOAD / QR CODE MODAL -->
+  <div id="pwaDownloadModal" class="modal-backdrop hidden">
+    <div class="modal dp-login-card" style="max-width:460px;padding:24px;">
+      <button type="button" class="dp-login-close" data-close="pwaDownloadModal" aria-label="Close">&times;</button>
+      <div class="dp-login-top" style="margin-bottom:14px;">
+        <h2 style="margin:0;color:#002b5c;">Download Field Officer App (PWA)</h2>
+        <p style="margin:6px 0 0;font-size:13px;color:#475569;">
+          Scan this QR code from any phone browser to download &amp; install the POLICE360 Mobile App.
+        </p>
+      </div>
+      <div style="text-align:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin-bottom:14px;">
+        <img id="pwaQrImage" src="" alt="Scan QR code to open POLICE360 Mobile App" width="210" height="210" style="border-radius:8px;border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.08);" />
+        <div style="margin-top:10px;font-size:12px;color:#0f172a;font-weight:600;">
+          Allowed Mobile Logins: <span style="color:#002b5c;">CPI · SI · ASI · HC · PC · WPC</span>
+        </div>
+        <div style="font-size:11px;color:#b91c1c;margin-top:2px;">
+          Station ID &amp; HRMS/SP logins are blocked in the Mobile App.
+        </div>
+      </div>
+      <div id="pwaInstallStatusNote" style="font-size:12px;color:#334155;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 10px;margin-bottom:12px;">
+        Open the link on your phone in Chrome, Safari, Edge, or Samsung Internet, then tap <strong>Install / Add to Home Screen</strong>.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="pwaDirectInstallBtn" class="dp-signin-btn" style="flex:1;margin:0;">
+          Install / Download App
+        </button>
+        <button type="button" id="pwaCopyLinkBtn" class="gov-btn" style="flex:1;background:#e2e8f0;color:#0f172a;border:none;border-radius:6px;padding:10px 14px;font-weight:600;cursor:pointer;">
+          Copy Mobile Link
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- LOGIN MODAL -->
   <div id="loginModal" class="modal-backdrop hidden">

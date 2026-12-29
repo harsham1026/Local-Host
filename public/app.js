@@ -173,10 +173,106 @@ async function apiFetch(url, options = {}) {
   return data;
 }
 
+// ---------------- PWA REGISTRATION, INSTALL & QR MODAL ----------------
+let deferredPwaPrompt = null;
+
+function isPwaMode() {
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.get('mode') === 'pwa' ||
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true
+  );
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPwaPrompt = e;
+});
+
+async function triggerPwaInstall() {
+  const noteEl = document.getElementById('pwaInstallStatusNote');
+  if (deferredPwaPrompt) {
+    deferredPwaPrompt.prompt();
+    const { outcome } = await deferredPwaPrompt.userChoice;
+    deferredPwaPrompt = null;
+    if (outcome === 'accepted' && typeof showToast === 'function') {
+      showToast('POLICE360 Field App is installing to your home screen!');
+    }
+    return;
+  }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const msg = isIOS
+    ? 'On iPhone/iPad Safari: tap the Share icon (↑) at the bottom, then tap "Add to Home Screen".'
+    : 'In your browser menu (⋮), tap "Install App" or "Add to Home Screen" to download POLICE360.';
+  if (noteEl) noteEl.innerHTML = msg;
+  if (typeof showToast === 'function') showToast(msg);
+}
+
+function openPwaDownloadModal() {
+  const modal = document.getElementById('pwaDownloadModal');
+  const qrImg = document.getElementById('pwaQrImage');
+  const pwaUrl = `${window.location.origin}/?mode=pwa`;
+  if (qrImg) {
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(pwaUrl)}`;
+  }
+  modal?.classList.remove('hidden');
+}
+
+document.getElementById('openPwaModalBtn')?.addEventListener('click', openPwaDownloadModal);
+document.getElementById('pwaDirectInstallBtn')?.addEventListener('click', triggerPwaInstall);
+document.getElementById('pwaBannerInstallBtn')?.addEventListener('click', triggerPwaInstall);
+document.getElementById('pwaBannerLoginBtn')?.addEventListener('click', openLoginModal);
+document.getElementById('pwaCopyLinkBtn')?.addEventListener('click', async () => {
+  const pwaUrl = `${window.location.origin}/?mode=pwa`;
+  try {
+    await navigator.clipboard.writeText(pwaUrl);
+    if (typeof showToast === 'function') showToast('Mobile App link copied!');
+  } catch {
+    if (typeof showToast === 'function') showToast(pwaUrl);
+  }
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (isPwaMode()) {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const banner = document.getElementById('pwaInstallBanner');
+    if (banner && !isStandalone) {
+      banner.classList.remove('hidden');
+    }
+    // In PWA mode, auto-open officer login if not already signed in
+    if (!localStorage.getItem('police360_token')) {
+      openLoginModal();
+    }
+  }
+});
+
 // ---------------- LOGIN MODAL & HERO CAROUSEL ----------------
 function openLoginModal() {
+  const pwa = isPwaMode();
+  const heading = document.getElementById('govLoginHeading');
+  const sub = document.getElementById('govLoginSub');
+  const label = document.getElementById('govUserIdLabel');
+  const userIdInput = document.getElementById('userId');
+  if (pwa) {
+    if (heading) heading.textContent = 'Field Officer Mobile Login';
+    if (sub) sub.textContent = 'Mobile App (PWA) — CPI, SI, ASI, HC, PC & WPC only';
+    if (label) label.textContent = 'Officer Service Number (e.g. PC-1, HC-1, SI-1)';
+    if (userIdInput) userIdInput.placeholder = 'PC-1 / WPC-1 / HC-1 / ASI-1 / SI-1 / CPI-1';
+  } else {
+    if (heading) heading.textContent = 'Login';
+    if (sub) sub.textContent = 'Shivamogga District Police — Station & Duty Roster';
+    if (label) label.textContent = 'Assigned Station / CPI ID';
+  }
   document.getElementById('loginModal').classList.remove('hidden');
-  document.getElementById('userId').focus();
+  userIdInput?.focus();
 }
 
 ['openHeaderLoginBtn', 'heroLoginBtn'].forEach((id) => {
@@ -716,6 +812,12 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   }
 
   const enteredId = userIdInput.value.trim();
+  const pwaActive = isPwaMode();
+  if (pwaActive && !/^(CPI|SI|ASI|HC|PC|WPC)(-\d+)?$/i.test(enteredId)) {
+    loginError.textContent =
+      'Mobile Field App allows only individual officer IDs (CPI, SI, ASI, HC, PC, WPC — e.g. PC-1). Station ID and HRMS logins are restricted to the web portal.';
+    return;
+  }
   const submitBtn = document.getElementById('loginSubmitBtn');
   if (submitBtn) {
     submitBtn.disabled = true;
@@ -729,6 +831,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
         station: 'Shivamogga District Police',
         userId: enteredId,
         password: passwordInput.value,
+        clientMode: pwaActive ? 'pwa' : 'web',
       }),
     });
     state.token = data.token;

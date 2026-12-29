@@ -78,7 +78,7 @@ function detectRoleAndLookup(rawUserId) {
 
 router.post('/login', async (req, res) => {
   try {
-    const { userId, password } = req.body;
+    const { userId, password, clientMode } = req.body;
     if (!userId || !password) {
       return res.status(400).json({ error: 'Station ID / Service Number and Password are required.' });
     }
@@ -86,11 +86,23 @@ router.post('/login', async (req, res) => {
     const detected = detectRoleAndLookup(userId);
     if (!detected) {
       return res.status(400).json({
-        error: 'Unrecognized ID. Use a Station ID (e.g. SMG-VNB-01, BDV-OTN-01, SGR-TWN-01), Circle CPI ID (e.g. CPI-CITY-SMG-01), or Service No (HRMS, SP, SI-1, HC-1, PC-1).',
+        error:
+          clientMode === 'pwa'
+            ? 'Unrecognized Officer ID. In the Mobile Field App, enter your individual Service Number (e.g. CPI-1, SI-1, ASI-1, HC-1, PC-1, WPC-1).'
+            : 'Unrecognized ID. Use a Station ID (e.g. SMG-VNB-01, BDV-OTN-01, SGR-TWN-01), Circle CPI ID (e.g. CPI-CITY-SMG-01), or Service No (HRMS, SP, SI-1, HC-1, PC-1).',
       });
     }
 
     const { role, lookupServiceNo } = detected;
+
+    // Option A: In Mobile PWA mode, restrict login strictly to individual field officer roles (no Station IDs, Circle IDs, or HRMS/SP)
+    const PWA_ALLOWED_ROLES = ['CPI', 'SI', 'ASI', 'HC', 'PC', 'WPC'];
+    if (clientMode === 'pwa' && (detected.isDistrictPortalAuth || !PWA_ALLOWED_ROLES.includes(role))) {
+      return res.status(403).json({
+        error:
+          'Mobile Field App (PWA) allows only individual officer logins (CPI, SI, ASI, HC, PC, WPC). Station ID and HRMS/SP logins are restricted to the web portal.',
+      });
+    }
 
     const user = await Personnel.findOne({ service_number: lookupServiceNo })
       .populate('rank_id')
