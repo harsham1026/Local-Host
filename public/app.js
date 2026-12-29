@@ -800,6 +800,11 @@ function enterWorkspace() {
   document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', hideProfile);
   document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', hideProfile);
 
+  const isShoOnly = ['CSI', 'CPI'].includes(String(state.user?.role || '').toUpperCase());
+  document.getElementById('generateRosterBtn')?.classList.toggle('hidden', !isShoOnly);
+  document.getElementById('openSpecialEventBtn')?.classList.toggle('hidden', !isShoOnly);
+  document.getElementById('hrmsGenerateRosterBtn')?.classList.add('hidden');
+
   const todayStr = formatDate(new Date());
   const curDateEl = document.getElementById('currentDateBadge');
   if (curDateEl) curDateEl.textContent = todayStr;
@@ -909,7 +914,10 @@ function switchTab(tabId, labelText) {
   if (tabId === 'hrms-personnel') loadHrmsPersonnel();
   if (tabId === 'hrms-org') loadHrmsOrg();
   if (tabId === 'hrms-leave') loadHrmsLeaves();
-  if (tabId === 'hrms-roster') loadHrmsRoster();
+  if (tabId === 'hrms-roster') {
+    loadHrmsRoster();
+    window.loadSpecialEvents?.();
+  }
   if (tabId === 'hrms-documents') loadHrmsDocuments();
   if (tabId === 'hrms-audit') loadHrmsAudit();
   if (tabId === 'geo-map') loadGeoPortal();
@@ -919,7 +927,10 @@ function switchTab(tabId, labelText) {
   if (tabId === 'sho-personnel') loadPersonnel();
   if (tabId === 'sho-leave') loadShoLeaves();
   if (tabId === 'sho-requirements') loadDutyRequirements();
-  if (tabId === 'sho-roster') loadRoster();
+  if (tabId === 'sho-roster') {
+    loadRoster();
+    window.loadSpecialEvents?.();
+  }
   if (tabId === 'sho-audit') loadShoAuditAndDocs();
   if (tabId === 'team-leaves') loadTeamLeaves();
   else if (tabId.startsWith('team-')) loadTeamPortal();
@@ -934,7 +945,10 @@ function switchTab(tabId, labelText) {
     loadMyPortal();
     loadMyAttendanceSummary();
   }
-  else if (tabId.startsWith('my-')) loadMyPortal();
+  else if (tabId.startsWith('my-')) {
+    loadMyPortal();
+    if (tabId === 'my-roster') window.loadSpecialEvents?.();
+  }
 }
 
 // Quick Jump (Ctrl+K)
@@ -1909,7 +1923,7 @@ window.saveHrmsDutyReq = async (roleId) => {
   }
 };
 
-document.getElementById('hrmsGenerateRosterBtn').addEventListener('click', async () => {
+document.getElementById('hrmsGenerateRosterBtn')?.addEventListener('click', async () => {
   try {
     const startDate = document.getElementById('hrmsRosterDateInput').value;
     const endDate = document.getElementById('hrmsRosterEndDateInput').value;

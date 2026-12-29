@@ -701,7 +701,6 @@
             </div>
 
             <div class="toolbar">
-              <button id="hrmsGenerateRosterBtn" class="btn btn-primary btn-sm">Generate Smart Roster</button>
               <button id="hrmsProposeRosterBtn" class="btn btn-secondary btn-sm">Submit Proposed</button>
               <button id="hrmsApproveRosterBtn" class="btn btn-secondary btn-sm">Approve Roster</button>
               <button id="hrmsPublishRosterBtn" class="btn btn-gold btn-sm">Publish Roster</button>
@@ -1036,7 +1035,8 @@
                 </select>
                 <input type="date" id="rosterDateInput" class="toolbar-date" />
                 <button id="openHeadAssignBtn" type="button" class="btn btn-primary btn-sm">+ Assign Duty</button>
-                <button id="generateRosterBtn" class="btn btn-secondary btn-sm">Generate Roster</button>
+                <button id="openSpecialEventBtn" type="button" class="btn btn-gold btn-sm hidden">+ Special Occasion</button>
+                <button id="generateRosterBtn" class="btn btn-secondary btn-sm hidden">Generate Roster</button>
                 <button id="submitCpiRosterBtn" class="btn btn-secondary btn-sm hidden">Submit to CPI-1</button>
                 <button id="approveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
                 <button id="publishRosterBtn" class="btn btn-secondary btn-sm hidden">Publish</button>
@@ -1062,6 +1062,16 @@
                 <tbody id="rosterTableBody"></tbody>
               </table>
             </div>
+          </div>
+
+          <div class="card no-print" id="specialEventsCard" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Special Occasion / Bandobast Deployments</div>
+                <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Equal-location rotation: once assigned to a place, officers are excluded from repeating that same place next time.</div>
+              </div>
+            </div>
+            <div id="specialEventsList"></div>
           </div>
 
           <div class="print-only-footer">
@@ -1720,6 +1730,13 @@
                 <tbody id="myRosterTableBody"></tbody>
               </table>
             </div>
+          </div>
+
+          <div class="card" id="mySpecialEventsCard" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div class="card-title">My Special Occasion Duties</div>
+            </div>
+            <div id="mySpecialEventsList"></div>
           </div>
         </section>
 
@@ -3360,6 +3377,102 @@
     </form>
   </div>
 
+  <!-- SPECIAL OCCASION / BANDOBAST MULTI-RANK ALLOCATION MODAL (SHO ONLY) -->
+  <div id="specialEventModal" class="modal-backdrop hidden">
+    <form id="specialEventForm" class="modal" style="max-width:680px;">
+      <div class="modal-header">
+        <h3>Special Occasion / Bandobast Allocation</h3>
+        <button type="button" class="modal-close" data-close="specialEventModal">&times;</button>
+      </div>
+      <div class="modal-body modal-body-scroll">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="seEventNameInput">Event / Occasion Name *</label>
+            <input type="text" id="seEventNameInput" placeholder="e.g. Festival Bandobast / VIP Visit" required />
+          </div>
+          <div class="form-group">
+            <label for="seLocationInput">Specific Place / Location *</label>
+            <input type="text" id="seLocationInput" list="seKnownLocationsList" placeholder="e.g. Gopala Circle" required />
+            <datalist id="seKnownLocationsList"></datalist>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="seDateInput">Date *</label>
+            <input type="date" id="seDateInput" required />
+          </div>
+          <div class="form-group">
+            <label for="seShiftSelect">Shift *</label>
+            <select id="seShiftSelect">
+              <option value="DAY">DAY</option>
+              <option value="NIGHT">NIGHT</option>
+              <option value="FULL_DAY">FULL DAY</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="seModeSelect">Allocation Mode</label>
+            <select id="seModeSelect">
+              <option value="AUTO">Auto-Assign (Equal Place Rotation)</option>
+              <option value="MANUAL">Manual Multi-Select</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="seStartTimeInput">Start Time</label>
+            <input type="time" id="seStartTimeInput" value="08:00" />
+          </div>
+          <div class="form-group">
+            <label for="seEndTimeInput">End Time</label>
+            <input type="time" id="seEndTimeInput" value="20:00" />
+          </div>
+        </div>
+
+        <div id="seAutoSection" style="background:#f8fafc; border:1px solid var(--hairline); padding:12px; margin-bottom:14px; border-radius:2px;">
+          <div style="font-size:12px; font-weight:700; color:#0b2545; margin-bottom:8px;">Required Officers by Rank (Enter Count)</div>
+          <div class="form-grid-3">
+            <div class="form-group"><label for="seReqSI">SI</label><input type="number" id="seReqSI" min="0" value="1" /></div>
+            <div class="form-group"><label for="seReqASI">ASI</label><input type="number" id="seReqASI" min="0" value="1" /></div>
+            <div class="form-group"><label for="seReqHC">HC</label><input type="number" id="seReqHC" min="0" value="2" /></div>
+            <div class="form-group"><label for="seReqPC">PC</label><input type="number" id="seReqPC" min="0" value="4" /></div>
+            <div class="form-group"><label for="seReqWPC">WPC</label><input type="number" id="seReqWPC" min="0" value="1" /></div>
+          </div>
+          <label class="gov-checkbox-label" style="font-size:12px; margin-top:6px;">
+            <input type="checkbox" id="seCycleResetCb" />
+            <span>Allow cycle reset only if every available officer of a rank has already worked this exact place</span>
+          </label>
+        </div>
+
+        <div id="seManualSection" class="hidden" style="background:#f8fafc; border:1px solid var(--hairline); padding:12px; margin-bottom:14px; border-radius:2px;">
+          <div class="card-header-row" style="margin-bottom:8px;">
+            <div style="font-size:12px; font-weight:700; color:#0b2545;">Select Officers (Past deployments at this place are flagged)</div>
+            <button type="button" id="seLoadCandidatesBtn" class="btn btn-secondary btn-xs">Refresh List</button>
+          </div>
+          <div id="seCandidatesList" style="max-height:240px; overflow-y:auto;"></div>
+          <div style="margin-top:10px; border-top:1px solid var(--hairline); padding-top:8px;">
+            <label class="gov-checkbox-label" style="font-size:12px;">
+              <input type="checkbox" id="seRepeatOverrideCb" />
+              <span>Override equal-location rule (only for emergency)</span>
+            </label>
+            <input type="text" id="seOverrideReasonInput" placeholder="Reason if overriding repeat location (min 5 chars)..." style="margin-top:6px;" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="seRemarksInput">Remarks / Instructions</label>
+          <input type="text" id="seRemarksInput" placeholder="Reporting point, uniform/equipment, special notes..." />
+        </div>
+        <div id="seFormError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="specialEventModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save &amp; Publish Event</button>
+      </div>
+    </form>
+  </div>
+
   <!-- QUICK JUMP MODAL (Ctrl+K) -->
   <div id="quickJumpModal" class="modal-backdrop hidden">
     <div class="modal">
@@ -3378,5 +3491,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/app.js"></script>
+  <script src="/specialEvents.js"></script>
 </body>
 </html>

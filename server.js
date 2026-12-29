@@ -20,6 +20,7 @@ const profileRoutes = require('./routes/profile');
 const attendanceRoutes = require('./routes/attendance');
 const payrollRoutes = require('./routes/payroll');
 const transferRoutes = require('./routes/transfers');
+const specialEventRoutes = require('./routes/specialEvents');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -65,6 +66,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/payroll', payrollRoutes);
 app.use('/api/transfers', transferRoutes);
+app.use('/api/special-events', specialEventRoutes);
 
 app.get('/health', (req, res) => {
   res.json({

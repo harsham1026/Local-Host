@@ -73,7 +73,17 @@ router.get('/', authenticateToken, async (req, res) => {
       };
     });
 
-    res.json({ roster, assignments: enrichedAssignments, minimumThresholdCheck });
+    const isOverseer = ['HRMS', 'SP', 'CSI', 'CPI'].includes(String(req.user.role || '').toUpperCase());
+    const visibleAssignments = isOverseer
+      ? enrichedAssignments
+      : enrichedAssignments.filter((a) => a.personnel_id && String(a.personnel_id._id) === String(req.user.id));
+
+    res.json({
+      roster,
+      scope: isOverseer ? 'ALL' : 'SELF',
+      assignments: visibleAssignments,
+      minimumThresholdCheck: isOverseer ? minimumThresholdCheck : null,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -82,7 +92,7 @@ router.get('/', authenticateToken, async (req, res) => {
 router.post(
   '/generate',
   authenticateToken,
-  authorizeRoles('HRMS', 'SP', 'CSI', 'CPI', 'SI'),
+  authorizeRoles('CSI', 'CPI'),
   async (req, res) => {
     try {
       const {
@@ -481,8 +491,13 @@ router.get('/reports', authenticateToken, async (req, res) => {
       });
     }
 
+    const isOverseer = ['HRMS', 'SP', 'CSI', 'CPI'].includes(String(req.user.role || '').toUpperCase());
+    const assignmentFilter = isOverseer
+      ? { roster_id: roster._id }
+      : { roster_id: roster._id, personnel_id: req.user.id };
+
     const [assignments, history] = await Promise.all([
-      DutyAssignment.find({ roster_id: roster._id })
+      DutyAssignment.find(assignmentFilter)
         .populate('duty_role_id')
         .populate({
           path: 'personnel_id',
@@ -491,12 +506,14 @@ router.get('/reports', authenticateToken, async (req, res) => {
         })
         .sort({ duty_date: 1, assignment_id: 1 })
         .lean(),
-      AuditLog.find({
-        target_collection: { $in: ['rosters', 'duty_assignments'] },
-      })
-        .sort({ createdAt: -1 })
-        .limit(40)
-        .lean(),
+      isOverseer
+        ? AuditLog.find({
+            target_collection: { $in: ['rosters', 'duty_assignments'] },
+          })
+            .sort({ createdAt: -1 })
+            .limit(40)
+            .lean()
+        : Promise.resolve([]),
     ]);
 
     const rankMap = new Map();
