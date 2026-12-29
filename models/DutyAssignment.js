@@ -1,0 +1,38 @@
+const mongoose = require('mongoose');
+
+const dutyAssignmentSchema = new mongoose.Schema(
+  {
+    assignment_id: { type: Number, required: true, unique: true },
+    roster_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ROSTER',
+      required: true,
+    },
+    personnel_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PERSONNEL',
+      default: null,
+    },
+    duty_role_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DUTY_ROLE',
+      required: true,
+    },
+    duty_date: { type: Date, required: true },
+    shift: {
+      type: String,
+      enum: ['DAY', 'NIGHT', 'GENERAL'],
+      required: true,
+    },
+    assignment_status: {
+      type: String,
+      enum: ['PROPOSED', 'ASSIGNED', 'OVERRIDDEN', 'UNFILLED'],
+      default: 'PROPOSED',
+    },
+    allocation_reason: { type: String, required: true },
+    override_reason: { type: String, default: null },
+  },
+  { collection: 'duty_assignments', timestamps: true }
+);
+
+module.exports = mongoose.model('DUTY_ASSIGNMENT', dutyAssignmentSchema);

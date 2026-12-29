@@ -1,0 +1,2441 @@
+const state = {
+  token: localStorage.getItem('police360_token') || null,
+  user: JSON.parse(localStorage.getItem('police360_user') || 'null'),
+  personnel: [],
+  currentRoster: null,
+  assignments: [],
+  rosterFilter: 'ALL',
+  teamMembers: [],
+  activeTabs: [],
+};
+
+const ICONS = {
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+};
+
+const ROLE_NAV_CONFIG = {
+  HRMS: {
+    subtitle: 'Full HRMS Admin · SP Level',
+    tabs: [
+      { id: 'hrms-overview', label: 'Executive Overview', icon: 'grid' },
+      { id: 'hrms-personnel', label: 'Personnel & Service Register', icon: 'users' },
+      { id: 'hrms-org', label: 'Org & Rank Management', icon: 'sliders' },
+      { id: 'hrms-leave', label: 'Leave & Attendance Console', icon: 'calendar' },
+      { id: 'hrms-roster', label: 'Duty & Roster Oversight', icon: 'shield' },
+      { id: 'hrms-documents', label: 'Document & File Tracking', icon: 'file' },
+      { id: 'hrms-audit', label: 'Reports & Audit Trail', icon: 'chart' },
+    ],
+  },
+  SHO: {
+    subtitle: 'SHO Station Command',
+    tabs: [
+      { id: 'sho-personnel', label: 'Personnel Management', icon: 'users' },
+      { id: 'sho-leave', label: 'Leave & Availability', icon: 'calendar' },
+      { id: 'sho-requirements', label: 'Duty Requirements', icon: 'sliders' },
+      { id: 'sho-roster', label: 'Smart Roster Generation', icon: 'shield' },
+      { id: 'sho-audit', label: 'Approval & Audit', icon: 'file' },
+    ],
+  },
+  SI: {
+    subtitle: 'SI Station Operations',
+    tabs: [
+      { id: 'si-overview', label: 'Station Overview', icon: 'grid' },
+      { id: 'sho-personnel', label: 'Personnel Management', icon: 'users' },
+      { id: 'sho-leave', label: 'Leave & Availability', icon: 'calendar' },
+      { id: 'sho-requirements', label: 'Duty Requirements', icon: 'sliders' },
+      { id: 'sho-roster', label: 'Smart Roster & Explainability', icon: 'shield' },
+      { id: 'sho-audit', label: 'Approval, Print & Reports', icon: 'file' },
+      { id: 'si-myduties', label: 'My Duties', icon: 'pin' },
+    ],
+  },
+  TEAM: {
+    subtitle: 'ASI Supervisory Portal',
+    tabs: [
+      { id: 'team-personnel', label: 'Assigned Personnel', icon: 'users' },
+      { id: 'team-schedule', label: 'Team Duty Schedules', icon: 'calendar' },
+      { id: 'team-attendance', label: 'Attendance Monitoring', icon: 'check' },
+      { id: 'team-reports', label: 'Duty Completion Reports', icon: 'file' },
+      { id: 'team-leaves', label: 'Leave Approvals & My Leave', icon: 'calendar' },
+    ],
+  },
+  HC: {
+    subtitle: 'Head Constable Operations',
+    tabs: [
+      { id: 'hc-overview', label: 'My Shift Overview', icon: 'grid' },
+      { id: 'hc-squad', label: 'Assigned Squad', icon: 'users' },
+      { id: 'hc-schedule', label: 'Team Duty Schedules', icon: 'calendar' },
+      { id: 'hc-attendance', label: 'Attendance & Check-In', icon: 'check' },
+      { id: 'hc-reports', label: 'Completion & Handover', icon: 'file' },
+      { id: 'hc-myduties', label: 'My Duties & Leave', icon: 'pin' },
+      { id: 'hc-notifications', label: 'Notifications', icon: 'bell' },
+    ],
+  },
+  CONSTABLE: {
+    subtitle: 'PC / WPC Personnel',
+    tabs: [
+      { id: 'my-overview', label: 'My Shift Overview', icon: 'grid' },
+      { id: 'my-roster', label: 'My Duty Roster', icon: 'calendar' },
+      { id: 'my-location', label: 'Duty Location & Timings', icon: 'pin' },
+      { id: 'my-leave', label: 'Leave Requests', icon: 'file' },
+      { id: 'my-attendance', label: 'Attendance', icon: 'check' },
+      { id: 'my-notifications', label: 'Notifications', icon: 'bell' },
+    ],
+  },
+};
+
+function getRoleGroup(role) {
+  if (role === 'HRMS') return 'HRMS';
+  if (role === 'SI') return 'SI';
+  if (role === 'CSI' || role === 'CPI') return 'SHO';
+  if (role === 'HC') return 'HC';
+  if (role === 'ASI') return 'TEAM';
+  return 'CONSTABLE';
+}
+
+function getPillClass(status) {
+  const s = String(status || '').toUpperCase();
+  if (['AVAILABLE', 'APPROVED', 'ASSIGNED', 'ACTIVE', 'PUBLISHED', 'PRESENT', 'ON_POST', 'COMPLETED'].includes(s)) {
+    return 'pill-green';
+  }
+  if (['PENDING', 'W_OFF', 'TRAINING', 'OOD', 'PROPOSED', 'DRAFT', 'PENDING_REVIEW', 'UNDER_REVIEW', 'LATE', 'PARTIAL', 'MEDIUM'].includes(s)) {
+    return 'pill-amber';
+  }
+  if (['DAY', 'NIGHT', 'GENERAL', 'ON_DUTY', 'SUBMITTED', 'RECEIVED', 'FORWARDED_TO_CPI'].includes(s)) {
+    return 'pill-slate';
+  }
+  if (['ARCHIVED', 'STANDBY', 'NONE'].includes(s)) {
+    return 'pill-grey';
+  }
+  return 'pill-rose';
+}
+
+function formatDate(d) {
+  if (!d) return '-';
+  return new Date(d).toISOString().slice(0, 10);
+}
+
+function showToast(message, isError = false) {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${isError ? 'error' : ''}`;
+  el.innerHTML = `<span class="toast-dot"></span><span>${message}</span>`;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+  }, 3200);
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (state.token) {
+    headers['Authorization'] = `Bearer ${state.token}`;
+  }
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+// ---------------- LOGIN MODAL & HERO CAROUSEL ----------------
+function openLoginModal() {
+  document.getElementById('loginModal').classList.remove('hidden');
+  document.getElementById('userId').focus();
+}
+
+['openHeaderLoginBtn', 'heroLoginBtn'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', openLoginModal);
+});
+
+const HERO_SLIDES = [
+  {
+    title: 'SHIVAMOGGA<br/>DISTRICT POLICE',
+    tagline: 'Service to the Public &ndash; Commitment to Safety',
+  },
+  {
+    title: 'VINOBHANAGARA<br/>POLICE STATION',
+    tagline: 'POLICE360 HRMS &amp; Explainable Smart Duty Roster',
+  },
+  {
+    title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
+    tagline: 'Transparent Manpower &amp; Shift Management Portal',
+  },
+];
+let currentHeroSlide = 0;
+
+function setHeroSlide(idx) {
+  currentHeroSlide = (idx + HERO_SLIDES.length) % HERO_SLIDES.length;
+  const s = HERO_SLIDES[currentHeroSlide];
+  document.getElementById('heroSlideTitle').innerHTML = s.title;
+  document.getElementById('heroSlideTagline').innerHTML = s.tagline;
+  document.querySelectorAll('#heroDots .hero-dot').forEach((d, i) => {
+    d.classList.toggle('active', i === currentHeroSlide);
+  });
+}
+
+document.getElementById('heroPrevBtn').addEventListener('click', () => setHeroSlide(currentHeroSlide - 1));
+document.getElementById('heroNextBtn').addEventListener('click', () => setHeroSlide(currentHeroSlide + 1));
+document.querySelectorAll('#heroDots .hero-dot').forEach((dot) => {
+  dot.addEventListener('click', () => setHeroSlide(Number(dot.getAttribute('data-slide'))));
+});
+
+// ---------------- LOGIN ----------------
+const loginError = document.getElementById('loginError');
+const loginInfoMsg = document.getElementById('loginInfoMsg');
+const passwordInput = document.getElementById('password');
+const rememberMeCheckbox = document.getElementById('rememberMe');
+const userIdInput = document.getElementById('userId');
+
+const savedRememberedId = localStorage.getItem('police360_remember_id');
+if (savedRememberedId) {
+  userIdInput.value = savedRememberedId;
+  rememberMeCheckbox.checked = true;
+}
+
+document.getElementById('togglePasswordBtn').addEventListener('click', () => {
+  passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+});
+
+document.getElementById('loginResetBtn').addEventListener('click', () => {
+  loginError.textContent = '';
+  loginInfoMsg.classList.add('hidden');
+  loginInfoMsg.textContent = '';
+});
+
+document.getElementById('forgotPwdLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  loginInfoMsg.textContent = 'For password reset, please contact your Station Writer, CPI-1, or District HRMS Administrator.';
+  loginInfoMsg.classList.remove('hidden');
+});
+
+// Accessibility font-size controls (A-, A, A+)
+const fontBtns = [
+  { id: 'fontDecBtn', size: '12px' },
+  { id: 'fontResetBtn', size: '13.5px' },
+  { id: 'fontIncBtn', size: '15.5px' },
+];
+fontBtns.forEach((cfg) => {
+  document.getElementById(cfg.id).addEventListener('click', () => {
+    document.body.style.fontSize = cfg.size;
+    fontBtns.forEach((b) => document.getElementById(b.id).classList.remove('active'));
+    document.getElementById(cfg.id).classList.add('active');
+  });
+});
+
+// Set initial header date on login screen
+document.getElementById('govLoginDate').textContent = formatDate(new Date());
+
+// Language toggle (English / Kannada) on login portal
+const GOV_I18N = {
+  en: {
+    kicker: 'GOVERNMENT OF KARNATAKA · KARNATAKA STATE POLICE',
+    title: 'SHIVAMOGGA DISTRICT POLICE',
+    sub: 'Service to the Public – Commitment to Safety (Demo / Training Portal)',
+    heading: 'LOGIN TO KARNATAKA POLICE PORTAL',
+    userId: 'Service Number / User ID',
+    password: 'Password',
+    remember: 'Remember Me',
+    login: 'Login',
+    reset: 'Reset',
+  },
+  kn: {
+    kicker: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್',
+    title: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
+    sub: 'ಜನಸೇವೆ – ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ (ಡೆಮೋ / ತರಬೇತಿ ಪೋರ್ಟಲ್)',
+    heading: 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಪೋರ್ಟಲ್ ಲಾಗಿನ್',
+    userId: 'ಸೇವಾ ಸಂಖ್ಯೆ / ಬಳಕೆದಾರ ಐಡಿ',
+    password: 'ಪಾಸ್‌ವರ್ಡ್',
+    remember: 'ನನ್ನನ್ನು ನೆನಪಿಡಿ',
+    login: 'ಲಾಗಿನ್',
+    reset: 'ಮರುಹೊಂದಿಸಿ',
+  },
+};
+
+['langEnBtn', 'langKnBtn'].forEach((btnId) => {
+  document.getElementById(btnId).addEventListener('click', () => {
+    const lang = document.getElementById(btnId).getAttribute('data-lang');
+    const t = GOV_I18N[lang];
+    document.getElementById('langEnBtn').classList.toggle('active', lang === 'en');
+    document.getElementById('langKnBtn').classList.toggle('active', lang === 'kn');
+    document.getElementById('govDeptKicker').textContent = t.kicker;
+    document.getElementById('govDeptTitle').textContent = t.title;
+    document.getElementById('govDeptSub').textContent = t.sub;
+    document.getElementById('govLoginHeading').textContent = t.heading;
+    document.getElementById('govUserIdLabel').textContent = t.userId;
+    document.getElementById('govPasswordLabel').textContent = t.password;
+    document.getElementById('govRememberText').textContent = t.remember;
+    document.getElementById('loginSubmitBtn').textContent = t.login;
+    document.getElementById('loginResetBtn').textContent = t.reset;
+  });
+});
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginError.textContent = '';
+  loginInfoMsg.classList.add('hidden');
+  const enteredId = userIdInput.value.trim();
+  if (rememberMeCheckbox.checked) {
+    localStorage.setItem('police360_remember_id', enteredId);
+  } else {
+    localStorage.removeItem('police360_remember_id');
+  }
+  try {
+    const data = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        station: 'Vinobhanagara Police Station',
+        userId: enteredId,
+        password: passwordInput.value,
+      }),
+    });
+    state.token = data.token;
+    state.user = data.user;
+    localStorage.setItem('police360_token', data.token);
+    localStorage.setItem('police360_user', JSON.stringify(data.user));
+    document.getElementById('loginModal').classList.add('hidden');
+    enterWorkspace();
+  } catch (err) {
+    loginError.textContent = err.message;
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  state.token = null;
+  state.user = null;
+  state.personnel = [];
+  localStorage.removeItem('police360_token');
+  localStorage.removeItem('police360_user');
+  document.getElementById('appPortalWrap').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+});
+
+// ---------------- WORKSPACE & NAVIGATION ----------------
+function canCreateAccount(role) {
+  return ['HRMS', 'SP', 'CPI', 'CSI'].includes(role);
+}
+
+const DESIGNATION_LABELS = {
+  HRMS: 'Superintendent of Police / HRMS Admin',
+  SP: 'Superintendent of Police (SP)',
+  CPI: 'Circle Police Inspector (CPI)',
+  CSI: 'Circle / Station Inspector (CSI)',
+  SI: 'Sub-Inspector (SI)',
+  ASI: 'Assistant Sub-Inspector (ASI)',
+  HC: 'Head Constable (HC)',
+  PC: 'Police Constable (PC)',
+  WPC: 'Woman Police Constable (WPC)',
+};
+
+function enterWorkspace() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appPortalWrap').classList.remove('hidden');
+
+  const todayStrHeader = formatDate(new Date());
+  document.getElementById('appHeaderDate').textContent = todayStrHeader;
+  document.getElementById('appWelcomeName').textContent = state.user.service_number;
+  document.getElementById('appDesignationTag').textContent = DESIGNATION_LABELS[state.user.role] || state.user.role;
+  document.getElementById('appServiceTag').textContent = `Service No: ${state.user.service_number}`;
+  document.getElementById('topbarUserPill').textContent = `${state.user.service_number} · ${state.user.name}`;
+
+  const allowedCreate = canCreateAccount(state.user.role);
+  document.getElementById('openAddPersonnelBtn').classList.toggle('hidden', !allowedCreate);
+  document.getElementById('openShoAddPersonnelBtn').classList.toggle('hidden', !allowedCreate);
+
+  const groupKey = getRoleGroup(state.user.role);
+  const config = ROLE_NAV_CONFIG[groupKey];
+  state.activeTabs = config.tabs;
+
+  const todayStr = formatDate(new Date());
+  document.getElementById('currentDateBadge').textContent = todayStr;
+  document.getElementById('rosterDateInput').value = todayStr;
+  document.getElementById('hrmsRosterDateInput').value = todayStr;
+  document.getElementById('shoLeaveStart').value = todayStr;
+  document.getElementById('shoLeaveEnd').value = todayStr;
+  document.getElementById('hrmsLeaveStart').value = todayStr;
+  document.getElementById('hrmsLeaveEnd').value = todayStr;
+  document.getElementById('myLeaveStart').value = todayStr;
+  document.getElementById('myLeaveEnd').value = todayStr;
+  document.getElementById('hcLeaveStart').value = todayStr;
+  document.getElementById('hcLeaveEnd').value = todayStr;
+  document.getElementById('asiLeaveStart').value = todayStr;
+  document.getElementById('asiLeaveEnd').value = todayStr;
+  document.getElementById('siLeaveStart').value = todayStr;
+  document.getElementById('siLeaveEnd').value = todayStr;
+
+  const nav = document.getElementById('sidebarNav');
+  nav.innerHTML = config.tabs
+    .map(
+      (t, idx) =>
+        `<button class="gov-role-tab ${idx === 0 ? 'active' : ''}" data-tab="${t.id}">
+          ${ICONS[t.icon] || ''}
+          <span>${t.label}</span>
+        </button>`
+    )
+    .join('');
+
+  nav.querySelectorAll('.gov-role-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchTab(btn.getAttribute('data-tab'), btn.textContent.trim());
+    });
+  });
+
+  switchTab(config.tabs[0].id, config.tabs[0].label);
+}
+
+function switchTab(tabId, labelText) {
+  document.querySelectorAll('#sidebarNav .gov-role-tab').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+  });
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    p.classList.toggle('hidden', p.id !== `tab-${tabId}`);
+  });
+  if (labelText) {
+    document.getElementById('pageTitle').textContent = labelText;
+    document.getElementById('breadcrumbCurrent').textContent = labelText;
+    document.getElementById('pageSubtitle').textContent =
+      tabId === 'hrms-overview'
+        ? 'Personnel Strength, Availability and Station Readiness Overview.'
+        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · Vinobhanagara Police Station`;
+  }
+
+  if (tabId === 'hrms-overview') loadHrmsOverview();
+  if (tabId === 'hrms-personnel') loadHrmsPersonnel();
+  if (tabId === 'hrms-org') loadHrmsOrg();
+  if (tabId === 'hrms-leave') loadHrmsLeaves();
+  if (tabId === 'hrms-roster') loadHrmsRoster();
+  if (tabId === 'hrms-documents') loadHrmsDocuments();
+  if (tabId === 'hrms-audit') loadHrmsAudit();
+
+  if (tabId === 'si-overview') loadSiOverview();
+  if (tabId === 'si-myduties') loadSiMyDuties();
+  if (tabId === 'sho-personnel') loadPersonnel();
+  if (tabId === 'sho-leave') loadShoLeaves();
+  if (tabId === 'sho-requirements') loadDutyRequirements();
+  if (tabId === 'sho-roster') loadRoster();
+  if (tabId === 'sho-audit') loadShoAuditAndDocs();
+  if (tabId === 'team-leaves') loadTeamLeaves();
+  else if (tabId.startsWith('team-')) loadTeamPortal();
+  if (tabId.startsWith('hc-')) loadHcPortal();
+  if (tabId.startsWith('my-')) loadMyPortal();
+}
+
+[
+  { id: 'appFontDecBtn', size: '12px' },
+  { id: 'appFontResetBtn', size: '13.5px' },
+  { id: 'appFontIncBtn', size: '15.5px' },
+].forEach((cfg, _, arr) => {
+  const el = document.getElementById(cfg.id);
+  if (el) {
+    el.addEventListener('click', () => {
+      document.body.style.fontSize = cfg.size;
+      arr.forEach((b) => document.getElementById(b.id)?.classList.remove('active'));
+      el.classList.add('active');
+    });
+  }
+});
+
+// Quick Jump (Ctrl+K)
+function openQuickJump() {
+  const modal = document.getElementById('quickJumpModal');
+  const input = document.getElementById('quickJumpInput');
+  input.value = '';
+  renderQuickJump('');
+  modal.classList.remove('hidden');
+  input.focus();
+}
+
+function renderQuickJump(q) {
+  const list = document.getElementById('quickJumpList');
+  const matches = state.activeTabs.filter((t) =>
+    t.label.toLowerCase().includes(q.trim().toLowerCase())
+  );
+  list.innerHTML = matches
+    .map(
+      (t) => `<button type="button" class="btn btn-ghost" style="justify-content:flex-start;" onclick="jumpToTab('${t.id}', '${t.label}')">${t.label}</button>`
+    )
+    .join('');
+}
+
+window.jumpToTab = (id, label) => {
+  document.getElementById('quickJumpModal').classList.add('hidden');
+  switchTab(id, label);
+};
+
+document.getElementById('quickSearchBtn').addEventListener('click', openQuickJump);
+document.getElementById('quickJumpInput').addEventListener('input', (e) => renderQuickJump(e.target.value));
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (state.token) openQuickJump();
+  }
+});
+
+document.getElementById('notifBellBtn').addEventListener('click', () => {
+  const group = getRoleGroup(state.user?.role);
+  if (group === 'CONSTABLE') switchTab('my-notifications', 'Notifications');
+  else if (group === 'HC') switchTab('hc-notifications', 'Notifications');
+  else if (group === 'HRMS') switchTab('hrms-overview', 'Executive Overview');
+  else if (group === 'SI') switchTab('si-overview', 'Station Overview');
+  else if (group === 'SHO') switchTab('sho-leave', 'Leave & Availability');
+  else switchTab('team-reports', 'Duty Completion Reports');
+});
+
+// ---------------- HIERARCHICAL LEAVE APPROVAL HELPERS ----------------
+state.leaveCache = new Map();
+state.activeLeaveRefresh = null;
+
+function formatLeaveStatus(status) {
+  return status === 'PENDING' ? 'PENDING APPROVAL' : status;
+}
+
+function renderPendingApprovalRows(requests, refreshFnName) {
+  if (!requests || requests.length === 0) {
+    return '<tr><td colspan="8" class="empty-state">No pending leave approvals in your queue.</td></tr>';
+  }
+  return requests
+    .map((r) => {
+      state.leaveCache.set(r._id, r);
+      const svc = r.applicant_service_number || r.personnel_id?.service_number || '-';
+      const name = r.personnel_id?.name || svc;
+      const rank = r.applicant_rank || r.personnel_id?.rank_id?.abbreviation || '-';
+      const days = r.num_days || 1;
+      return `
+        <tr>
+          <td>#${r.leave_id}</td>
+          <td><strong>${svc}</strong> (${name})</td>
+          <td>${rank}</td>
+          <td>${r.leave_type}</td>
+          <td>${formatDate(r.start_date)} to ${formatDate(r.end_date)}</td>
+          <td>${days}d</td>
+          <td><span class="pill ${getPillClass(r.approval_status)}">${formatLeaveStatus(r.approval_status)}</span></td>
+          <td>
+            <div class="toolbar">
+              <button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${r._id}')">Details</button>
+              <button type="button" class="btn btn-primary btn-xs" onclick="approveLeaveHierarchical('${r._id}', '${refreshFnName}')">Approve</button>
+              <button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveReject('${r._id}', '${refreshFnName}')">Reject</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+window.openLeaveDetails = (id) => {
+  const r = state.leaveCache.get(id);
+  if (!r) return;
+  const svc = r.applicant_service_number || r.personnel_id?.service_number || '-';
+  const name = r.personnel_id?.name || svc;
+  const rank = r.applicant_rank || r.personnel_id?.rank_id?.abbreviation || '-';
+  const approver = r.approved_by
+    ? `${r.approved_by.service_number} (${r.approver_designation || ''})`
+    : `${r.assigned_approver_service_number || '-'} (${r.assigned_approver_rank || '-'})`;
+
+  document.getElementById('leaveDetailsBody').innerHTML = `
+    <div class="drawer-meta-box">
+      <strong>Leave #${r.leave_id} &mdash; ${r.leave_type}</strong>
+      <div style="margin-top:4px;">Applicant: <strong>${svc} (${name})</strong> &middot; Rank: ${rank}</div>
+      <div style="margin-top:4px;">Status: <span class="pill ${getPillClass(r.approval_status)}">${formatLeaveStatus(r.approval_status)}</span></div>
+    </div>
+    <p><strong>Period:</strong> ${formatDate(r.start_date)} to ${formatDate(r.end_date)} (${r.num_days || 1} day(s))</p>
+    <p style="margin-top:6px;"><strong>Submitted On:</strong> ${formatDate(r.createdAt || r.start_date)}</p>
+    <p style="margin-top:6px;"><strong>Reason:</strong> ${r.reason || '-'}</p>
+    <p style="margin-top:6px;"><strong>Assigned / Processing Approver:</strong> ${approver}</p>
+    ${r.decision_timestamp ? `<p style="margin-top:6px;"><strong>Decision Timestamp:</strong> ${new Date(r.decision_timestamp).toLocaleString()}</p>` : ''}
+    ${r.rejection_reason ? `<p style="margin-top:6px; color:var(--rose-fg);"><strong>Rejection Reason:</strong> ${r.rejection_reason}</p>` : ''}
+  `;
+  document.getElementById('leaveDetailsModal').classList.remove('hidden');
+};
+
+window.approveLeaveHierarchical = async (id, refreshFnName) => {
+  try {
+    await apiFetch(`/api/leaves/${id}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'APPROVED' }),
+    });
+    showToast('Leave approved and availability updated.');
+    if (refreshFnName === 'loadHrmsLeaves') await loadHrmsLeaves();
+    else if (refreshFnName === 'loadShoLeaves') await loadShoLeaves();
+    else if (window[refreshFnName]) await window[refreshFnName]();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+window.openLeaveReject = (id, refreshFnName) => {
+  const r = state.leaveCache.get(id);
+  if (!r) return;
+  state.activeLeaveRefresh = refreshFnName;
+  document.getElementById('rejectLeaveId').value = id;
+  const svc = r.applicant_service_number || r.personnel_id?.service_number || '-';
+  document.getElementById('rejectLeaveMeta').textContent = `Leave #${r.leave_id} (${r.leave_type}) — Applicant: ${svc}`;
+  document.getElementById('leaveRejectReasonInput').value = '';
+  document.getElementById('leaveRejectModal').classList.remove('hidden');
+};
+
+document.getElementById('leaveRejectForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('rejectLeaveId').value;
+  const rejection_reason = document.getElementById('leaveRejectReasonInput').value.trim();
+  try {
+    await apiFetch(`/api/leaves/${id}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'REJECTED', rejection_reason }),
+    });
+    document.getElementById('leaveRejectModal').classList.add('hidden');
+    showToast('Leave request rejected.');
+    if (state.activeLeaveRefresh === 'loadHrmsLeaves') await loadHrmsLeaves();
+    else if (state.activeLeaveRefresh === 'loadShoLeaves') await loadShoLeaves();
+    else if (state.activeLeaveRefresh && window[state.activeLeaveRefresh]) {
+      await window[state.activeLeaveRefresh]();
+    }
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+// ---------------- 1. FULL HRMS DASHBOARD (HRMS / SP) ----------------
+function renderSvgBarChart(items, valueKey, colorHex, labelKey = 'rank') {
+  const maxVal = Math.max(...items.map((i) => i[valueKey]), 1);
+  return `
+    <svg viewBox="0 0 420 175" style="width:100%; height:auto; display:block;">
+      ${items
+        .map((item, idx) => {
+          const x = 18 + idx * 66;
+          const barH = Math.round((item[valueKey] / maxVal) * 110);
+          const y = 132 - barH;
+          return `
+            <rect x="${x}" y="${y}" width="36" height="${barH}" rx="4" fill="${colorHex}" opacity="0.88" />
+            <text x="${x + 18}" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="#0A1120">${item[valueKey]}</text>
+            <text x="${x + 18}" y="152" text-anchor="middle" font-size="11" font-weight="600" fill="#64748B">${item[labelKey]}</text>
+          `;
+        })
+        .join('')}
+    </svg>
+  `;
+}
+
+async function loadHrmsOverview() {
+  try {
+    const data = await apiFetch('/api/sp/overview');
+    document.getElementById('spSanctioned').textContent = data.districtKpis.sanctioned;
+    document.getElementById('spActual').textContent = data.districtKpis.actual;
+    document.getElementById('spAvailable').textContent = data.districtKpis.available;
+    document.getElementById('spUnavailable').textContent = data.districtKpis.unavailable;
+
+    document.getElementById('spRosterStatusBody').innerHTML = data.rosterStatuses
+      .map(
+        (r) => `
+        <tr>
+          <td>#${r.roster_id}</td>
+          <td>${formatDate(r.week_start)} to ${formatDate(r.week_end)}</td>
+          <td><span class="pill ${getPillClass(r.roster_status)}">${r.roster_status}</span></td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const alertsBox = document.getElementById('spAlertsContainer');
+    alertsBox.innerHTML = data.shortageAlerts.length
+      ? data.shortageAlerts
+          .map(
+            (a) => `
+            <div class="alert-item ${a.severity === 'MEDIUM' ? 'medium' : ''}">
+              <div>
+                <strong>${a.rank} (${a.rank_name})</strong>
+                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
+                  Available: ${a.available} / Sanctioned: ${a.sanctioned} (Shortfall: ${a.shortfall})
+                </div>
+              </div>
+              <span class="pill ${getPillClass(a.severity)}">${a.severity}</span>
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">All ranks at full sanctioned strength.</div>';
+
+    document.getElementById('spRankAvailableBody').innerHTML = data.rankBreakdown
+      .map(
+        (r) => `
+        <tr>
+          <td><strong>${r.abbreviation}</strong></td>
+          <td>${r.sanctioned}</td>
+          <td>${r.actual}</td>
+          <td>${r.available}</td>
+          <td><span class="pill ${r.vacancy > 0 ? 'pill-rose' : 'pill-green'}">${r.vacancy}</span></td>
+        </tr>
+      `
+      )
+      .join('');
+
+    document.getElementById('spWorkloadTableBody').innerHTML = data.workloadByRank
+      .map(
+        (w) => `
+        <tr>
+          <td><strong>${w.rank}</strong></td>
+          <td>${w.count}</td>
+          <td>${w.total_duties}</td>
+          <td>${w.avg_night} avg night</td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadHrmsPersonnel() {
+  try {
+    const data = await apiFetch('/api/personnel');
+    state.personnel = data.personnel;
+    renderHrmsPersonnel();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderHrmsPersonnel() {
+  const q = document.getElementById('hrmsPersonnelSearch').value.trim().toLowerCase();
+  const rank = document.getElementById('hrmsPersonnelRankFilter').value;
+
+  const filtered = state.personnel.filter((p) => {
+    const matchesQ = !q || p.service_number.toLowerCase().includes(q) || p.name.toLowerCase().includes(q);
+    const matchesRank = !rank || p.rank === rank;
+    return matchesQ && matchesRank;
+  });
+
+  document.getElementById('hrmsPersonnelBody').innerHTML = filtered.length
+    ? filtered
+        .map(
+          (p) => `
+          <tr>
+            <td><strong>${p.service_number}</strong></td>
+            <td>${p.name}</td>
+            <td>${p.rank}</td>
+            <td>${p.gender}</td>
+            <td><span class="pill ${getPillClass(p.availability_status)}">${p.availability_status}</span></td>
+            <td>${p.total_duties}</td>
+            <td>${p.night_duties}</td>
+            <td>
+              <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-xs" onclick="openServiceRegister('${p._id}')">Register</button>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="openEditPersonnel('${p._id}')">Edit</button>
+              </div>
+            </td>
+          </tr>
+        `
+        )
+        .join('')
+    : '<tr><td colspan="8" class="empty-state">No matching personnel found.</td></tr>';
+}
+
+document.getElementById('hrmsPersonnelSearch').addEventListener('input', renderHrmsPersonnel);
+document.getElementById('hrmsPersonnelRankFilter').addEventListener('change', renderHrmsPersonnel);
+
+window.openServiceRegister = async (id) => {
+  try {
+    const data = await apiFetch(`/api/personnel/${id}/service-register`);
+    const o = data.officer;
+    const sr = o.service_register || {};
+    const listHtml = (arr) =>
+      arr && arr.length
+        ? `<ul style="padding-left:18px; color:var(--text-secondary);">${arr.map((i) => `<li>${i}</li>`).join('')}</ul>`
+        : '<div style="color:var(--text-muted);">None recorded</div>';
+
+    document.getElementById('serviceRegisterBody').innerHTML = `
+      <div class="drawer-meta-box tabular">
+        <div style="font-size:15px; font-weight:600;">${o.service_number} (${o.name})</div>
+        <div style="color:var(--text-secondary); margin-top:4px;">${o.rank_name} &middot; ${o.station_name}</div>
+        <div style="color:var(--text-muted); margin-top:4px;">Joining Date: ${formatDate(o.joining_date)} &middot; Status: ${o.employment_status}</div>
+      </div>
+      <div class="form-group"><label>Availability History</label>${listHtml((data.availabilities || []).map((a) => `${a.availability_type}: ${formatDate(a.start_date)} to ${formatDate(a.end_date)} (${a.remarks || '-'})`))}</div>
+      <div class="form-group"><label>Recent Duty Assignments</label>${listHtml((data.assignments || []).map((a) => `${formatDate(a.duty_date)} · ${a.duty_role_id?.duty_name || '-'} (${a.shift}) — ${a.assignment_status}`))}</div>
+      <div class="form-group"><label>Posting History</label>${listHtml(sr.posting_history)}</div>
+      <div class="form-group"><label>Promotions</label>${listHtml(sr.promotions)}</div>
+      <div class="form-group"><label>Training Records</label>${listHtml(sr.training_records)}</div>
+      <div class="form-group">
+        <label>Linked Departmental Documents</label>
+        ${listHtml(data.documents.map((d) => `${d.file_number || '#' + d.doc_id}: ${d.title} (${d.status})`))}
+      </div>
+    `;
+    document.getElementById('serviceRegisterDrawer').classList.remove('hidden');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+function openCreateAccountModal() {
+  document.getElementById('personnelModalTitle').textContent = 'Create Account / Add Personnel';
+  document.getElementById('editPersonnelId').value = '';
+  document.getElementById('persServiceNo').value = '';
+  document.getElementById('persServiceNo').disabled = false;
+  document.getElementById('persLabel').value = '';
+  document.getElementById('persRank').value = 'PC';
+  document.getElementById('persGender').value = 'Male';
+  document.getElementById('persTempPwdGroup').classList.remove('hidden');
+  document.getElementById('persForceResetGroup').classList.remove('hidden');
+  document.getElementById('persTempPassword').value = '';
+  document.getElementById('persTempPassword').type = 'password';
+  document.getElementById('persForceReset').checked = true;
+  document.getElementById('persStatus').value = 'ACTIVE';
+  document.getElementById('personnelFormError').textContent = '';
+  document.getElementById('personnelModal').classList.remove('hidden');
+}
+
+document.getElementById('openAddPersonnelBtn').addEventListener('click', openCreateAccountModal);
+document.getElementById('openShoAddPersonnelBtn').addEventListener('click', openCreateAccountModal);
+
+document.getElementById('togglePersPwdBtn').addEventListener('click', () => {
+  const inp = document.getElementById('persTempPassword');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+});
+
+document.getElementById('persServiceNo').addEventListener('input', (e) => {
+  const raw = e.target.value.trim().toUpperCase();
+  const match = raw.match(/^(CPI|SI|ASI|HC|PC|WPC)-(\d+)$/);
+  if (match) {
+    document.getElementById('persLabel').value = `${match[1]} ${match[2]}`;
+    document.getElementById('persRank').value = match[1];
+    document.getElementById('persGender').value = match[1] === 'WPC' ? 'Female' : 'Male';
+  }
+});
+
+window.openEditPersonnel = (id) => {
+  const p = state.personnel.find((x) => x._id === id);
+  if (!p) return;
+  document.getElementById('personnelModalTitle').textContent = `Edit ${p.service_number}`;
+  document.getElementById('editPersonnelId').value = p._id;
+  document.getElementById('persServiceNo').value = p.service_number;
+  document.getElementById('persServiceNo').disabled = true;
+  document.getElementById('persLabel').value = p.name;
+  document.getElementById('persRank').value = p.rank;
+  document.getElementById('persGender').value = p.gender;
+  document.getElementById('persTempPwdGroup').classList.add('hidden');
+  document.getElementById('persForceResetGroup').classList.add('hidden');
+  document.getElementById('persStatus').value = p.employment_status;
+  document.getElementById('personnelFormError').textContent = '';
+  document.getElementById('personnelModal').classList.remove('hidden');
+};
+
+document.getElementById('personnelForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('personnelFormError');
+  errEl.textContent = '';
+  const editId = document.getElementById('editPersonnelId').value;
+  const payload = {
+    service_number: document.getElementById('persServiceNo').value.trim(),
+    name: document.getElementById('persLabel').value.trim(),
+    rank: document.getElementById('persRank').value,
+    gender: document.getElementById('persGender').value,
+    employment_status: document.getElementById('persStatus').value,
+    temporary_password: document.getElementById('persTempPassword').value,
+    force_password_reset: document.getElementById('persForceReset').checked,
+  };
+  try {
+    if (editId) {
+      await apiFetch(`/api/personnel/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Personnel record updated.');
+    } else {
+      await apiFetch('/api/personnel', { method: 'POST', body: JSON.stringify(payload) });
+      showToast(`Account ${payload.service_number.toUpperCase()} created and strength updated.`);
+    }
+    document.getElementById('personnelModal').classList.add('hidden');
+    if (getRoleGroup(state.user?.role) === 'HRMS') await loadHrmsPersonnel();
+    else await loadPersonnel();
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
+
+async function loadHrmsOrg() {
+  try {
+    const data = await apiFetch('/api/sp/overview');
+    document.getElementById('hrmsOrgStrengthBody').innerHTML = data.rankBreakdown
+      .map(
+        (r) => `
+        <tr>
+          <td>L${r.hierarchy_level}</td>
+          <td><strong>${r.abbreviation}</strong></td>
+          <td>${r.rank_name}</td>
+          <td><input type="number" id="sanc-${r.strength_id}" value="${r.sanctioned}" min="0" max="100" style="width:74px;" /></td>
+          <td>${r.actual}</td>
+          <td>${r.available}</td>
+          <td>${formatDate(r.recorded_on)}</td>
+          <td><button type="button" class="btn btn-secondary btn-xs" onclick="saveSanctionedStrength('${r.strength_id}')">Update</button></td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.saveSanctionedStrength = async (strengthId) => {
+  try {
+    const sanctioned_strength = Number(document.getElementById(`sanc-${strengthId}`).value);
+    await apiFetch(`/api/sp/strengths/${strengthId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ sanctioned_strength }),
+    });
+    showToast('Sanctioned strength updated.');
+    await loadHrmsOrg();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+async function loadHrmsLeaves() {
+  try {
+    if (state.personnel.length === 0) {
+      const pData = await apiFetch('/api/personnel');
+      state.personnel = pData.personnel;
+    }
+    document.getElementById('hrmsLeavePersonnel').innerHTML = state.personnel
+      .map((p) => `<option value="${p._id}">${p.service_number} (${p.name})</option>`)
+      .join('');
+
+    const [leaveData, spData] = await Promise.all([
+      apiFetch('/api/leaves'),
+      apiFetch('/api/sp/overview'),
+    ]);
+
+    const warnEl = document.getElementById('hrmsLeaveShortageWarn');
+    if (spData.shortageAlerts.length > 0) {
+      warnEl.classList.remove('hidden');
+      warnEl.innerHTML = `
+        <div>
+          <strong>Manpower Threshold Warning</strong>
+          <div style="font-size:12px; color:var(--text-secondary);">
+            ${spData.shortageAlerts.map((a) => `${a.rank}: ${a.available}/${a.sanctioned}`).join(' · ')}
+          </div>
+        </div>
+        <span class="pill pill-amber">${spData.shortageAlerts.length} Alert(s)</span>
+      `;
+    } else {
+      warnEl.classList.add('hidden');
+    }
+
+    document.getElementById('hrmsLeaveTableBody').innerHTML = leaveData.requests.length
+      ? leaveData.requests
+          .map((r) => {
+            state.leaveCache.set(r._id, r);
+            const canAct = r.approval_status === 'PENDING' && r.assigned_approver_rank === 'HRMS';
+            const actions = canAct
+              ? `<div class="toolbar">
+                   <button class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${r._id}')">Details</button>
+                   <button class="btn btn-primary btn-xs" onclick="approveLeaveHierarchical('${r._id}', 'loadHrmsLeaves')">Approve</button>
+                   <button class="btn btn-secondary btn-xs" onclick="openLeaveReject('${r._id}', 'loadHrmsLeaves')">Reject</button>
+                 </div>`
+              : `<button class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${r._id}')">Details</button>`;
+            return `
+              <tr>
+                <td>#${r.leave_id}</td>
+                <td><strong>${r.personnel_id ? r.personnel_id.service_number : '-'}</strong></td>
+                <td>${r.leave_type}</td>
+                <td>${formatDate(r.start_date)} to ${formatDate(r.end_date)}</td>
+                <td><span class="pill ${getPillClass(r.approval_status)}">${formatLeaveStatus(r.approval_status)}</span></td>
+                <td>${actions}</td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No leave requests found.</td></tr>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('hrmsLeaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId: document.getElementById('hrmsLeavePersonnel').value,
+        leave_type: document.getElementById('hrmsLeaveType').value,
+        start_date: document.getElementById('hrmsLeaveStart').value,
+        end_date: document.getElementById('hrmsLeaveEnd').value,
+        reason: document.getElementById('hrmsLeaveReason').value.trim(),
+      }),
+    });
+    document.getElementById('hrmsLeaveReason').value = '';
+    showToast('Leave request recorded.');
+    await loadHrmsLeaves();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+window.decideHrmsLeave = async (id, decision) => {
+  try {
+    await apiFetch(`/api/leaves/${id}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision }),
+    });
+    showToast(`Leave ${decision.toLowerCase()} & strength recalculated.`);
+    await loadHrmsLeaves();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+async function loadHrmsRoster() {
+  try {
+    if (state.personnel.length === 0) {
+      const pData = await apiFetch('/api/personnel');
+      state.personnel = pData.personnel;
+    }
+    const [reqData, rosterData] = await Promise.all([
+      apiFetch('/api/duty-roles'),
+      apiFetch('/api/roster'),
+    ]);
+
+    document.getElementById('hrmsDutyReqBody').innerHTML = reqData.dutyRoles
+      .map(
+        (r) => `
+        <tr>
+          <td><strong>${r.duty_name}</strong></td>
+          <td>${r.duty_category}</td>
+          <td>
+            <select id="hreq-rank-${r._id}" style="width:90px;">
+              ${['CPI', 'SI', 'ASI', 'HC', 'PC', 'WPC']
+                .map((rk) => `<option value="${rk}" ${r.required_rank === rk ? 'selected' : ''}>${rk}</option>`)
+                .join('')}
+            </select>
+          </td>
+          <td>
+            <select id="hreq-shift-${r._id}" style="width:104px;">
+              ${['DAY', 'NIGHT', 'GENERAL']
+                .map((sh) => `<option value="${sh}" ${r.default_shift === sh ? 'selected' : ''}>${sh}</option>`)
+                .join('')}
+            </select>
+          </td>
+          <td><input type="number" id="hreq-cnt-${r._id}" value="${r.required_personnel}" min="1" max="10" style="width:70px;" /></td>
+          <td><button class="btn btn-secondary btn-xs" onclick="saveHrmsDutyReq('${r._id}')">Save</button></td>
+        </tr>
+      `
+      )
+      .join('');
+
+    state.currentRoster = rosterData.roster;
+    state.assignments = rosterData.assignments;
+
+    const pill = document.getElementById('hrmsRosterStatusPill');
+    const tbody = document.getElementById('hrmsRosterTableBody');
+    if (!state.currentRoster) {
+      pill.textContent = 'NO ROSTER';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No roster generated yet.</td></tr>';
+      return;
+    }
+    pill.textContent = `Roster #${state.currentRoster.roster_id} · ${state.currentRoster.roster_status}`;
+    pill.className = `pill ${getPillClass(state.currentRoster.roster_status)}`;
+
+    tbody.innerHTML = state.assignments
+      .map((a) => {
+        const officerLabel = a.personnel_id
+          ? `${a.personnel_id.service_number} (${a.personnel_id.name})`
+          : 'UNFILLED';
+        return `
+          <tr>
+            <td><span class="pill pill-slate">${a.shift}</span></td>
+            <td><strong>${a.duty_role_id ? a.duty_role_id.duty_name : '-'}</strong></td>
+            <td>${a.duty_role_id ? a.duty_role_id.duty_category : '-'}</td>
+            <td>${a.duty_role_id ? a.duty_role_id.required_rank : '-'}</td>
+            <td><strong>${officerLabel}</strong></td>
+            <td><span class="pill ${getPillClass(a.assignment_status)}">${a.assignment_status}</span></td>
+            <td class="no-print">
+              <div class="toolbar">
+                <button class="btn btn-secondary btn-xs" onclick="openWhyDrawer('${a._id}')">Why?</button>
+                <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Override</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.saveHrmsDutyReq = async (roleId) => {
+  try {
+    await apiFetch(`/api/duty-roles/${roleId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        required_rank: document.getElementById(`hreq-rank-${roleId}`).value,
+        default_shift: document.getElementById(`hreq-shift-${roleId}`).value,
+        required_personnel: Number(document.getElementById(`hreq-cnt-${roleId}`).value),
+      }),
+    });
+    showToast('Duty requirement updated.');
+    await loadHrmsRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+document.getElementById('hrmsGenerateRosterBtn').addEventListener('click', async () => {
+  try {
+    const dutyDate = document.getElementById('hrmsRosterDateInput').value;
+    const data = await apiFetch('/api/roster/generate', {
+      method: 'POST',
+      body: JSON.stringify({ dutyDate }),
+    });
+    showToast(`Smart Roster #${data.roster.roster_id} generated.`);
+    await loadHrmsRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('hrmsApproveRosterBtn').addEventListener('click', async () => {
+  if (!state.currentRoster) return;
+  try {
+    await apiFetch(`/api/roster/${state.currentRoster._id}/approve`, { method: 'POST' });
+    showToast(`Roster #${state.currentRoster.roster_id} approved.`);
+    await loadHrmsRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('hrmsPublishRosterBtn').addEventListener('click', async () => {
+  if (!state.currentRoster) return;
+  try {
+    await apiFetch(`/api/roster/${state.currentRoster._id}/publish`, { method: 'POST' });
+    showToast(`Roster #${state.currentRoster.roster_id} published.`);
+    await loadHrmsRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('hrmsPrintRosterBtn').addEventListener('click', () => window.print());
+
+async function loadHrmsDocuments() {
+  try {
+    const data = await apiFetch('/api/documents');
+    document.getElementById('hrmsDocumentsBody').innerHTML = data.documents.length
+      ? data.documents
+          .map(
+            (d) => `
+            <tr>
+              <td><strong>${d.file_number || '#' + d.doc_id}</strong></td>
+              <td><span class="pill pill-slate">${d.doc_type}</span></td>
+              <td>${d.title}</td>
+              <td>${d.uploaded_by}</td>
+              <td>${formatDate(d.createdAt)}</td>
+              <td><span class="pill ${getPillClass(d.status)}">${d.status}</span></td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No documents registered.</td></tr>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('openAddDocBtn').addEventListener('click', () => {
+  document.getElementById('docFileNo').value = '';
+  document.getElementById('docTitle').value = '';
+  document.getElementById('documentModal').classList.remove('hidden');
+});
+
+document.getElementById('documentForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/documents', {
+      method: 'POST',
+      body: JSON.stringify({
+        file_number: document.getElementById('docFileNo').value.trim(),
+        doc_type: document.getElementById('docType').value,
+        title: document.getElementById('docTitle').value.trim(),
+        status: document.getElementById('docStatus').value,
+      }),
+    });
+    document.getElementById('documentModal').classList.add('hidden');
+    showToast('Document registered.');
+    await loadHrmsDocuments();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+async function loadHrmsAudit() {
+  try {
+    const [spData, auditData] = await Promise.all([
+      apiFetch('/api/sp/overview'),
+      apiFetch('/api/audit'),
+    ]);
+
+    document.getElementById('spRepeatedBody').innerHTML = spData.repeatedDuties
+      .map(
+        (p) => `
+        <tr>
+          <td><strong>${p.service_number}</strong></td>
+          <td>${p.name}</td>
+          <td>${p.rank}</td>
+          <td>${p.total_duties}</td>
+          <td>${p.night_duties}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    document.getElementById('hrmsAuditBody').innerHTML = auditData.logs
+      .map(
+        (l) => `
+        <tr>
+          <td>${new Date(l.timestamp).toLocaleString()}</td>
+          <td><strong>${l.actor_id}</strong></td>
+          <td>${l.actor_role}</td>
+          <td>${l.action}</td>
+          <td>${l.target_collection} #${l.target_id}</td>
+          <td>${l.reason || '-'}</td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------------- 2. SHO / SI DASHBOARD ----------------
+async function loadSiOverview() {
+  try {
+    const data = await apiFetch('/api/dashboard');
+    document.getElementById('siSanctioned').textContent = data.kpis.sanctioned;
+    document.getElementById('siActual').textContent = data.kpis.actual;
+    document.getElementById('siAvailable').textContent = data.kpis.available;
+    document.getElementById('siUnavailable').textContent = data.kpis.unavailable;
+
+    document.getElementById('siPendingLeavesPill').textContent = `${data.pendingLeavesCount} Pending Leaves`;
+    const rStatus = data.latestRoster ? data.latestRoster.roster_status : 'NONE';
+    const rPill = document.getElementById('siRosterStatusPill');
+    rPill.textContent = `Roster: ${rStatus}`;
+    rPill.className = `pill ${getPillClass(rStatus)}`;
+
+    const rosterRes = await apiFetch('/api/roster');
+    const unfilled = (rosterRes.assignments || []).filter((a) => a.assignment_status === 'UNFILLED').length;
+    document.getElementById('siUnfilledSlotsPill').textContent = `${unfilled} Unfilled Slots`;
+
+    document.getElementById('siRankStrengthBody').innerHTML = data.ranks
+      .map((r) => {
+        const pct = r.sanctioned_strength ? Math.round((r.available_strength / r.sanctioned_strength) * 100) : 0;
+        return `
+          <tr>
+            <td><strong>${r.abbreviation}</strong></td>
+            <td>${r.rank_name}</td>
+            <td>${r.sanctioned_strength}</td>
+            <td>${r.actual_strength}</td>
+            <td>${r.available_strength}</td>
+            <td>${r.unavailable_strength}</td>
+            <td>
+              <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+              <span>${pct}%</span>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadSiMyDuties() {
+  try {
+    const data = await apiFetch('/api/operations/my-portal');
+    const el = document.getElementById('siMyDutiesTimeline');
+    el.innerHTML = data.myDuties.length
+      ? data.myDuties
+          .map(
+            (d) => `
+            <div class="timeline-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="pill pill-slate">${d.shift}</span>
+                <span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span>
+              </div>
+              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">${d.duty_name || '-'}</div>
+              <div style="font-size:12.5px; color:var(--text-secondary);">${d.location}</div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">
+                ${formatDate(d.duty_date)} &middot; ${d.timing}
+              </div>
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">No SI shifts currently assigned to you.</div>';
+
+    document.getElementById('siMyLeaveHistoryBody').innerHTML = data.myLeaves.length
+      ? data.myLeaves
+          .map((l) => {
+            state.leaveCache.set(l._id, l);
+            const approver = l.approved_by
+              ? `${l.approved_by.service_number} (${l.approver_designation || ''})`
+              : `${l.assigned_approver_service_number || 'CPI-1'} (${l.assigned_approver_rank || 'CPI'})`;
+            return `
+              <tr>
+                <td>#${l.leave_id}</td>
+                <td>${l.leave_type}</td>
+                <td>${formatDate(l.start_date)} to ${formatDate(l.end_date)}</td>
+                <td>${approver}</td>
+                <td><span class="pill ${getPillClass(l.approval_status)}">${formatLeaveStatus(l.approval_status)}</span></td>
+                <td><button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${l._id}')">Details</button></td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No SI leave requests submitted.</td></tr>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('siLeaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId: state.user.id,
+        leave_type: document.getElementById('siLeaveType').value,
+        start_date: document.getElementById('siLeaveStart').value,
+        end_date: document.getElementById('siLeaveEnd').value,
+        reason: document.getElementById('siLeaveReason').value.trim(),
+      }),
+    });
+    document.getElementById('siLeaveReason').value = '';
+    showToast('SI leave request submitted to CPI.');
+    await loadSiMyDuties();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+async function loadPersonnel() {
+  try {
+    const data = await apiFetch('/api/personnel');
+    state.personnel = data.personnel;
+    renderPersonnel();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderPersonnel() {
+  const q = document.getElementById('personnelSearch').value.trim().toLowerCase();
+  const rank = document.getElementById('personnelRankFilter').value;
+
+  const filtered = state.personnel.filter((p) => {
+    const matchesQ = !q || p.service_number.toLowerCase().includes(q) || p.name.toLowerCase().includes(q);
+    const matchesRank = !rank || p.rank === rank;
+    return matchesQ && matchesRank;
+  });
+
+  document.getElementById('personnelTableBody').innerHTML = filtered.length
+    ? filtered
+        .map(
+          (p) => `
+          <tr style="cursor:pointer;" onclick="openServiceRegister('${p._id}')">
+            <td><strong>${p.service_number}</strong></td>
+            <td>${p.name}</td>
+            <td>${p.rank}</td>
+            <td>${p.gender}</td>
+            <td><span class="pill ${getPillClass(p.availability_status)}">${p.availability_status}</span></td>
+            <td>${p.total_duties}</td>
+            <td>${p.night_duties}</td>
+          </tr>
+        `
+        )
+        .join('')
+    : '<tr><td colspan="7" class="empty-state">No matching personnel records found.</td></tr>';
+}
+
+document.getElementById('personnelSearch').addEventListener('input', renderPersonnel);
+document.getElementById('personnelRankFilter').addEventListener('change', renderPersonnel);
+
+async function loadShoLeaves() {
+  try {
+    if (state.personnel.length === 0) {
+      const pData = await apiFetch('/api/personnel');
+      state.personnel = pData.personnel;
+    }
+    document.getElementById('shoLeavePersonnel').innerHTML = state.personnel
+      .map((p) => `<option value="${p._id}">${p.service_number} (${p.name})</option>`)
+      .join('');
+
+    const [data, dashData] = await Promise.all([
+      apiFetch('/api/leaves'),
+      apiFetch('/api/dashboard'),
+    ]);
+
+    const shortRanks = (dashData.ranks || []).filter((r) => r.available_strength < r.sanctioned_strength);
+    const warnEl = document.getElementById('shoLeaveShortageWarn');
+    if (shortRanks.length > 0) {
+      warnEl.classList.remove('hidden');
+      warnEl.innerHTML = `
+        <div>
+          <strong>Shift Strength Alert</strong>
+          <div style="font-size:12px; color:var(--text-secondary);">
+            ${shortRanks.map((r) => `${r.abbreviation}: ${r.available_strength}/${r.sanctioned_strength}`).join(' · ')}
+          </div>
+        </div>
+        <span class="pill pill-amber">${shortRanks.length} Rank(s) Below Sanctioned</span>
+      `;
+    } else {
+      warnEl.classList.add('hidden');
+    }
+
+    const actorRank = state.user?.role === 'CSI' ? 'CPI' : state.user?.role;
+    document.getElementById('shoLeaveTableBody').innerHTML = data.requests.length
+      ? data.requests
+          .map((r) => {
+            state.leaveCache.set(r._id, r);
+            const expectedRank = r.approval_status === 'FORWARDED_TO_CPI' ? 'CPI' : r.assigned_approver_rank;
+            const canAct =
+              ['PENDING', 'FORWARDED_TO_CPI'].includes(r.approval_status) &&
+              expectedRank === actorRank &&
+              r.personnel_id?._id !== state.user?.id;
+            const actions = canAct
+              ? `<div class="toolbar">
+                   <button class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${r._id}')">Details</button>
+                   <button class="btn btn-primary btn-xs" onclick="approveLeaveHierarchical('${r._id}', 'loadShoLeaves')">Approve</button>
+                   <button class="btn btn-secondary btn-xs" onclick="openLeaveReject('${r._id}', 'loadShoLeaves')">Reject</button>
+                 </div>`
+              : `<button class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${r._id}')">Details</button>`;
+            return `
+              <tr>
+                <td>#${r.leave_id}</td>
+                <td><strong>${r.personnel_id ? r.personnel_id.service_number : '-'}</strong></td>
+                <td>${r.leave_type}</td>
+                <td>${formatDate(r.start_date)} to ${formatDate(r.end_date)}</td>
+                <td><span class="pill ${getPillClass(r.approval_status)}">${formatLeaveStatus(r.approval_status)}</span></td>
+                <td>${actions}</td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No leave requests found.</td></tr>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('shoLeaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId: document.getElementById('shoLeavePersonnel').value,
+        leave_type: document.getElementById('shoLeaveType').value,
+        start_date: document.getElementById('shoLeaveStart').value,
+        end_date: document.getElementById('shoLeaveEnd').value,
+        reason: document.getElementById('shoLeaveReason').value.trim(),
+      }),
+    });
+    document.getElementById('shoLeaveReason').value = '';
+    showToast('Leave request submitted.');
+    await loadShoLeaves();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+window.decideLeave = async (id, decision) => {
+  try {
+    await apiFetch(`/api/leaves/${id}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision }),
+    });
+    showToast(`Leave request ${decision.toLowerCase()}.`);
+    await loadShoLeaves();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+async function loadDutyRequirements() {
+  try {
+    const data = await apiFetch('/api/duty-roles');
+    document.getElementById('dutyRequirementsBody').innerHTML = data.dutyRoles
+      .map(
+        (r) => `
+        <tr>
+          <td><strong>${r.duty_name}</strong></td>
+          <td>${r.duty_category}</td>
+          <td>
+            <select id="req-rank-${r._id}" style="width:90px;">
+              ${['CPI', 'SI', 'ASI', 'HC', 'PC', 'WPC']
+                .map((rk) => `<option value="${rk}" ${r.required_rank === rk ? 'selected' : ''}>${rk}</option>`)
+                .join('')}
+            </select>
+          </td>
+          <td>
+            <select id="req-shift-${r._id}" style="width:104px;">
+              ${['DAY', 'NIGHT', 'GENERAL']
+                .map((sh) => `<option value="${sh}" ${r.default_shift === sh ? 'selected' : ''}>${sh}</option>`)
+                .join('')}
+            </select>
+          </td>
+          <td>
+            <input type="number" id="req-cnt-${r._id}" value="${r.required_personnel}" min="1" max="10" style="width:70px;" />
+          </td>
+          <td>
+            <input type="text" id="req-loc-${r._id}" value="${r.location || ''}" style="width:180px;" />
+          </td>
+          <td>
+            <button class="btn btn-secondary btn-xs" onclick="saveDutyRequirement('${r._id}')">Save</button>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.saveDutyRequirement = async (roleId) => {
+  try {
+    await apiFetch(`/api/duty-roles/${roleId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        required_rank: document.getElementById(`req-rank-${roleId}`).value,
+        default_shift: document.getElementById(`req-shift-${roleId}`).value,
+        required_personnel: Number(document.getElementById(`req-cnt-${roleId}`).value),
+        location: document.getElementById(`req-loc-${roleId}`).value.trim(),
+      }),
+    });
+    showToast('Duty requirement updated.');
+    await loadDutyRequirements();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+async function loadRoster() {
+  try {
+    if (state.personnel.length === 0) {
+      const pData = await apiFetch('/api/personnel');
+      state.personnel = pData.personnel;
+    }
+    const data = await apiFetch('/api/roster');
+    state.currentRoster = data.roster;
+    state.assignments = data.assignments;
+    renderRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.querySelectorAll('#rosterFilterTabs .filter-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#rosterFilterTabs .filter-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.rosterFilter = btn.getAttribute('data-filter');
+    renderRoster();
+  });
+});
+
+function renderRoster() {
+  const pill = document.getElementById('rosterStatusPill');
+  const tbody = document.getElementById('rosterTableBody');
+
+  if (!state.currentRoster) {
+    pill.textContent = 'NO ROSTER';
+    pill.className = 'pill pill-amber';
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No roster generated yet.</td></tr>';
+    return;
+  }
+
+  pill.textContent = `Roster #${state.currentRoster.roster_id} · ${state.currentRoster.roster_status}`;
+  pill.className = `pill ${getPillClass(state.currentRoster.roster_status)}`;
+
+  const sampleDate = state.assignments[0]?.duty_date ? formatDate(state.assignments[0].duty_date) : formatDate(new Date());
+  document.getElementById('printRosterMeta').textContent =
+    `Roster #${state.currentRoster.roster_id} | Duty Date: ${sampleDate} | Status: ${state.currentRoster.roster_status}`;
+
+  const filtered = state.assignments.filter((a) => {
+    if (state.rosterFilter === 'DAY') return a.shift === 'DAY';
+    if (state.rosterFilter === 'NIGHT') return a.shift === 'NIGHT';
+    if (state.rosterFilter === 'UNFILLED') return a.assignment_status === 'UNFILLED';
+    return true;
+  });
+
+  tbody.innerHTML = filtered.length
+    ? filtered
+        .map((a) => {
+          const officerLabel = a.personnel_id
+            ? `${a.personnel_id.service_number} (${a.personnel_id.name})`
+            : 'UNFILLED';
+          return `
+            <tr>
+              <td><span class="pill pill-slate">${a.shift}</span></td>
+              <td><strong>${a.duty_role_id ? a.duty_role_id.duty_name : '-'}</strong></td>
+              <td>${a.duty_role_id ? a.duty_role_id.duty_category : '-'}</td>
+              <td>${a.duty_role_id ? a.duty_role_id.required_rank : '-'}</td>
+              <td><strong>${officerLabel}</strong></td>
+              <td><span class="pill ${getPillClass(a.assignment_status)}">${a.assignment_status}</span></td>
+              <td class="no-print">
+                <div class="toolbar">
+                  <button class="btn btn-secondary btn-xs" onclick="openWhyDrawer('${a._id}')">Why?</button>
+                  <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Override</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('')
+    : '<tr><td colspan="7" class="empty-state">No duty slots match this filter.</td></tr>';
+}
+
+document.getElementById('generateRosterBtn').addEventListener('click', async () => {
+  try {
+    const dutyDate = document.getElementById('rosterDateInput').value;
+    const data = await apiFetch('/api/roster/generate', {
+      method: 'POST',
+      body: JSON.stringify({ dutyDate }),
+    });
+    state.currentRoster = data.roster;
+    state.assignments = data.assignments;
+    renderRoster();
+    showToast(`Smart Roster #${data.roster.roster_id} generated.`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('approveRosterBtn').addEventListener('click', async () => {
+  if (!state.currentRoster) return;
+  try {
+    await apiFetch(`/api/roster/${state.currentRoster._id}/approve`, { method: 'POST' });
+    showToast(`Roster #${state.currentRoster.roster_id} approved.`);
+    await loadRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('publishRosterBtn').addEventListener('click', async () => {
+  if (!state.currentRoster) return;
+  try {
+    await apiFetch(`/api/roster/${state.currentRoster._id}/publish`, { method: 'POST' });
+    showToast(`Roster #${state.currentRoster.roster_id} published to station.`);
+    await loadRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('submitCpiRosterBtn').addEventListener('click', async () => {
+  if (!state.currentRoster) return;
+  try {
+    await apiFetch(`/api/roster/${state.currentRoster._id}/submit-cpi`, { method: 'POST' });
+    showToast(`Roster #${state.currentRoster.roster_id} submitted to CPI-1.`);
+    await loadRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('printRosterBtn').addEventListener('click', () => window.print());
+
+window.openWhyDrawer = (assignmentId) => {
+  const item = state.assignments.find((a) => a._id === assignmentId);
+  if (!item) return;
+  const officer = item.personnel_id ? `${item.personnel_id.service_number} (${item.personnel_id.name})` : 'UNFILLED';
+  document.getElementById('whyDrawerMeta').innerHTML =
+    `<strong>${item.duty_role_id?.duty_name || ''}</strong> (${item.shift}) &rarr; <strong>${officer}</strong>`;
+  document.getElementById('whyDrawerText').textContent = item.allocation_reason;
+  document.getElementById('whyDrawer').classList.remove('hidden');
+};
+
+window.openOverrideModal = (assignmentId) => {
+  const item = state.assignments.find((a) => a._id === assignmentId);
+  if (!item) return;
+  document.getElementById('overrideAssignmentId').value = assignmentId;
+  document.getElementById('overrideSlotMeta').textContent =
+    `${item.duty_role_id?.duty_name || ''} (${item.shift}) — Required Rank: ${item.duty_role_id?.required_rank || ''}`;
+
+  document.getElementById('overridePersonnelSelect').innerHTML = state.personnel
+    .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.availability_status}</option>`)
+    .join('');
+
+  document.getElementById('overrideReasonInput').value = '';
+  document.getElementById('overrideModal').classList.remove('hidden');
+};
+
+document.getElementById('overrideForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch(`/api/roster/assignments/${document.getElementById('overrideAssignmentId').value}/override`, {
+      method: 'POST',
+      body: JSON.stringify({
+        newPersonnelId: document.getElementById('overridePersonnelSelect').value,
+        reason: document.getElementById('overrideReasonInput').value.trim(),
+      }),
+    });
+    document.getElementById('overrideModal').classList.add('hidden');
+    showToast('Override saved and logged.');
+    if (getRoleGroup(state.user?.role) === 'HRMS') await loadHrmsRoster();
+    else await loadRoster();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+async function loadShoAuditAndDocs() {
+  try {
+    const [docsData, auditData, teamData] = await Promise.all([
+      apiFetch('/api/documents'),
+      apiFetch('/api/audit'),
+      apiFetch('/api/operations/team'),
+    ]);
+
+    document.getElementById('shoReportsBody').innerHTML = teamData.reports.length
+      ? teamData.reports
+          .map(
+            (r) => `
+            <tr>
+              <td>#${r.report_id}</td>
+              <td>${formatDate(r.duty_date)}</td>
+              <td>${r.shift}</td>
+              <td><span class="pill ${getPillClass(r.completion_status)}">${r.completion_status}</span></td>
+              <td>${r.submitted_by ? r.submitted_by.service_number : '-'}</td>
+              <td>${r.remarks}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No duty completion reports submitted yet.</td></tr>';
+
+    document.getElementById('shoDocumentsBody').innerHTML = docsData.documents
+      .map(
+        (d) => `
+        <tr>
+          <td>#${d.doc_id}</td>
+          <td>${d.doc_type}</td>
+          <td>${d.title}</td>
+          <td>${d.uploaded_by}</td>
+          <td><span class="pill ${getPillClass(d.status)}">${d.status}</span></td>
+        </tr>
+      `
+      )
+      .join('');
+
+    document.getElementById('shoAuditBody').innerHTML = auditData.logs
+      .map(
+        (l) => `
+        <tr>
+          <td>${new Date(l.timestamp).toLocaleString()}</td>
+          <td><strong>${l.actor_id}</strong></td>
+          <td>${l.actor_role}</td>
+          <td>${l.action}</td>
+          <td>${l.target_collection} #${l.target_id}</td>
+          <td>${l.reason || '-'}</td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------------- 3. ASI / HC TEAM DASHBOARD ----------------
+async function loadTeamPortal() {
+  try {
+    const data = await apiFetch('/api/operations/team');
+    state.teamMembers = data.teamMembers;
+
+    const latestByPersonnel = new Map();
+    for (const a of data.attendances) {
+      if (a.personnel_id && !latestByPersonnel.has(a.personnel_id._id)) {
+        latestByPersonnel.set(a.personnel_id._id, a.status);
+      }
+    }
+
+    document.getElementById('teamPersonnelBody').innerHTML = data.teamMembers.length
+      ? data.teamMembers
+          .map(
+            (m) => `
+            <tr>
+              <td><strong>${m.service_number}</strong></td>
+              <td>${m.name}</td>
+              <td>${m.rank}</td>
+              <td>${m.duty_name}</td>
+              <td><span class="pill pill-slate">${m.shift}</span></td>
+              <td><span class="pill ${getPillClass(m.assignment_status)}">${m.assignment_status}</span></td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No PC/WPC officers assigned in current roster.</td></tr>';
+
+    document.getElementById('teamScheduleBody').innerHTML = data.teamMembers.length
+      ? data.teamMembers
+          .map(
+            (m) => `
+            <tr>
+              <td><span class="pill pill-slate">${m.shift}</span></td>
+              <td>${m.timing}</td>
+              <td><strong>${m.duty_name}</strong></td>
+              <td>${m.location}</td>
+              <td><strong>${m.service_number} (${m.name})</strong></td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="5" class="empty-state">No team schedules available.</td></tr>';
+
+    document.getElementById('teamQuickAttendanceBody').innerHTML = data.teamMembers.length
+      ? data.teamMembers
+          .map((m) => {
+            const current = latestByPersonnel.get(m.personnel_id) || '';
+            return `
+              <tr>
+                <td><strong>${m.service_number} (${m.name})</strong></td>
+                <td>${m.duty_name}</td>
+                <td><span class="pill pill-slate">${m.shift}</span></td>
+                <td>
+                  <div class="att-toggle-group">
+                    <button type="button" class="att-toggle-btn ${current === 'PRESENT' ? 'active-present' : ''}" onclick="markTeamAttendance('${m.personnel_id}', '${m.shift}', 'PRESENT')">Present</button>
+                    <button type="button" class="att-toggle-btn ${current === 'LATE' ? 'active-late' : ''}" onclick="markTeamAttendance('${m.personnel_id}', '${m.shift}', 'LATE')">Late</button>
+                    <button type="button" class="att-toggle-btn ${current === 'ABSENT' ? 'active-absent' : ''}" onclick="markTeamAttendance('${m.personnel_id}', '${m.shift}', 'ABSENT')">Absent</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="4" class="empty-state">No assigned officers to monitor.</td></tr>';
+
+    document.getElementById('teamAttendanceBody').innerHTML = data.attendances.length
+      ? data.attendances
+          .map(
+            (a) => `
+            <tr>
+              <td><strong>${a.personnel_id ? a.personnel_id.service_number : '-'}</strong></td>
+              <td>${a.shift}</td>
+              <td><span class="pill ${getPillClass(a.status)}">${a.status}</span></td>
+              <td>${a.marked_by}</td>
+              <td>${a.remarks || '-'}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="5" class="empty-state">No attendance marked today.</td></tr>';
+
+    document.getElementById('dutyReportsBody').innerHTML = data.reports.length
+      ? data.reports
+          .map(
+            (r) => `
+            <tr>
+              <td>#${r.report_id}</td>
+              <td>${formatDate(r.duty_date)}</td>
+              <td>${r.shift}</td>
+              <td><span class="pill ${getPillClass(r.completion_status)}">${r.completion_status}</span></td>
+              <td>${r.submitted_by ? r.submitted_by.service_number : '-'}</td>
+              <td>${r.remarks}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No duty reports submitted yet.</td></tr>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.markTeamAttendance = async (personnelId, shift, status) => {
+  try {
+    await apiFetch('/api/operations/attendance', {
+      method: 'POST',
+      body: JSON.stringify({ personnelId, shift, status, remarks: 'Verified by shift supervisor' }),
+    });
+    showToast(`Attendance marked ${status}.`);
+    await loadTeamPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+document.getElementById('dutyReportForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/operations/duty-reports', {
+      method: 'POST',
+      body: JSON.stringify({
+        shift: document.getElementById('reportShift').value,
+        completion_status: document.getElementById('reportStatus').value,
+        remarks: document.getElementById('reportRemarks').value.trim(),
+      }),
+    });
+    document.getElementById('reportRemarks').value = '';
+    showToast('Duty completion report submitted.');
+    await loadTeamPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+window.loadTeamLeaves = async () => {
+  try {
+    const [pendingData, myPortal] = await Promise.all([
+      apiFetch('/api/leaves/pending-approvals'),
+      apiFetch('/api/operations/my-portal'),
+    ]);
+    document.getElementById('asiPendingApprovalsBody').innerHTML = renderPendingApprovalRows(
+      pendingData.requests,
+      'loadTeamLeaves'
+    );
+    document.getElementById('asiMyLeaveHistoryBody').innerHTML = myPortal.myLeaves.length
+      ? myPortal.myLeaves
+          .map((l) => {
+            state.leaveCache.set(l._id, l);
+            const approver = l.approved_by
+              ? `${l.approved_by.service_number} (${l.approver_designation || ''})`
+              : `${l.assigned_approver_service_number || 'SI-1'} (${l.assigned_approver_rank || 'SI'})`;
+            return `
+              <tr>
+                <td>#${l.leave_id}</td>
+                <td>${l.leave_type}</td>
+                <td>${formatDate(l.start_date)} to ${formatDate(l.end_date)}</td>
+                <td>${approver}</td>
+                <td><span class="pill ${getPillClass(l.approval_status)}">${formatLeaveStatus(l.approval_status)}</span></td>
+                <td><button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${l._id}')">Details</button></td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No ASI leave requests submitted.</td></tr>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+document.getElementById('asiLeaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId: state.user.id,
+        leave_type: document.getElementById('asiLeaveType').value,
+        start_date: document.getElementById('asiLeaveStart').value,
+        end_date: document.getElementById('asiLeaveEnd').value,
+        reason: document.getElementById('asiLeaveReason').value.trim(),
+      }),
+    });
+    document.getElementById('asiLeaveReason').value = '';
+    showToast('ASI leave request submitted to SI.');
+    await loadTeamLeaves();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+// ---------------- 3B. HC (HEAD CONSTABLE) DASHBOARD ----------------
+state.hcScheduleFilter = 'ALL';
+state.hcData = null;
+
+document.querySelectorAll('#hcScheduleFilterTabs .filter-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#hcScheduleFilterTabs .filter-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.hcScheduleFilter = btn.getAttribute('data-filter');
+    if (state.hcData) renderHcSchedule(state.hcData.squad);
+  });
+});
+
+function renderHcSchedule(squad) {
+  const filtered = squad.filter((m) => state.hcScheduleFilter === 'ALL' || m.shift === state.hcScheduleFilter);
+  document.getElementById('hcScheduleBody').innerHTML = filtered.length
+    ? filtered
+        .map(
+          (m) => `
+          <tr>
+            <td><span class="pill pill-slate">${m.shift}</span></td>
+            <td>${m.timing}</td>
+            <td><strong>${m.duty_name}</strong></td>
+            <td>${m.location}</td>
+            <td><strong>${m.service_number} (${m.name})</strong></td>
+          </tr>
+        `
+        )
+        .join('')
+    : '<tr><td colspan="5" class="empty-state">No squad schedules for this shift filter.</td></tr>';
+}
+
+window.loadHcPortal = async function loadHcPortal() {
+  try {
+    const [data, pendingData] = await Promise.all([
+      apiFetch('/api/operations/hc-portal'),
+      apiFetch('/api/leaves/pending-approvals'),
+    ]);
+    state.hcData = data;
+    document.getElementById('hcPendingApprovalsBody').innerHTML = renderPendingApprovalRows(
+      pendingData.requests,
+      'loadHcPortal'
+    );
+
+    const latestAttByPersonnel = new Map();
+    for (const a of data.attendances) {
+      if (a.personnel_id && !latestAttByPersonnel.has(a.personnel_id._id)) {
+        latestAttByPersonnel.set(a.personnel_id._id, a);
+      }
+    }
+
+    const presentCount = data.squad.filter((m) => {
+      const att = latestAttByPersonnel.get(m.personnel_id);
+      return att && (att.status === 'PRESENT' || att.status === 'ON_POST');
+    }).length;
+
+    const pendingReportsCount = data.reports.filter((r) => r.completion_status === 'PENDING').length;
+
+    document.getElementById('hcKpiShift').textContent = data.myActiveShift ? data.myActiveShift.duty_name : 'STANDBY';
+    document.getElementById('hcKpiShiftPill').textContent = data.myActiveShift ? data.myActiveShift.shift : 'NO ACTIVE SHIFT';
+    document.getElementById('hcKpiSquad').textContent = data.squad.length;
+    document.getElementById('hcKpiPresent').textContent = presentCount;
+    document.getElementById('hcKpiPendingReports').textContent = pendingReportsCount;
+
+    const activeBadge = document.getElementById('hcActiveShiftBadge');
+    const activeCard = document.getElementById('hcActiveShiftCard');
+    if (data.myActiveShift) {
+      activeBadge.textContent = data.myActiveShift.status;
+      activeBadge.className = `pill ${getPillClass(data.myActiveShift.status)}`;
+      activeCard.innerHTML = `
+        <strong>${data.myActiveShift.duty_name}</strong> (${data.myActiveShift.shift} Shift) &middot;
+        Post/Location: <strong>${data.myActiveShift.location}</strong> &middot;
+        Timings: <strong>${data.myActiveShift.timing}</strong>
+      `;
+    } else {
+      activeBadge.textContent = 'STANDBY';
+      activeBadge.className = 'pill pill-amber';
+      activeCard.textContent = 'No shift assigned to you in the current roster. Check My Duties or contact SI/CPI-1.';
+    }
+
+    document.getElementById('hcSquadBody').innerHTML = data.squad.length
+      ? data.squad
+          .map(
+            (m) => `
+            <tr style="cursor:pointer;" onclick="openServiceRegister('${m.personnel_id}')">
+              <td><strong>${m.service_number}</strong></td>
+              <td>${m.name}</td>
+              <td>${m.rank}</td>
+              <td>${m.duty_name}</td>
+              <td>${m.location}</td>
+              <td><span class="pill ${getPillClass(m.assignment_status)}">${m.assignment_status}</span></td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No PC / WPC squad assigned.</td></tr>';
+
+    renderHcSchedule(data.squad);
+
+    document.getElementById('hcAttendanceBody').innerHTML = data.squad.length
+      ? data.squad
+          .map((m) => {
+            const att = latestAttByPersonnel.get(m.personnel_id);
+            const cur = att ? att.status : '';
+            const ts = att ? new Date(att.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '&mdash;';
+            const flagHtml =
+              cur === 'ABSENT'
+                ? '<span class="pill pill-rose">Flag Replacement Needed</span>'
+                : '&mdash;';
+            return `
+              <tr>
+                <td><strong>${m.service_number} (${m.name})</strong></td>
+                <td>${m.duty_name}</td>
+                <td><span class="pill pill-slate">${m.shift}</span></td>
+                <td>
+                  <div class="att-toggle-group">
+                    <button type="button" class="att-toggle-btn ${cur === 'PRESENT' ? 'active-present' : ''}" onclick="markHcAttendance('${m.personnel_id}', '${m.shift}', 'PRESENT')">Present</button>
+                    <button type="button" class="att-toggle-btn ${cur === 'LATE' ? 'active-late' : ''}" onclick="markHcAttendance('${m.personnel_id}', '${m.shift}', 'LATE')">Late</button>
+                    <button type="button" class="att-toggle-btn ${cur === 'ABSENT' ? 'active-absent' : ''}" onclick="markHcAttendance('${m.personnel_id}', '${m.shift}', 'ABSENT')">Absent</button>
+                    <button type="button" class="att-toggle-btn ${cur === 'ON_POST' ? 'active-present' : ''}" onclick="markHcAttendance('${m.personnel_id}', '${m.shift}', 'ON_POST')">On Post</button>
+                  </div>
+                </td>
+                <td>${ts}</td>
+                <td>${flagHtml}</td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No squad members in current roster.</td></tr>';
+
+    document.getElementById('hcReportsBody').innerHTML = data.reports.length
+      ? data.reports
+          .map(
+            (r) => `
+            <tr>
+              <td>#${r.report_id}</td>
+              <td>${new Date(r.createdAt || r.duty_date).toLocaleString()}</td>
+              <td>${r.shift}</td>
+              <td><span class="pill ${getPillClass(r.completion_status)}">${r.completion_status}</span></td>
+              <td><span class="pill ${r.escalate_to_command ? 'pill-amber' : 'pill-slate'}">${r.escalate_to_command ? 'ESCALATED' : r.review_status || 'SUBMITTED'}</span></td>
+              <td>${r.remarks}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No shift reports submitted yet.</td></tr>';
+
+    document.getElementById('hcMyDutiesTimeline').innerHTML = data.myDuties.length
+      ? data.myDuties
+          .map(
+            (d) => `
+            <div class="timeline-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="pill pill-slate">${d.shift}</span>
+                <span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span>
+              </div>
+              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">${d.duty_name}</div>
+              <div style="font-size:12.5px; color:var(--text-secondary);">${d.location}</div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">${formatDate(d.duty_date)} &middot; ${d.timing}</div>
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">No shifts currently assigned to you.</div>';
+
+    document.getElementById('hcLeaveTableBody').innerHTML = data.myLeaves.length
+      ? data.myLeaves
+          .map(
+            (l) => `
+            <tr>
+              <td>#${l.leave_id}</td>
+              <td>${l.leave_type}</td>
+              <td>${formatDate(l.start_date)} to ${formatDate(l.end_date)}</td>
+              <td>${l.reason || '-'}</td>
+              <td><span class="pill ${getPillClass(l.approval_status)}">${l.approval_status}</span></td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="5" class="empty-state">No leave requests submitted.</td></tr>';
+
+    document.getElementById('hcNotificationsList').innerHTML = data.notifications.length
+      ? data.notifications
+          .map(
+            (n) => `
+            <div class="notif-item">
+              <div style="display:flex; justify-content:space-between; gap:8px;">
+                <strong>${n.title}</strong>
+                <span style="font-size:12px; color:var(--text-muted);">${formatDate(n.timestamp)}</span>
+              </div>
+              <div style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${n.detail}</div>
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">No new notifications.</div>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.markHcAttendance = async (personnelId, shift, status) => {
+  try {
+    await apiFetch('/api/operations/attendance', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId,
+        shift,
+        status,
+        remarks: status === 'ABSENT' ? 'Flagged for replacement by HC' : 'Verified by HC',
+      }),
+    });
+    showToast(status === 'ABSENT' ? 'Marked ABSENT — Flagged for replacement.' : `Attendance marked ${status}.`);
+    await loadHcPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+document.getElementById('hcReportForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/operations/duty-reports', {
+      method: 'POST',
+      body: JSON.stringify({
+        shift: document.getElementById('hcReportShift').value,
+        completion_status: document.getElementById('hcReportStatus').value,
+        remarks: document.getElementById('hcReportRemarks').value.trim(),
+        escalate_to_command: document.getElementById('hcReportEscalate').checked,
+      }),
+    });
+    document.getElementById('hcReportRemarks').value = '';
+    document.getElementById('hcReportEscalate').checked = false;
+    showToast('Shift completion report submitted.');
+    await loadHcPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('hcLeaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId: state.user.id,
+        leave_type: document.getElementById('hcLeaveType').value,
+        start_date: document.getElementById('hcLeaveStart').value,
+        end_date: document.getElementById('hcLeaveEnd').value,
+        reason: document.getElementById('hcLeaveReason').value.trim(),
+      }),
+    });
+    document.getElementById('hcLeaveReason').value = '';
+    showToast('Leave request submitted.');
+    await loadHcPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+// ---------------- 4. PC / WPC PERSONAL PORTAL ----------------
+state.pcRosterFilter = 'ALL';
+state.myPortalData = null;
+
+document.querySelectorAll('#pcRosterFilterTabs .filter-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#pcRosterFilterTabs .filter-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.pcRosterFilter = btn.getAttribute('data-filter');
+    if (state.myPortalData) renderPcRoster(state.myPortalData.myDuties);
+  });
+});
+
+function renderPcRoster(duties) {
+  const todayStr = formatDate(new Date());
+  const filtered = duties.filter((d) => {
+    if (state.pcRosterFilter === 'DAY') return d.shift === 'DAY';
+    if (state.pcRosterFilter === 'NIGHT') return d.shift === 'NIGHT';
+    if (state.pcRosterFilter === 'UPCOMING') return formatDate(d.duty_date) >= todayStr;
+    return true;
+  });
+
+  document.getElementById('myRosterTableBody').innerHTML = filtered.length
+    ? filtered
+        .map(
+          (d) => `
+          <tr>
+            <td>${formatDate(d.duty_date)}</td>
+            <td><strong>${d.duty_name}</strong></td>
+            <td>${d.duty_category}</td>
+            <td><span class="pill pill-slate">${d.shift}</span></td>
+            <td>${d.timing}</td>
+            <td>${d.location}</td>
+            <td><span class="pill ${getPillClass(d.assignment_status)}">${d.assignment_status}</span></td>
+            <td>
+              <button type="button" class="btn btn-secondary btn-xs" onclick="openMyWhyDrawer('${d.assignment_id}')">Why Assigned?</button>
+            </td>
+          </tr>
+        `
+        )
+        .join('')
+    : '<tr><td colspan="8" class="empty-state">No shifts match this filter.</td></tr>';
+}
+
+window.openMyWhyDrawer = (assignmentId) => {
+  if (!state.myPortalData) return;
+  const item = state.myPortalData.myDuties.find((d) => String(d.assignment_id) === String(assignmentId));
+  if (!item) return;
+  document.getElementById('whyDrawerMeta').innerHTML =
+    `<strong>${item.duty_name}</strong> (${item.shift}) &middot; ${formatDate(item.duty_date)}`;
+  document.getElementById('whyDrawerText').textContent = item.allocation_reason || 'Assigned by Smart Roster Engine.';
+  document.getElementById('whyDrawer').classList.remove('hidden');
+};
+
+async function loadMyPortal() {
+  try {
+    const data = await apiFetch('/api/operations/my-portal');
+    state.myPortalData = data;
+
+    const active = data.myDuties[0] || null;
+    const latestAtt = data.myAttendances[0] || null;
+    const pendingCount = data.myLeaves.filter((l) => l.approval_status === 'PENDING').length;
+
+    document.getElementById('pcKpiDuty').textContent = active ? active.duty_name : 'STANDBY';
+    document.getElementById('pcKpiShiftPill').textContent = active ? `${active.shift} SHIFT` : 'NO ACTIVE DUTY';
+    document.getElementById('pcKpiTiming').textContent = active ? active.timing : '-';
+    document.getElementById('pcKpiCheckin').textContent = latestAtt ? latestAtt.status : 'NOT CHECKED IN';
+    const chkPill = document.getElementById('pcKpiCheckinPill');
+    chkPill.textContent = latestAtt ? formatDate(latestAtt.duty_date) : 'PENDING';
+    chkPill.className = `pill ${getPillClass(latestAtt ? latestAtt.status : 'PENDING')}`;
+    document.getElementById('pcKpiPendingLeaves').textContent = pendingCount;
+
+    const activeBadge = document.getElementById('pcActiveDutyBadge');
+    const activeCard = document.getElementById('pcActiveDutyCard');
+    const postDetails = document.getElementById('pcPostDetails');
+    if (active) {
+      activeBadge.textContent = active.assignment_status;
+      activeBadge.className = `pill ${getPillClass(active.assignment_status)}`;
+      const summaryHtml = `
+        <strong>${active.duty_name}</strong> (${active.shift} Shift) &middot;
+        Location: <strong>${active.location}</strong> &middot;
+        Timings: <strong>${active.timing}</strong> &middot;
+        Supervising Officer: <strong>${active.supervisor}</strong>
+      `;
+      activeCard.innerHTML = summaryHtml;
+      postDetails.innerHTML = summaryHtml;
+    } else {
+      activeBadge.textContent = 'STANDBY';
+      activeBadge.className = 'pill pill-amber';
+      activeCard.textContent = 'No shift currently assigned in the active roster.';
+      postDetails.textContent = 'No active beat/post assigned. Standby at Vinobhanagara PS.';
+    }
+
+    renderPcRoster(data.myDuties);
+
+    document.getElementById('myLocationBody').innerHTML = data.myDuties.length
+      ? data.myDuties
+          .map(
+            (d) => `
+            <tr>
+              <td>${formatDate(d.duty_date)}</td>
+              <td><strong>${d.duty_name}</strong></td>
+              <td>${d.location}</td>
+              <td><span class="pill pill-slate">${d.shift}</span></td>
+              <td>${d.timing}</td>
+              <td>${d.supervisor}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No active beat or post locations assigned.</td></tr>';
+
+    document.getElementById('myLeaveTableBody').innerHTML = data.myLeaves.length
+      ? data.myLeaves
+          .map(
+            (l) => `
+            <tr>
+              <td>#${l.leave_id}</td>
+              <td>${l.leave_type}</td>
+              <td>${formatDate(l.start_date)} to ${formatDate(l.end_date)}</td>
+              <td><span class="pill ${getPillClass(l.approval_status)}">${l.approval_status}</span></td>
+              <td>${l.approved_by ? `${l.approved_by.service_number} (${l.approved_by.name})` : 'SI / CPI 1'}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="5" class="empty-state">No leave requests submitted.</td></tr>';
+
+    if (data.monthlySummary) {
+      document.getElementById('pcSumTotal').textContent = `${data.monthlySummary.total_duties} Total Shifts`;
+      document.getElementById('pcSumDay').textContent = `${data.monthlySummary.day_duties} Day Duties`;
+      document.getElementById('pcSumNight').textContent = `${data.monthlySummary.night_duties} Night Duties`;
+    }
+
+    const attPill = document.getElementById('myAttendanceStatusPill');
+    attPill.textContent = latestAtt ? `LATEST: ${latestAtt.status}` : 'CHECK-IN PENDING';
+    attPill.className = `pill ${getPillClass(latestAtt ? latestAtt.status : 'PENDING')}`;
+
+    document.getElementById('myAttendanceBody').innerHTML = data.myAttendances.length
+      ? data.myAttendances
+          .map(
+            (a) => `
+            <tr>
+              <td>${formatDate(a.duty_date)}</td>
+              <td>${active && a.shift === active.shift ? active.duty_name : `${a.shift} Shift`}</td>
+              <td>${active && a.shift === active.shift ? active.timing : '-'}</td>
+              <td>${new Date(a.createdAt || a.duty_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+              <td><span class="pill ${getPillClass(a.status)}">${a.status}</span></td>
+              <td>${a.marked_by}</td>
+            </tr>
+          `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">No attendance records yet.</td></tr>';
+
+    const notifEl = document.getElementById('myNotificationsList');
+    notifEl.innerHTML = data.notifications.length
+      ? data.notifications
+          .map(
+            (n) => `
+            <div class="notif-item">
+              <div style="display:flex; justify-content:space-between; gap:8px;">
+                <strong>${n.title}</strong>
+                <span style="font-size:12px; color:var(--text-muted);">${formatDate(n.timestamp)}</span>
+              </div>
+              <div style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${n.detail}</div>
+            </div>
+          `
+          )
+          .join('')
+      : '<div class="empty-state">No new notifications.</div>';
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
+  try {
+    const active = state.myPortalData?.myDuties[0];
+    await apiFetch('/api/operations/check-in', {
+      method: 'POST',
+      body: JSON.stringify({
+        shift: active ? active.shift : 'DAY',
+        location: active ? active.location : 'Vinobhanagara PS',
+      }),
+    });
+    showToast('Checked in to post.');
+    await loadMyPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('myLeaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        personnelId: state.user.id,
+        leave_type: document.getElementById('myLeaveType').value,
+        start_date: document.getElementById('myLeaveStart').value,
+        end_date: document.getElementById('myLeaveEnd').value,
+        reason: document.getElementById('myLeaveReason').value.trim(),
+      }),
+    });
+    document.getElementById('myLeaveReason').value = '';
+    showToast('Leave request submitted.');
+    await loadMyPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+// ---------------- MODAL & DRAWER CLOSE ----------------
+document.querySelectorAll('[data-close]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.getElementById(btn.getAttribute('data-close')).classList.add('hidden');
+  });
+});
+
+if (state.token && state.user) {
+  enterWorkspace();
+}

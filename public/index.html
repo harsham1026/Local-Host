@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POLICE360 — Vinobhanagara Police Station HRMS</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <!-- PUBLIC HOMEPAGE (Karnataka State Police – Shivamogga District Police) -->
+  <section id="loginScreen" class="gov-login-screen">
+    <!-- 2. Top Government Information Bar -->
+    <div class="gov-utility-bar">
+      <div class="gov-container gov-utility-inner">
+        <div class="gov-util-left">
+          <span>ಕರ್ನಾಟಕ ಸರ್ಕಾರ &middot; Government of Karnataka</span>
+        </div>
+        <div class="gov-util-center">
+          <span class="gov-demo-badge">DEMO / TRAINING PORTAL</span>
+        </div>
+        <div class="gov-utility-controls tabular">
+          <span id="govLoginDate"></span>
+          <span class="gov-util-sep">|</span>
+          <div class="gov-a11y-group" role="group" aria-label="Text size controls">
+            <button type="button" class="gov-util-btn" id="fontDecBtn" title="Decrease font size">A-</button>
+            <button type="button" class="gov-util-btn active" id="fontResetBtn" title="Normal font size">A</button>
+            <button type="button" class="gov-util-btn" id="fontIncBtn" title="Increase font size">A+</button>
+          </div>
+          <span class="gov-util-sep">|</span>
+          <div class="gov-lang-group" role="group" aria-label="Language selection">
+            <button type="button" class="gov-util-btn active" id="langEnBtn" data-lang="en">English</button>
+            <button type="button" class="gov-util-btn" id="langKnBtn" data-lang="kn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Main Department Header -->
+    <header class="gov-header gov-home-header">
+      <div class="gov-container gov-header-inner">
+        <div class="gov-emblem-block">
+          <div class="gov-emblem-placeholder" title="Karnataka Police Emblem (Placeholder)">
+            <svg viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="#0b2545" stroke-width="1.6" aria-hidden="true">
+              <circle cx="28" cy="28" r="25" fill="#f8fafc" stroke="#0b2545" stroke-width="1.8"/>
+              <path d="M28 10l12 5v11c0 8.5-5.1 15.8-12 19-6.9-3.2-12-10.5-12-19V15l12-5z" fill="#eef2ff" stroke="#0b2545"/>
+              <circle cx="28" cy="26" r="5" stroke="#b45309" stroke-width="1.8"/>
+              <path d="M20 39h16" stroke="#b45309" stroke-width="1.8"/>
+            </svg>
+            <span class="gov-emblem-caption">Emblem Placeholder</span>
+          </div>
+          <div>
+            <div class="gov-dept-kicker" id="govDeptKicker">GOVERNMENT OF KARNATAKA &middot; KARNATAKA STATE POLICE</div>
+            <h1 class="gov-dept-title" id="govDeptTitle">SHIVAMOGGA DISTRICT POLICE</h1>
+            <p class="gov-dept-sub" id="govDeptSub">Service to the Public &ndash; Commitment to Safety</p>
+          </div>
+        </div>
+
+        <div class="gov-header-right">
+          <svg class="gov-arch-svg" viewBox="0 0 180 64" width="150" height="54" fill="none" stroke="#cbd5e1" stroke-width="1.2" aria-hidden="true">
+            <path d="M10 60h160M24 60V28h132v32M20 28l70-20 70 20M44 60V34m22 26V34m24 26V34m24 26V34m22 26V34"/>
+            <circle cx="90" cy="20" r="4"/>
+          </svg>
+          <button type="button" id="openHeaderLoginBtn" class="gov-btn gov-btn-primary">
+            HRMS Personnel Login
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 5. Photographic Hero Banner -->
+    <section class="hero-banner" aria-label="Shivamogga District Police Banner">
+      <div class="hero-bg" style="background-image: url('/images/hero-police.jpg');"></div>
+      <div class="hero-overlay"></div>
+
+      <button type="button" class="hero-arrow hero-prev" id="heroPrevBtn" aria-label="Previous slide">&#8249;</button>
+      <button type="button" class="hero-arrow hero-next" id="heroNextBtn" aria-label="Next slide">&#8250;</button>
+
+      <div class="gov-container hero-content">
+        <div class="hero-accent-line">
+          <span class="line-gold"></span>
+          <span class="line-red"></span>
+        </div>
+        <span class="gov-demo-badge" style="margin-bottom:12px;">DEMO / TRAINING PORTAL</span>
+        <h2 class="hero-title" id="heroSlideTitle">SHIVAMOGGA<br/>DISTRICT POLICE</h2>
+        <p class="hero-tagline" id="heroSlideTagline">Service to the Public &ndash; Commitment to Safety</p>
+        <div class="hero-cta-row">
+          <button type="button" id="heroLoginBtn" class="gov-btn gov-btn-gold">HRMS Personnel Login</button>
+          <a href="#noticesSection" class="gov-btn gov-btn-outline-light">Announcements &amp; Notices</a>
+        </div>
+      </div>
+
+      <div class="hero-dots" id="heroDots">
+        <button type="button" class="hero-dot active" data-slide="0" aria-label="Slide 1"></button>
+        <button type="button" class="hero-dot" data-slide="1" aria-label="Slide 2"></button>
+        <button type="button" class="hero-dot" data-slide="2" aria-label="Slide 3"></button>
+      </div>
+    </section>
+
+    <!-- 6. Five Quick Access Cards -->
+    <section id="quickAccessSection" class="quick-access-section">
+      <div class="gov-container">
+        <div class="quick-cards-grid">
+          <a href="#noticesSection" class="quick-card">
+            <div class="quick-card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>
+            </div>
+            <div class="quick-card-body">
+              <h3>POLICE ADMINISTRATION</h3>
+              <p>District Police Organisation and Key Officials.</p>
+            </div>
+            <span class="quick-card-arrow">&rarr;</span>
+          </a>
+
+          <a href="#noticesSection" class="quick-card">
+            <div class="quick-card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+            </div>
+            <div class="quick-card-body">
+              <h3>POLICE STATIONS</h3>
+              <p>List of Police Stations in Shivamogga District.</p>
+            </div>
+            <span class="quick-card-arrow">&rarr;</span>
+          </a>
+
+          <a href="#noticesSection" class="quick-card">
+            <div class="quick-card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+            </div>
+            <div class="quick-card-body">
+              <h3>CITIZEN SERVICES</h3>
+              <p>Online Services, Complaints and Public Information.</p>
+            </div>
+            <span class="quick-card-arrow">&rarr;</span>
+          </a>
+
+          <a href="#noticesSection" class="quick-card">
+            <div class="quick-card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </div>
+            <div class="quick-card-body">
+              <h3>ANNOUNCEMENTS</h3>
+              <p>Latest Updates and Department Information.</p>
+            </div>
+            <span class="quick-card-arrow">&rarr;</span>
+          </a>
+
+          <a href="#noticesSection" class="quick-card">
+            <div class="quick-card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="quick-card-body">
+              <h3>IMPORTANT NOTICES</h3>
+              <p>Circulars, Advisories and Public Alerts.</p>
+            </div>
+            <span class="quick-card-arrow">&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 & 8. Announcements & Important Notices with Subtle Decorative Imagery -->
+    <section id="noticesSection" class="notices-section">
+      <div class="notices-bg-left" style="background-image: url('/images/jog-falls-bg.jpg');"></div>
+      <svg class="notices-bg-right" viewBox="0 0 200 260" width="220" height="280" fill="none" stroke="#0b2545" stroke-width="1.2" aria-hidden="true">
+        <path d="M40 240h120M55 240V90h90v150M45 90l55-45 55 45M75 240V110m25 130V110m25 130V110"/>
+        <circle cx="100" cy="68" r="10"/>
+      </svg>
+
+      <div class="gov-container notices-grid">
+        <!-- Left Panel: Latest Announcements -->
+        <div class="gov-panel">
+          <div class="gov-panel-header notices-panel-header">
+            <h2>LATEST ANNOUNCEMENTS (DEMO)</h2>
+            <a href="#noticesSection" class="notices-view-all" onclick="return false;">View All &rarr;</a>
+          </div>
+          <div class="gov-panel-body notices-list">
+            <div class="announcement-row tabular">
+              <div class="date-box">
+                <span class="date-day">29</span>
+                <span class="date-mon">DEC</span>
+              </div>
+              <div class="announcement-info">
+                <div class="announcement-title">District Police &ndash; Training Programme Schedule <span class="new-badge">NEW</span></div>
+                <div class="announcement-meta">Demonstration Notice &middot; Shivamogga Police Training Cell</div>
+              </div>
+            </div>
+
+            <div class="announcement-row tabular">
+              <div class="date-box">
+                <span class="date-day">27</span>
+                <span class="date-mon">DEC</span>
+              </div>
+              <div class="announcement-info">
+                <div class="announcement-title">Traffic Regulation and Road Safety Awareness Drive <span class="new-badge">NEW</span></div>
+                <div class="announcement-meta">Demonstration Notice &middot; Vinobhanagara Traffic &amp; Beat</div>
+              </div>
+            </div>
+
+            <div class="announcement-row tabular">
+              <div class="date-box">
+                <span class="date-day">24</span>
+                <span class="date-mon">DEC</span>
+              </div>
+              <div class="announcement-info">
+                <div class="announcement-title">Public Advisory &ndash; Beware of Online Financial Frauds</div>
+                <div class="announcement-meta">Demonstration Notice &middot; District Cyber Awareness</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Panel: Important Notices -->
+        <div class="gov-panel">
+          <div class="gov-panel-header notices-panel-header">
+            <h2>IMPORTANT NOTICES (DEMO)</h2>
+            <a href="#noticesSection" class="notices-view-all" onclick="return false;">View All &rarr;</a>
+          </div>
+          <div class="gov-panel-body notices-list">
+            <div class="notice-doc-row">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b2545" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <div>
+                <div class="announcement-title">Guidelines for Citizen Complaints and Grievances</div>
+                <div class="announcement-meta">Sample Demonstration Circular</div>
+              </div>
+            </div>
+
+            <div class="notice-doc-row">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b2545" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <div>
+                <div class="announcement-title">Advisory on Cyber Crime Prevention</div>
+                <div class="announcement-meta">Sample Demonstration Circular</div>
+              </div>
+            </div>
+
+            <div class="notice-doc-row">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b2545" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <div>
+                <div class="announcement-title">Traffic Diversion &ndash; Upcoming Public Event</div>
+                <div class="announcement-meta">Sample Demonstration Circular</div>
+              </div>
+            </div>
+
+            <div class="notice-doc-row">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b2545" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <div>
+                <div class="announcement-title">Instructions for Visitors to Police Stations</div>
+                <div class="announcement-meta">Sample Demonstration Circular</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. Four-Column Professional Government Footer -->
+    <footer id="govHomeFooter" class="gov-footer gov-footer-4col">
+      <div class="gov-container">
+        <div class="footer-cols">
+          <div>
+            <div class="footer-identity">
+              <svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="#e2e8f0" stroke-width="1.5" aria-hidden="true">
+                <circle cx="20" cy="20" r="18" stroke="#94a3b8"/>
+                <path d="M20 8l8 3.5v8c0 6-3.5 11.2-8 13.5-4.5-2.3-8-7.5-8-13.5v-8L20 8z"/>
+              </svg>
+              <div>
+                <div class="footer-dept-name">SHIVAMOGGA DISTRICT POLICE</div>
+                <div class="footer-dept-sub">Karnataka State Police<br/>Government of Karnataka</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="footer-col-title">QUICK LINKS</h3>
+            <ul class="footer-col-list">
+              <li><a href="#loginScreen">Home</a></li>
+              <li><a href="#quickAccessSection">About Police</a></li>
+              <li><a href="#quickAccessSection">Police Administration</a></li>
+              <li><a href="#quickAccessSection">Police Stations</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="footer-col-title">IMPORTANT LINKS</h3>
+            <ul class="footer-col-list">
+              <li><a href="#quickAccessSection">Police Stations</a></li>
+              <li><a href="#quickAccessSection">Citizen Services</a></li>
+              <li><a href="#noticesSection">Media &amp; News</a></li>
+              <li><a href="#noticesSection">Notifications</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="footer-col-title">SUPPORT AND POLICY</h3>
+            <ul class="footer-col-list">
+              <li><a href="#govHomeFooter" onclick="return false;">Contact Us</a></li>
+              <li><a href="#govHomeFooter" onclick="return false;">Feedback</a></li>
+              <li><a href="#govHomeFooter" onclick="return false;">Help &amp; FAQs</a></li>
+              <li><a href="#govHomeFooter" onclick="return false;">Privacy Policy</a></li>
+              <li><a href="#govHomeFooter" onclick="return false;">Terms &amp; Conditions</a></li>
+              <li><a href="#govHomeFooter" onclick="return false;">Accessibility Statement</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="gov-footer-bottom">
+          <div>&copy; 2026 Shivamogga District Police, Government of Karnataka. All Rights Reserved.</div>
+          <div style="color:#fbbf24; font-weight:600; margin-top:4px;">DEMO / TRAINING PORTAL &ndash; For Training and Evaluation Purposes Only.</div>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- PERSONNEL LOGIN MODAL (Preserves 100% of existing auth & 7-role routing) -->
+  <div id="loginModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:460px; border-radius:2px;">
+      <div class="gov-panel-header" style="display:flex; align-items:center; justify-content:space-between;">
+        <h2 id="govLoginHeading">LOGIN TO KARNATAKA POLICE PORTAL</h2>
+        <button type="button" class="modal-close" style="color:#ffffff;" data-close="loginModal">&times;</button>
+      </div>
+      <form id="loginForm" class="gov-panel-body">
+        <div class="form-group">
+          <label for="userId" id="govUserIdLabel">Service Number / User ID</label>
+          <input type="text" id="userId" autocomplete="username" required />
+        </div>
+
+        <div class="form-group">
+          <label for="password" id="govPasswordLabel">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="password" autocomplete="current-password" required />
+            <button type="button" id="togglePasswordBtn" class="eye-toggle" aria-label="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="gov-form-options">
+          <label class="gov-checkbox-label">
+            <input type="checkbox" id="rememberMe" />
+            <span id="govRememberText">Remember Me</span>
+          </label>
+          <a href="#forgot" id="forgotPwdLink" class="gov-link">Forgot Password?</a>
+        </div>
+
+        <div class="gov-btn-row">
+          <button type="submit" id="loginSubmitBtn" class="gov-btn gov-btn-primary">
+            Login
+          </button>
+          <button type="reset" id="loginResetBtn" class="gov-btn gov-btn-secondary">
+            Reset
+          </button>
+        </div>
+
+        <div id="loginError" class="error-msg" role="alert"></div>
+        <div id="loginInfoMsg" class="gov-info-notice hidden"></div>
+
+        <div class="gov-demo-box tabular">
+          <strong>Demo / Training Account IDs:</strong><br/>
+          SP/HRMS: <code>HRMS</code>, <code>SP</code> &middot; CPI: <code>CPI-1</code>, <code>CSI</code> &middot; SI: <code>SI-1</code>&ndash;<code>SI-3</code><br/>
+          ASI: <code>ASI-1</code>&ndash;<code>ASI-4</code> &middot; HC: <code>HC-1</code>&ndash;<code>HC-8</code> &middot; PC: <code>PC-1</code>&ndash;<code>PC-20</code> &middot; WPC: <code>WPC-1</code>&ndash;<code>WPC-4</code>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- POST-LOGIN WORKSPACE (OPTION 1 — TRADITIONAL GOVERNMENT PORTAL) -->
+  <div id="appPortalWrap" class="app-portal-wrap hidden">
+    <!-- 2A. Government Top Bar -->
+    <div class="gov-utility-bar no-print">
+      <div class="gov-container gov-utility-inner">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="gov-demo-badge">DEMO / TRAINING PORTAL</span>
+          <span>ಕರ್ನಾಟಕ ಸರ್ಕಾರ &middot; Government of Karnataka</span>
+        </div>
+        <div class="gov-utility-controls tabular">
+          <span id="appHeaderDate"></span>
+          <span class="gov-util-sep">|</span>
+          <div class="gov-a11y-group" role="group" aria-label="Text size controls">
+            <button type="button" class="gov-util-btn" id="appFontDecBtn" title="Decrease font size">A-</button>
+            <button type="button" class="gov-util-btn active" id="appFontResetBtn" title="Normal font size">A</button>
+            <button type="button" class="gov-util-btn" id="appFontIncBtn" title="Increase font size">A+</button>
+          </div>
+          <span class="gov-util-sep">|</span>
+          <div class="gov-lang-group" role="group" aria-label="Language selection">
+            <button type="button" class="gov-util-btn active" id="appLangEnBtn">English</button>
+            <button type="button" class="gov-util-btn" id="appLangKnBtn">ಕನ್ನಡ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2B. Department Identity Header -->
+    <header class="gov-header no-print">
+      <div class="gov-container gov-header-inner">
+        <div class="gov-emblem-block">
+          <div class="gov-emblem-placeholder" title="Karnataka Police Emblem (Placeholder)">
+            <svg viewBox="0 0 56 56" width="48" height="48" fill="none" stroke="#082C50" stroke-width="1.6" aria-hidden="true">
+              <circle cx="28" cy="28" r="25" fill="#f8fafc" stroke="#082C50" stroke-width="1.8"/>
+              <path d="M28 10l12 5v11c0 8.5-5.1 15.8-12 19-6.9-3.2-12-10.5-12-19V15l12-5z" fill="#eef2ff" stroke="#082C50"/>
+              <circle cx="28" cy="26" r="5" stroke="#b45309" stroke-width="1.8"/>
+              <path d="M20 39h16" stroke="#b45309" stroke-width="1.8"/>
+            </svg>
+            <span class="gov-emblem-caption">Emblem Placeholder</span>
+          </div>
+          <div>
+            <div class="gov-dept-kicker">GOVERNMENT OF KARNATAKA &middot; KARNATAKA STATE POLICE</div>
+            <div class="gov-dept-title" style="font-size:20px;">SHIVAMOGGA DISTRICT POLICE</div>
+            <div class="gov-dept-sub">Service to the Public &ndash; Commitment to Safety</div>
+          </div>
+        </div>
+        <div class="gov-portal-tag">
+          <div class="gov-portal-name">POLICE360 HRMS</div>
+          <div class="gov-portal-desc">Human Resource Management System</div>
+          <div class="gov-portal-desc" style="font-weight:600; color:#082C50;">Vinobhanagara Police Station</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 4. Authenticated User Information Bar -->
+    <div class="gov-user-bar no-print">
+      <div class="gov-container gov-user-bar-inner tabular">
+        <div class="gov-user-welcome">
+          <span>Welcome, <strong id="appWelcomeName">-</strong></span>
+          <span>&middot;</span>
+          <span id="appDesignationTag">-</span>
+          <span>&middot;</span>
+          <span>Vinobhanagara Police Station</span>
+        </div>
+        <div class="topbar-right">
+          <button type="button" id="quickSearchBtn" class="quick-search-btn">
+            <span>Quick Jump</span>
+            <span class="kbd">Ctrl+K</span>
+          </button>
+          <button type="button" id="notifBellBtn" class="icon-btn" title="Notifications">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-dot"></span>
+          </button>
+          <span class="date-chip" id="appServiceTag">Service No: -</span>
+          <span class="date-chip" id="currentDateBadge"></span>
+          <span class="user-pill" id="topbarUserPill">-</span>
+          <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm">Sign Out</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Role-Aware Secondary Navigation Strip -->
+    <div class="gov-role-strip no-print">
+      <div class="gov-container">
+        <nav class="gov-role-tabs" id="sidebarNav" aria-label="Role modules"></nav>
+      </div>
+    </div>
+
+    <div id="appShell" class="app-shell">
+      <main class="gov-container" style="padding-top:4px; padding-bottom:32px;">
+        <!-- 5. Breadcrumb & Government Page Header -->
+        <div class="gov-page-header no-print">
+          <div class="breadcrumb">
+            <span class="breadcrumb-root">Shivamogga District Police</span>
+            <span class="breadcrumb-sep">/</span>
+            <span class="breadcrumb-root">Vinobhanagara PS</span>
+            <span class="breadcrumb-sep">/</span>
+            <span class="breadcrumb-current" id="breadcrumbCurrent">Dashboard</span>
+          </div>
+          <h2 class="gov-page-title" id="pageTitle">Executive Overview</h2>
+          <p class="gov-page-subtitle" id="pageSubtitle">Personnel Strength, Availability and Station Readiness Overview.</p>
+        </div>
+        <!-- ==================== 1. FULL HRMS DASHBOARD (HRMS / SP) ==================== -->
+        <!-- 1.1 Executive Overview -->
+        <section id="tab-hrms-overview" class="tab-panel hidden">
+          <div class="kpi-grid tabular">
+            <div class="card">
+              <div class="kpi-label">Sanctioned Strength</div>
+              <div class="kpi-value" id="spSanctioned">0</div>
+              <div class="kpi-sub"><span class="pill pill-slate">Authorized</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Actual Strength</div>
+              <div class="kpi-value" id="spActual">0</div>
+              <div class="kpi-sub"><span class="pill pill-green">Active Roll</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Available Today</div>
+              <div class="kpi-value" id="spAvailable">0</div>
+              <div class="kpi-sub"><span class="pill pill-green">Deployable</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Unavailable Today</div>
+              <div class="kpi-value" id="spUnavailable">0</div>
+              <div class="kpi-sub"><span class="pill pill-amber">CL / W-OFF / OOD / Training</span></div>
+            </div>
+          </div>
+
+          <div class="grid-analytics">
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Shortage Alerts</div>
+              </div>
+              <div id="spAlertsContainer" class="alert-list tabular"></div>
+            </div>
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Station Roster Status</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>Roster</th>
+                      <th>Week</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="spRosterStatusBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-analytics">
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Rank-Wise Available Strength</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>Sanctioned</th>
+                      <th>Actual</th>
+                      <th>Available</th>
+                      <th>Shortfall</th>
+                    </tr>
+                  </thead>
+                  <tbody id="spRankAvailableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Workload Distribution</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>Rank Group</th>
+                      <th>Officers</th>
+                      <th>Total Duties</th>
+                      <th>Avg. Night Duties</th>
+                    </tr>
+                  </thead>
+                  <tbody id="spWorkloadTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1.2 Personnel Management & Service Register -->
+        <section id="tab-hrms-personnel" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Personnel Directory &amp; Employee Service Register</div>
+              <div class="toolbar">
+                <input type="text" id="hrmsPersonnelSearch" placeholder="Search service no. (e.g. PC-12)" style="width:200px;" />
+                <select id="hrmsPersonnelRankFilter" style="width:130px;">
+                  <option value="">All Ranks</option>
+                  <option value="CPI">CPI</option>
+                  <option value="SI">SI</option>
+                  <option value="ASI">ASI</option>
+                  <option value="HC">HC</option>
+                  <option value="PC">PC</option>
+                  <option value="WPC">WPC</option>
+                </select>
+                <button type="button" id="openAddPersonnelBtn" class="btn btn-primary btn-sm">Create Account / Add Personnel</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Label</th>
+                    <th>Rank</th>
+                    <th>Gender</th>
+                    <th>Status</th>
+                    <th>Total Duties</th>
+                    <th>Night Duties</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsPersonnelBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1.3 Organizational & Rank Management -->
+        <section id="tab-hrms-org" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Organizational Hierarchy</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px;">
+              <span class="pill pill-slate">District: Shivamogga</span>
+              <span>&rarr;</span>
+              <span class="pill pill-slate">Sub-Division: Shivamogga</span>
+              <span>&rarr;</span>
+              <span class="pill pill-slate">Circle: Shivamogga Rural &amp; Urban</span>
+              <span>&rarr;</span>
+              <span class="pill pill-green">Station: Vinobhanagara PS (SMG-VBN-PS)</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Rank Hierarchy &amp; Station Rank Strengths</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Level</th>
+                    <th>Rank</th>
+                    <th>Description</th>
+                    <th>Sanctioned</th>
+                    <th>Actual</th>
+                    <th>Available</th>
+                    <th>Recorded On</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsOrgStrengthBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1.4 Leave, Weekly-Off & Attendance Console -->
+        <section id="tab-hrms-leave" class="tab-panel hidden">
+          <div id="hrmsLeaveShortageWarn" class="alert-item medium hidden" style="margin-bottom:16px;"></div>
+          <div class="grid-2">
+            <form id="hrmsLeaveForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Manual Leave / Availability Entry</div>
+              <div class="form-group">
+                <label for="hrmsLeavePersonnel">Personnel</label>
+                <select id="hrmsLeavePersonnel" required></select>
+              </div>
+              <div class="form-group">
+                <label for="hrmsLeaveType">Request Type</label>
+                <select id="hrmsLeaveType" required>
+                  <option value="CL">CL (Casual Leave)</option>
+                  <option value="COM_LEAVE">COM_LEAVE (Commuted Leave)</option>
+                  <option value="W_OFF">W_OFF (Weekly Off)</option>
+                  <option value="OOD">OOD (Out on Duty)</option>
+                  <option value="TRAINING">TRAINING</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="hrmsLeaveStart">Start Date</label>
+                <input type="date" id="hrmsLeaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="hrmsLeaveEnd">End Date</label>
+                <input type="date" id="hrmsLeaveEnd" required />
+              </div>
+              <div class="form-group">
+                <label for="hrmsLeaveReason">Remarks</label>
+                <textarea id="hrmsLeaveReason" rows="2" placeholder="Official order or reason"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Request</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Pending Leave &amp; W-OFF Approval Queue</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Service No.</th>
+                      <th>Type</th>
+                      <th>Period</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hrmsLeaveTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1.5 Duty Requirements & Roster Oversight -->
+        <section id="tab-hrms-roster" class="tab-panel hidden">
+          <div class="card no-print" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Duty Role Templates (Vinobhanagara PS)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Duty Role</th>
+                    <th>Category</th>
+                    <th>Required Rank</th>
+                    <th>Shift</th>
+                    <th>Headcount</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsDutyReqBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row no-print">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <div class="card-title">Station Roster Oversight</div>
+                <span id="hrmsRosterStatusPill" class="pill pill-amber">-</span>
+              </div>
+              <div class="toolbar">
+                <input type="date" id="hrmsRosterDateInput" style="width:auto;" />
+                <button id="hrmsGenerateRosterBtn" class="btn btn-primary btn-sm">Generate Smart Roster</button>
+                <button id="hrmsApproveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
+                <button id="hrmsPublishRosterBtn" class="btn btn-secondary btn-sm">Publish</button>
+                <button id="hrmsPrintRosterBtn" class="btn btn-secondary btn-sm">Print A4</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Shift</th>
+                    <th>Duty Role</th>
+                    <th>Category</th>
+                    <th>Req. Rank</th>
+                    <th>Assigned Officer</th>
+                    <th>Status</th>
+                    <th class="no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsRosterTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1.6 Digital Document & File Tracking -->
+        <section id="tab-hrms-documents" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Digital Document &amp; File Tracking</div>
+              <button type="button" id="openAddDocBtn" class="btn btn-primary btn-sm">Add Document / File</button>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>File No.</th>
+                    <th>Type</th>
+                    <th>Title</th>
+                    <th>Uploaded By</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsDocumentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1.7 Analytics, Reports & Audit Trail -->
+        <section id="tab-hrms-audit" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row no-print">
+              <div class="card-title">Repeated Duty &amp; Unfilled Slot Report</div>
+              <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">Print / Export A4</button>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Label</th>
+                    <th>Rank</th>
+                    <th>Total Duties</th>
+                    <th>Night Duties</th>
+                  </tr>
+                </thead>
+                <tbody id="spRepeatedBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Immutable System Audit Trail</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Role</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details / Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsAuditBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. SHO / SI DASHBOARD ==================== -->
+        <section id="tab-si-overview" class="tab-panel hidden">
+          <div class="kpi-grid tabular">
+            <div class="card">
+              <div class="kpi-label">Sanctioned Strength</div>
+              <div class="kpi-value" id="siSanctioned">0</div>
+              <div class="kpi-sub"><span class="pill pill-slate">Authorized</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Actual Strength</div>
+              <div class="kpi-value" id="siActual">0</div>
+              <div class="kpi-sub"><span class="pill pill-green">Station Roll</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Available Today</div>
+              <div class="kpi-value" id="siAvailable">0</div>
+              <div class="kpi-sub"><span class="pill pill-green">Deployable</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Unavailable Today</div>
+              <div class="kpi-value" id="siUnavailable">0</div>
+              <div class="kpi-sub"><span class="pill pill-amber">CL / W_OFF / OOD / Training</span></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row" style="margin-bottom:0;">
+              <div class="card-title">Pending Station Actions</div>
+              <div class="toolbar tabular">
+                <span class="pill pill-amber" id="siPendingLeavesPill">0 Pending Leaves</span>
+                <span class="pill pill-rose" id="siUnfilledSlotsPill">0 Unfilled Slots</span>
+                <span class="pill pill-slate" id="siRosterStatusPill">PROPOSED</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Rank-Wise Availability (Vinobhanagara PS)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Description</th>
+                    <th>Sanctioned</th>
+                    <th>Actual</th>
+                    <th>Available</th>
+                    <th>Unavailable</th>
+                    <th>Availability</th>
+                  </tr>
+                </thead>
+                <tbody id="siRankStrengthBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-sho-personnel" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Station Personnel Management (40)</div>
+              <div class="toolbar">
+                <input type="text" id="personnelSearch" placeholder="Search service no. (e.g. PC-12)" style="width:220px;" />
+                <select id="personnelRankFilter" style="width:140px;">
+                  <option value="">All Ranks</option>
+                  <option value="CPI">CPI</option>
+                  <option value="SI">SI</option>
+                  <option value="ASI">ASI</option>
+                  <option value="HC">HC</option>
+                  <option value="PC">PC</option>
+                  <option value="WPC">WPC</option>
+                </select>
+                <button type="button" id="openShoAddPersonnelBtn" class="btn btn-primary btn-sm hidden">Create Account / Add Personnel</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Label</th>
+                    <th>Rank</th>
+                    <th>Gender</th>
+                    <th>Availability</th>
+                    <th>Total Duties</th>
+                    <th>Night Duties</th>
+                  </tr>
+                </thead>
+                <tbody id="personnelTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-sho-leave" class="tab-panel hidden">
+          <div id="shoLeaveShortageWarn" class="alert-item medium hidden" style="margin-bottom:16px;"></div>
+          <div class="grid-2">
+            <form id="shoLeaveForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Quick Leave / Availability Entry</div>
+              <div class="form-group">
+                <label for="shoLeavePersonnel">Personnel</label>
+                <select id="shoLeavePersonnel" required></select>
+              </div>
+              <div class="form-group">
+                <label for="shoLeaveType">Request Type</label>
+                <select id="shoLeaveType" required>
+                  <option value="CL">CL (Casual Leave)</option>
+                  <option value="COM_LEAVE">COM_LEAVE (Commuted Leave)</option>
+                  <option value="W_OFF">W_OFF (Weekly Off)</option>
+                  <option value="OOD">OOD (Out on Duty)</option>
+                  <option value="TRAINING">TRAINING</option>
+                  <option value="ABSENT">ABSENT (Emergency)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="shoLeaveStart">Start Date</label>
+                <input type="date" id="shoLeaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="shoLeaveEnd">End Date</label>
+                <input type="date" id="shoLeaveEnd" required />
+              </div>
+              <div class="form-group">
+                <label for="shoLeaveReason">Remarks</label>
+                <textarea id="shoLeaveReason" rows="2" placeholder="Official reason"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Request</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Pending Approvals &amp; Leave Queue</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Service No.</th>
+                      <th>Type</th>
+                      <th>Period</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="shoLeaveTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-sho-requirements" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Station Duty Requirements</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Duty Role</th>
+                    <th>Category</th>
+                    <th>Required Rank</th>
+                    <th>Shift</th>
+                    <th>Headcount</th>
+                    <th>Location</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dutyRequirementsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-sho-roster" class="tab-panel hidden">
+          <div class="print-only-header">
+            <h2 style="font-size:16px;">VINOBHANAGARA POLICE STATION &mdash; DAILY DUTY ROSTER</h2>
+            <div class="tabular" id="printRosterMeta" style="font-size:12px; margin-top:4px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row no-print">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <div class="card-title">Smart Duty Roster</div>
+                <span id="rosterStatusPill" class="pill pill-amber">-</span>
+                <div class="filter-tabs" id="rosterFilterTabs">
+                  <button type="button" class="filter-tab active" data-filter="ALL">All</button>
+                  <button type="button" class="filter-tab" data-filter="DAY">Day</button>
+                  <button type="button" class="filter-tab" data-filter="NIGHT">Night</button>
+                  <button type="button" class="filter-tab" data-filter="UNFILLED">Unfilled</button>
+                </div>
+              </div>
+              <div class="toolbar">
+                <input type="date" id="rosterDateInput" style="width:auto;" />
+                <button id="generateRosterBtn" class="btn btn-primary btn-sm">Generate Smart Roster</button>
+                <button id="submitCpiRosterBtn" class="btn btn-secondary btn-sm">Submit to CPI-1</button>
+                <button id="approveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
+                <button id="publishRosterBtn" class="btn btn-secondary btn-sm">Publish</button>
+                <button id="printRosterBtn" class="btn btn-secondary btn-sm">Print A4</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Shift</th>
+                    <th>Duty Role</th>
+                    <th>Category</th>
+                    <th>Req. Rank</th>
+                    <th>Assigned Officer</th>
+                    <th>Status</th>
+                    <th class="no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="rosterTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="print-only-footer">
+            <div>Prepared By: Station Writer / SI</div>
+            <div>Approved By: Station House Officer (CPI-1)</div>
+          </div>
+        </section>
+
+        <section id="tab-sho-audit" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Duty Completion Reports (ASI / HC)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Date</th>
+                    <th>Shift</th>
+                    <th>Status</th>
+                    <th>Submitted By</th>
+                    <th>Remarks</th>
+                  </tr>
+                </thead>
+                <tbody id="shoReportsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Roster Approval &amp; Station Documents</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Doc ID</th>
+                    <th>Type</th>
+                    <th>Title</th>
+                    <th>Uploaded By</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="shoDocumentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Station Audit Log</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Role</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details / Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="shoAuditBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-si-myduties" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">My Assigned SI Shifts</div>
+            </div>
+            <div id="siMyDutiesTimeline" class="timeline-grid tabular"></div>
+          </div>
+
+          <div class="grid-2">
+            <form id="siLeaveForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Apply for SI Leave (Routed to CPI)</div>
+              <div class="form-group">
+                <label for="siLeaveType">Leave Type</label>
+                <select id="siLeaveType" required>
+                  <option value="CL">CL (Casual Leave)</option>
+                  <option value="COM_LEAVE">COM_LEAVE (Commuted Leave)</option>
+                  <option value="W_OFF">W_OFF (Weekly Off)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="siLeaveStart">Start Date</label>
+                <input type="date" id="siLeaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="siLeaveEnd">End Date</label>
+                <input type="date" id="siLeaveEnd" required />
+              </div>
+              <div class="form-group">
+                <label for="siLeaveReason">Reason</label>
+                <textarea id="siLeaveReason" rows="2" placeholder="Reason for leave request" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit to CPI</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">My SI Leave History</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Type</th>
+                      <th>Period</th>
+                      <th>Approver</th>
+                      <th>Status</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="siMyLeaveHistoryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. ASI / HC DASHBOARD ==================== -->
+        <section id="tab-team-personnel" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Assigned Personnel (PC / WPC Under Supervision)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Label</th>
+                    <th>Rank</th>
+                    <th>Assigned Duty</th>
+                    <th>Shift</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="teamPersonnelBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-team-schedule" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Team Duty Schedules (Locations &amp; Timings)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Shift</th>
+                    <th>Timing</th>
+                    <th>Duty Role</th>
+                    <th>Location / Beat</th>
+                    <th>Assigned Officer</th>
+                  </tr>
+                </thead>
+                <tbody id="teamScheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-team-attendance" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">One-Click Shift Attendance Monitoring</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Officer</th>
+                    <th>Duty Role</th>
+                    <th>Shift</th>
+                    <th>Mark Attendance</th>
+                  </tr>
+                </thead>
+                <tbody id="teamQuickAttendanceBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Recorded Attendance Log (Today)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Officer</th>
+                    <th>Shift</th>
+                    <th>Status</th>
+                    <th>Marked By</th>
+                    <th>Remarks</th>
+                  </tr>
+                </thead>
+                <tbody id="teamAttendanceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-team-reports" class="tab-panel hidden">
+          <div class="grid-2">
+            <form id="dutyReportForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Submit Duty Completion Report</div>
+              <div class="form-group">
+                <label for="reportShift">Shift</label>
+                <select id="reportShift" required>
+                  <option value="DAY">DAY</option>
+                  <option value="NIGHT">NIGHT</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="reportStatus">Completion Status</label>
+                <select id="reportStatus" required>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="PARTIAL">PARTIAL</option>
+                  <option value="PENDING">PENDING</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="reportRemarks">Shift Remarks</label>
+                <textarea id="reportRemarks" rows="3" placeholder="Summary of patrol / sentry / court duty completion" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Report</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Submitted Duty Completion Reports</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Date</th>
+                      <th>Shift</th>
+                      <th>Status</th>
+                      <th>Submitted By</th>
+                      <th>Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dutyReportsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-team-leaves" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Pending Leave Approvals (HC Requests)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Applicant</th>
+                    <th>Designation</th>
+                    <th>Category</th>
+                    <th>Period</th>
+                    <th>Days</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="asiPendingApprovalsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <form id="asiLeaveForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Apply for ASI Leave (Routed to SI)</div>
+              <div class="form-group">
+                <label for="asiLeaveType">Leave Type</label>
+                <select id="asiLeaveType" required>
+                  <option value="CL">CL (Casual Leave)</option>
+                  <option value="COM_LEAVE">COM_LEAVE (Commuted Leave)</option>
+                  <option value="W_OFF">W_OFF (Weekly Off)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="asiLeaveStart">Start Date</label>
+                <input type="date" id="asiLeaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="asiLeaveEnd">End Date</label>
+                <input type="date" id="asiLeaveEnd" required />
+              </div>
+              <div class="form-group">
+                <label for="asiLeaveReason">Reason</label>
+                <textarea id="asiLeaveReason" rows="2" placeholder="Reason for leave request" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit to SI</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">My ASI Leave History</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Type</th>
+                      <th>Period</th>
+                      <th>Approver</th>
+                      <th>Status</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="asiMyLeaveHistoryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3B. HC (HEAD CONSTABLE) DASHBOARD ==================== -->
+        <section id="tab-hc-overview" class="tab-panel hidden">
+          <div class="kpi-grid tabular">
+            <div class="card">
+              <div class="kpi-label">My Shift Status</div>
+              <div class="kpi-value" id="hcKpiShift" style="font-size:20px;">-</div>
+              <div class="kpi-sub"><span class="pill pill-slate" id="hcKpiShiftPill">STANDBY</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Assigned Squad</div>
+              <div class="kpi-value" id="hcKpiSquad">0</div>
+              <div class="kpi-sub"><span class="pill pill-slate">PC / WPC Team</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Reported Present</div>
+              <div class="kpi-value" id="hcKpiPresent">0</div>
+              <div class="kpi-sub"><span class="pill pill-green">Verified Today</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Pending Reports</div>
+              <div class="kpi-value" id="hcKpiPendingReports">0</div>
+              <div class="kpi-sub"><span class="pill pill-amber">End-of-Shift</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Active Shift Assignment</div>
+              <span class="pill pill-green" id="hcActiveShiftBadge">-</span>
+            </div>
+            <div id="hcActiveShiftCard" class="tabular" style="font-size:13.5px; color:var(--text-secondary);"></div>
+          </div>
+        </section>
+
+        <section id="tab-hc-squad" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Assigned Squad (PC / WPC Team)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Service No.</th>
+                    <th>Label</th>
+                    <th>Rank</th>
+                    <th>Duty Role</th>
+                    <th>Post / Beat</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="hcSquadBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-hc-schedule" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Team Duty Schedules</div>
+              <div class="filter-tabs" id="hcScheduleFilterTabs">
+                <button type="button" class="filter-tab active" data-filter="ALL">All</button>
+                <button type="button" class="filter-tab" data-filter="DAY">Day</button>
+                <button type="button" class="filter-tab" data-filter="NIGHT">Night</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Shift</th>
+                    <th>Timings</th>
+                    <th>Duty Role</th>
+                    <th>Location / Beat</th>
+                    <th>Assigned Officer</th>
+                  </tr>
+                </thead>
+                <tbody id="hcScheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-hc-attendance" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Attendance &amp; Check-In Monitoring</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Officer</th>
+                    <th>Duty Role</th>
+                    <th>Shift</th>
+                    <th>Roll-Call Status</th>
+                    <th>Timestamp</th>
+                    <th>Alert</th>
+                  </tr>
+                </thead>
+                <tbody id="hcAttendanceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-hc-reports" class="tab-panel hidden">
+          <div class="grid-2">
+            <form id="hcReportForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Submit Completion &amp; Handover Report</div>
+              <div class="form-group">
+                <label for="hcReportShift">Shift</label>
+                <select id="hcReportShift" required>
+                  <option value="DAY">DAY</option>
+                  <option value="NIGHT">NIGHT</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="hcReportStatus">Status</label>
+                <select id="hcReportStatus" required>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="PARTIAL">Partial</option>
+                  <option value="HANDED_OVER">Handed Over</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="hcReportRemarks">Handover Remarks</label>
+                <textarea id="hcReportRemarks" rows="3" placeholder="Enter shift handover or completion summary" required></textarea>
+              </div>
+              <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+                <input type="checkbox" id="hcReportEscalate" style="width:auto;" />
+                <label for="hcReportEscalate" style="margin:0; text-transform:none; font-size:13px;">Escalate to SI / CPI-1</label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Shift Report</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">Submitted Shift Reports</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Timestamp</th>
+                      <th>Shift</th>
+                      <th>Status</th>
+                      <th>Review</th>
+                      <th>Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hcReportsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-hc-myduties" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Pending Leave Approvals (PC / WPC Requests)</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Applicant</th>
+                    <th>Designation</th>
+                    <th>Category</th>
+                    <th>Period</th>
+                    <th>Days</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="hcPendingApprovalsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">My Assigned HC Shifts</div>
+            </div>
+            <div id="hcMyDutiesTimeline" class="timeline-grid tabular"></div>
+          </div>
+
+          <div class="grid-2">
+            <form id="hcLeaveForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Apply for Leave / W-OFF</div>
+              <div class="form-group">
+                <label for="hcLeaveType">Leave Type</label>
+                <select id="hcLeaveType" required>
+                  <option value="CL">CL (Casual Leave)</option>
+                  <option value="COM_LEAVE">COM_LEAVE (Commuted Leave)</option>
+                  <option value="W_OFF">W_OFF (Weekly Off)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="hcLeaveStart">Start Date</label>
+                <input type="date" id="hcLeaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="hcLeaveEnd">End Date</label>
+                <input type="date" id="hcLeaveEnd" required />
+              </div>
+              <div class="form-group">
+                <label for="hcLeaveReason">Reason</label>
+                <textarea id="hcLeaveReason" rows="2" placeholder="Reason for leave request" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Leave Request</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">My Leave Status Tracker</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Type</th>
+                      <th>Period</th>
+                      <th>Reason</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hcLeaveTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-hc-notifications" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Squad &amp; Shift Notifications</div>
+            </div>
+            <div id="hcNotificationsList" class="tabular"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. PC / WPC DASHBOARD ==================== -->
+        <!-- ==================== 4. PC / WPC PERSONAL PORTAL ==================== -->
+        <section id="tab-my-overview" class="tab-panel hidden">
+          <div class="kpi-grid tabular">
+            <div class="card">
+              <div class="kpi-label">Today's Duty</div>
+              <div class="kpi-value" id="pcKpiDuty" style="font-size:20px;">-</div>
+              <div class="kpi-sub"><span class="pill pill-slate" id="pcKpiShiftPill">-</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Shift Timing</div>
+              <div class="kpi-value" id="pcKpiTiming" style="font-size:20px;">-</div>
+              <div class="kpi-sub"><span class="pill pill-slate">Scheduled</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Check-In Status</div>
+              <div class="kpi-value" id="pcKpiCheckin" style="font-size:20px;">-</div>
+              <div class="kpi-sub"><span class="pill pill-amber" id="pcKpiCheckinPill">PENDING</span></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Pending Requests</div>
+              <div class="kpi-value" id="pcKpiPendingLeaves">0</div>
+              <div class="kpi-sub"><span class="pill pill-amber">Leave / W-OFF</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Active Duty Assignment</div>
+              <span class="pill pill-green" id="pcActiveDutyBadge">-</span>
+            </div>
+            <div id="pcActiveDutyCard" class="tabular" style="font-size:13.5px; color:var(--text-secondary);"></div>
+          </div>
+        </section>
+
+        <section id="tab-my-roster" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">My Duty Roster</div>
+              <div class="filter-tabs" id="pcRosterFilterTabs">
+                <button type="button" class="filter-tab active" data-filter="ALL">All</button>
+                <button type="button" class="filter-tab" data-filter="DAY">Day</button>
+                <button type="button" class="filter-tab" data-filter="NIGHT">Night</button>
+                <button type="button" class="filter-tab" data-filter="UPCOMING">Upcoming</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Duty Role</th>
+                    <th>Category</th>
+                    <th>Shift</th>
+                    <th>Start / End Time</th>
+                    <th>Location / Beat</th>
+                    <th>Status</th>
+                    <th>Info</th>
+                  </tr>
+                </thead>
+                <tbody id="myRosterTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-my-location" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Active Post &amp; Check-In</div>
+              <button type="button" id="pcCheckInBtn" class="btn btn-primary btn-sm">Check In to Post</button>
+            </div>
+            <div id="pcPostDetails" class="tabular" style="font-size:13.5px; color:var(--text-secondary);"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Duty Location &amp; Shift Timings</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Duty Role</th>
+                    <th>Assigned Beat / Post Location</th>
+                    <th>Shift</th>
+                    <th>Timings</th>
+                    <th>Supervisor</th>
+                  </tr>
+                </thead>
+                <tbody id="myLocationBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-my-leave" class="tab-panel hidden">
+          <div class="grid-2">
+            <form id="myLeaveForm" class="card">
+              <div class="card-title" style="margin-bottom:14px;">Apply for Leave / W-OFF</div>
+              <div class="form-group">
+                <label for="myLeaveType">Leave Type</label>
+                <select id="myLeaveType" required>
+                  <option value="CL">CL (Casual Leave)</option>
+                  <option value="COM_LEAVE">COM_LEAVE (Commuted Leave)</option>
+                  <option value="W_OFF">W_OFF (Weekly Off)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="myLeaveStart">Start Date</label>
+                <input type="date" id="myLeaveStart" required />
+              </div>
+              <div class="form-group">
+                <label for="myLeaveEnd">End Date</label>
+                <input type="date" id="myLeaveEnd" required />
+              </div>
+              <div class="form-group">
+                <label for="myLeaveReason">Remarks</label>
+                <textarea id="myLeaveReason" rows="2" placeholder="Brief remarks" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Leave Request</button>
+            </form>
+
+            <div class="card">
+              <div class="card-header-row">
+                <div class="card-title">My Leave History</div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabular">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Type</th>
+                      <th>Period</th>
+                      <th>Status</th>
+                      <th>Approving Authority</th>
+                    </tr>
+                  </thead>
+                  <tbody id="myLeaveTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-my-attendance" class="tab-panel hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row" style="margin-bottom:0;">
+              <div class="card-title">Monthly Duty Summary</div>
+              <div class="toolbar tabular">
+                <span class="pill pill-slate" id="pcSumTotal">0 Total Shifts</span>
+                <span class="pill pill-green" id="pcSumDay">0 Day Duties</span>
+                <span class="pill pill-amber" id="pcSumNight">0 Night Duties</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Personal Attendance Log</div>
+              <span id="myAttendanceStatusPill" class="pill pill-green">ACTIVE</span>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Duty Role</th>
+                    <th>Scheduled Time</th>
+                    <th>Check-In Time</th>
+                    <th>Status</th>
+                    <th>Verified By</th>
+                  </tr>
+                </thead>
+                <tbody id="myAttendanceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-my-notifications" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Duty &amp; Leave Notifications</div>
+            </div>
+            <div id="myNotificationsList" class="tabular"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <footer class="gov-footer no-print">
+    <div class="gov-container gov-footer-inner">
+      <div class="gov-footer-links">
+        <a href="#about" onclick="return false;">About Department</a>
+        <span>|</span>
+        <a href="#links" onclick="return false;">Important Links</a>
+        <span>|</span>
+        <a href="#support" onclick="return false;">Help and Support</a>
+        <span>|</span>
+        <a href="#privacy" onclick="return false;">Privacy Policy</a>
+        <span>|</span>
+        <a href="#terms" onclick="return false;">Terms and Conditions</a>
+        <span>|</span>
+        <a href="#accessibility" onclick="return false;">Accessibility</a>
+      </div>
+      <div class="gov-copyright">
+        &copy; 2026 Demo / Training Portal &ndash; Shivamogga District Police HRMS (Vinobhanagara Police Station). Not an official Government website.
+      </div>
+    </div>
+  </footer>
+  </div>
+
+  <!-- SLIDE-OVER EXPLAINABILITY DRAWER ("Why?") -->
+  <div id="whyDrawer" class="drawer-backdrop hidden">
+    <div class="drawer">
+      <div class="modal-header">
+        <h3>Duty Allocation Justification</h3>
+        <button type="button" class="modal-close" data-close="whyDrawer">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-meta-box tabular" id="whyDrawerMeta"></div>
+        <div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); margin-bottom:8px;">
+          Rule-Based Engine Explanation
+        </div>
+        <p id="whyDrawerText" style="color:var(--text-secondary); line-height:1.65; font-size:13.5px;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" data-close="whyDrawer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERRIDE MODAL -->
+  <div id="overrideModal" class="modal-backdrop hidden">
+    <form id="overrideForm" class="modal">
+      <div class="modal-header">
+        <h3>Override Duty Assignment</h3>
+        <button type="button" class="modal-close" data-close="overrideModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="overrideAssignmentId" />
+        <div id="overrideSlotMeta" class="drawer-meta-box tabular"></div>
+        <div class="form-group">
+          <label for="overridePersonnelSelect">Replacement Officer</label>
+          <select id="overridePersonnelSelect" required></select>
+        </div>
+        <div class="form-group">
+          <label for="overrideReasonInput">Mandatory Override Reason</label>
+          <textarea id="overrideReasonInput" rows="3" placeholder="Enter administrative reason for overriding automated roster" required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="overrideModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Confirm Override</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- SERVICE REGISTER SLIDE-OVER DRAWER -->
+  <div id="serviceRegisterDrawer" class="drawer-backdrop hidden">
+    <div class="drawer">
+      <div class="modal-header">
+        <h3>Employee Service Register</h3>
+        <button type="button" class="modal-close" data-close="serviceRegisterDrawer">&times;</button>
+      </div>
+      <div class="drawer-body" id="serviceRegisterBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" data-close="serviceRegisterDrawer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT PERSONNEL MODAL -->
+  <div id="personnelModal" class="modal-backdrop hidden">
+    <form id="personnelForm" class="modal">
+      <div class="modal-header">
+        <h3 id="personnelModalTitle">Add Personnel</h3>
+        <button type="button" class="modal-close" data-close="personnelModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editPersonnelId" />
+        <div class="form-group">
+          <label for="persServiceNo">Service Number / User ID</label>
+          <input type="text" id="persServiceNo" placeholder="e.g. PC-21, WPC-5, HC-9" required />
+        </div>
+        <div class="form-group">
+          <label for="persLabel">Numbered Label</label>
+          <input type="text" id="persLabel" placeholder="e.g. PC 21" required />
+        </div>
+        <div class="form-group">
+          <label for="persRank">Rank</label>
+          <select id="persRank" required>
+            <option value="CPI">CPI</option>
+            <option value="SI">SI</option>
+            <option value="ASI">ASI</option>
+            <option value="HC">HC</option>
+            <option value="PC" selected>PC</option>
+            <option value="WPC">WPC</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="persGender">Gender</label>
+          <select id="persGender" required>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+          </select>
+        </div>
+        <div class="form-group" id="persTempPwdGroup">
+          <label for="persTempPassword">Temporary Password</label>
+          <div class="password-wrap">
+            <input type="password" id="persTempPassword" placeholder="Min. 6 characters" />
+            <button type="button" id="togglePersPwdBtn" class="eye-toggle" aria-label="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="form-group" id="persForceResetGroup" style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="persForceReset" checked style="width:auto;" />
+          <label for="persForceReset" style="margin:0; text-transform:none; font-size:13px;">Force password reset on first login</label>
+        </div>
+        <div class="form-group">
+          <label for="persStatus">Employment Status</label>
+          <select id="persStatus" required>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="SUSPENDED">SUSPENDED</option>
+            <option value="TRANSFERRED">TRANSFERRED</option>
+            <option value="RETIRED">RETIRED</option>
+          </select>
+        </div>
+        <div id="personnelFormError" class="error-msg" style="margin-top:4px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="personnelModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Personnel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ADD DOCUMENT MODAL -->
+  <div id="documentModal" class="modal-backdrop hidden">
+    <form id="documentForm" class="modal">
+      <div class="modal-header">
+        <h3>Register Document / Inward File</h3>
+        <button type="button" class="modal-close" data-close="documentModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="docFileNo">File Number</label>
+          <input type="text" id="docFileNo" placeholder="e.g. VBN-ORD-2026-045" required />
+        </div>
+        <div class="form-group">
+          <label for="docType">Document Type</label>
+          <select id="docType" required>
+            <option value="ORDER">ORDER</option>
+            <option value="MEMO">MEMO</option>
+            <option value="INWARD_FILE">INWARD_FILE</option>
+            <option value="ROSTER_PDF">ROSTER_PDF</option>
+            <option value="LEAVE_ORDER">LEAVE_ORDER</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="docTitle">Title / Subject</label>
+          <input type="text" id="docTitle" placeholder="Official subject" required />
+        </div>
+        <div class="form-group">
+          <label for="docStatus">Status</label>
+          <select id="docStatus">
+            <option value="RECEIVED">RECEIVED</option>
+            <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="ARCHIVED">ARCHIVED</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="documentModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Document</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- LEAVE DETAILS MODAL -->
+  <div id="leaveDetailsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Leave Request Details</h3>
+        <button type="button" class="modal-close" data-close="leaveDetailsModal">&times;</button>
+      </div>
+      <div class="modal-body tabular" id="leaveDetailsBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" data-close="leaveDetailsModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEAVE REJECTION REASON MODAL -->
+  <div id="leaveRejectModal" class="modal-backdrop hidden">
+    <form id="leaveRejectForm" class="modal">
+      <div class="modal-header">
+        <h3>Reject Leave Request</h3>
+        <button type="button" class="modal-close" data-close="leaveRejectModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="rejectLeaveId" />
+        <div id="rejectLeaveMeta" class="drawer-meta-box tabular"></div>
+        <div class="form-group">
+          <label for="leaveRejectReasonInput">Mandatory Rejection Reason</label>
+          <textarea id="leaveRejectReasonInput" rows="3" placeholder="Enter official reason for rejecting this leave request" required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="leaveRejectModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Confirm Rejection</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- QUICK JUMP MODAL (Ctrl+K) -->
+  <div id="quickJumpModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Quick Jump</h3>
+        <button type="button" class="modal-close" data-close="quickJumpModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="quickJumpInput" placeholder="Type section name..." style="margin-bottom:12px;" />
+        <div id="quickJumpList" style="display:flex; flex-direction:column; gap:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

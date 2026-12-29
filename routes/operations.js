@@ -1,0 +1,480 @@
+const express = require('express');
+const {
+  Personnel,
+  DutyAssignment,
+  Roster,
+  Attendance,
+  DutyReport,
+  LeaveRequest,
+  AuditLog,
+} = require('../models');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+
+const router = express.Router();
+
+const ROLE_META = {
+  'Day SHO': { timing: '08:00 - 20:00', location: 'Station House Desk' },
+  'Day Sentry': { timing: '08:00 - 20:00', location: 'Main Gate & Lockup' },
+  'SW / ASW': { timing: '09:00 - 18:00', location: 'Station Writer Desk' },
+  'Court Duty': { timing: '09:30 - 17:30', location: 'District Court Complex' },
+  'Akka Pade': { timing: '08:00 - 19:00', location: 'Women Safety Patrol Zone' },
+  'Computer': { timing: '09:00 - 18:00', location: 'CCTNS / Computer Room' },
+  'Process': { timing: '09:00 - 18:00', location: 'Summons & Warrant Desk' },
+  'Petition': { timing: '09:00 - 18:00', location: 'Public Grievance Desk' },
+  'Crime Duty': { timing: '09:00 - 19:00', location: 'Crime Investigation Unit' },
+  'Night SHO': { timing: '20:00 - 08:00', location: 'Station House Desk' },
+  'Night Sentry': { timing: '20:00 - 08:00', location: 'Main Gate & Lockup' },
+  'ERSS Duty': { timing: '20:00 - 08:00', location: '112 ERSS Patrol Vehicle' },
+  'Night Beat 1&2': { timing: '21:00 - 06:00', location: 'Vinobhanagara Beat 1 & 2' },
+  'Night Beat 3&4': { timing: '21:00 - 06:00', location: 'Vinobhanagara Beat 3 & 4' },
+  'G/M Beat': { timing: '21:00 - 06:00', location: 'Gopala / Malligenahalli' },
+  'Special Duty': { timing: '20:00 - 06:00', location: 'VIP / Bandobast Sector' },
+};
+
+function getRoleMeta(dutyName) {
+  return ROLE_META[dutyName] || { timing: '08:00 - 20:00', location: 'Vinobhanagara PS Jurisdiction' };
+}
+
+// ASI / HC Team Portal
+router.get(
+  '/team',
+  authenticateToken,
+  authorizeRoles('ASI', 'HC', 'SI', 'CSI', 'CPI', 'HRMS'),
+  async (req, res) => {
+    try {
+      const latestRoster = await Roster.findOne().sort({ roster_id: -1 }).lean();
+      let assignments = [];
+      if (latestRoster) {
+        assignments = await DutyAssignment.find({ roster_id: latestRoster._id })
+          .populate('duty_role_id')
+          .populate({
+            path: 'personnel_id',
+            populate: { path: 'rank_id', select: 'abbreviation rank_name' },
+          })
+          .sort({ assignment_id: 1 })
+          .lean();
+      }
+
+      const teamMembers = assignments
+        .filter((a) => a.personnel_id && ['PC', 'WPC'].includes(a.personnel_id.rank_id?.abbreviation))
+        .map((a) => {
+          const meta = getRoleMeta(a.duty_role_id?.duty_name);
+          return {
+            assignment_id: a.assignment_id,
+            personnel_id: a.personnel_id._id,
+            service_number: a.personnel_id.service_number,
+            name: a.personnel_id.name,
+            rank: a.personnel_id.rank_id?.abbreviation,
+            duty_name: a.duty_role_id?.duty_name,
+            shift: a.shift,
+            timing: meta.timing,
+            location: meta.location,
+            assignment_status: a.assignment_status,
+          };
+        });
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const [attendances, reports] = await Promise.all([
+        Attendance.find({ duty_date: { $gte: todayStart } })
+          .populate('personnel_id', 'service_number name')
+          .sort({ attendance_id: -1 })
+          .lean(),
+        DutyReport.find()
+          .populate('submitted_by', 'service_number name')
+          .sort({ report_id: -1 })
+          .limit(20)
+          .lean(),
+      ]);
+
+      res.json({ teamMembers, attendances, reports });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/attendance',
+  authenticateToken,
+  authorizeRoles('ASI', 'HC', 'SI', 'CSI', 'CPI', 'HRMS'),
+  async (req, res) => {
+    try {
+      const { personnelId, shift, status, remarks } = req.body;
+      if (!personnelId || !status) {
+        return res.status(400).json({ error: 'Personnel and attendance status are required.' });
+      }
+      const officer = await Personnel.findById(personnelId);
+      if (!officer) {
+        return res.status(404).json({ error: 'Personnel not found.' });
+      }
+
+      const lastAtt = await Attendance.findOne().sort({ attendance_id: -1 });
+      const nextId = lastAtt ? lastAtt.attendance_id + 1 : 1;
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const record = await Attendance.create({
+        attendance_id: nextId,
+        personnel_id: officer._id,
+        duty_date: today,
+        shift: shift || 'DAY',
+        status,
+        marked_by: req.user.service_number,
+        remarks: remarks || '',
+      });
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: status === 'ABSENT' ? 'FLAG_REPLACEMENT_NEEDED' : 'MARK_ATTENDANCE',
+        target_collection: 'attendances',
+        target_id: String(record.attendance_id),
+        reason:
+          status === 'ABSENT'
+            ? `Marked ${officer.service_number} ABSENT (${record.shift}) — Replacement needed (notified ASI/SI/CPI-1).`
+            : `Marked ${officer.service_number} as ${status} (${record.shift} shift).`,
+        changes: { status, shift: record.shift },
+      });
+
+      res.status(201).json(record);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/duty-reports',
+  authenticateToken,
+  authorizeRoles('ASI', 'HC', 'SI', 'CSI', 'CPI', 'HRMS'),
+  async (req, res) => {
+    try {
+      const { shift, completion_status, remarks, escalate_to_command } = req.body;
+      if (!shift || !remarks || !remarks.trim()) {
+        return res.status(400).json({ error: 'Shift and completion remarks are required.' });
+      }
+
+      const lastRep = await DutyReport.findOne().sort({ report_id: -1 });
+      const nextId = lastRep ? lastRep.report_id + 1 : 1;
+
+      const report = await DutyReport.create({
+        report_id: nextId,
+        submitted_by: req.user.id,
+        duty_date: new Date(),
+        shift,
+        completion_status: completion_status || 'COMPLETED',
+        escalate_to_command: Boolean(escalate_to_command),
+        review_status: 'SUBMITTED',
+        remarks: remarks.trim(),
+      });
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'SUBMIT_DUTY_REPORT',
+        target_collection: 'duty_reports',
+        target_id: String(report.report_id),
+        reason: `${shift} shift report (${report.completion_status}): ${report.remarks}`,
+        changes: { shift, completion_status: report.completion_status },
+      });
+
+      res.status(201).json(report);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+// PC / WPC Personal Portal
+router.get('/my-portal', authenticateToken, async (req, res) => {
+  try {
+    const [officerDoc, myAssignmentsRaw, latestRoster] = await Promise.all([
+      Personnel.findById(req.user.id).lean(),
+      DutyAssignment.find({ personnel_id: req.user.id })
+        .populate('duty_role_id')
+        .populate('roster_id', 'roster_id roster_status week_start week_end')
+        .sort({ duty_date: -1, assignment_id: -1 })
+        .lean(),
+      Roster.findOne().sort({ roster_id: -1 }).lean(),
+    ]);
+
+    let supervisorByShift = { DAY: 'HC 1 / ASI 1', NIGHT: 'HC 2 / ASI 1', GENERAL: 'SI 1' };
+    if (latestRoster) {
+      const supAssignments = await DutyAssignment.find({ roster_id: latestRoster._id })
+        .populate({ path: 'personnel_id', populate: { path: 'rank_id', select: 'abbreviation' } })
+        .lean();
+      for (const sh of ['DAY', 'NIGHT']) {
+        const sups = supAssignments
+          .filter((a) => a.shift === sh && a.personnel_id && ['HC', 'ASI'].includes(a.personnel_id.rank_id?.abbreviation))
+          .map((a) => a.personnel_id.name);
+        if (sups.length > 0) supervisorByShift[sh] = sups.join(' / ');
+      }
+    }
+
+    const myDuties = myAssignmentsRaw.map((a) => {
+      const meta = getRoleMeta(a.duty_role_id?.duty_name);
+      return {
+        _id: a._id,
+        assignment_id: a.assignment_id,
+        roster_id: a.roster_id?.roster_id,
+        roster_status: a.roster_id?.roster_status,
+        duty_date: a.duty_date,
+        shift: a.shift,
+        duty_name: a.duty_role_id?.duty_name || '-',
+        duty_category: a.duty_role_id?.duty_category || '-',
+        timing: meta.timing,
+        location: a.duty_role_id?.location || meta.location,
+        supervisor: supervisorByShift[a.shift] || 'HC 1 / ASI 1',
+        assignment_status: a.assignment_status,
+        allocation_reason: a.allocation_reason,
+      };
+    });
+
+    const [myLeaves, myAttendances, recentLogs] = await Promise.all([
+      LeaveRequest.find({ personnel_id: req.user.id })
+        .populate('approved_by', 'service_number name')
+        .sort({ leave_id: -1 })
+        .lean(),
+      Attendance.find({ personnel_id: req.user.id }).sort({ createdAt: -1, duty_date: -1 }).lean(),
+      AuditLog.find({
+        $or: [
+          { reason: { $regex: req.user.service_number, $options: 'i' } },
+          { action: { $in: ['APPROVE_ROSTER', 'PUBLISH_ROSTER'] } },
+        ],
+      })
+        .sort({ timestamp: -1 })
+        .limit(15)
+        .lean(),
+    ]);
+
+    const notifications = [];
+    for (const d of myDuties) {
+      notifications.push({
+        type: d.assignment_status === 'OVERRIDDEN' ? 'ROSTER_CHANGE' : 'DUTY_ASSIGNED',
+        title:
+          d.assignment_status === 'OVERRIDDEN'
+            ? `Roster Updated: ${d.duty_name} (${d.shift})`
+            : `Assigned to ${d.duty_name} (${d.shift})`,
+        detail: `${d.location} | ${d.timing}`,
+        timestamp: d.duty_date,
+      });
+    }
+    for (const l of myLeaves) {
+      if (l.approval_status !== 'PENDING') {
+        notifications.push({
+          type: 'LEAVE_UPDATE',
+          title: `Leave #${l.leave_id} (${l.leave_type}) ${l.approval_status}`,
+          detail: l.reason || 'Processed by station command',
+          timestamp: l.updatedAt || l.start_date,
+        });
+      }
+    }
+    for (const log of recentLogs) {
+      if (log.action === 'APPROVE_ROSTER' || log.action === 'PUBLISH_ROSTER') {
+        notifications.push({
+          type: 'ROSTER_STATUS',
+          title: log.action === 'PUBLISH_ROSTER' ? 'Station Roster Published' : 'Station Roster Approved',
+          detail: log.reason,
+          timestamp: log.timestamp,
+        });
+      }
+    }
+
+    notifications.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    const totalDuties = officerDoc ? officerDoc.total_duties || 0 : 0;
+    const nightDuties = officerDoc ? officerDoc.night_duties || 0 : 0;
+
+    res.json({
+      myDuties,
+      myLeaves,
+      myAttendances,
+      monthlySummary: {
+        total_duties: totalDuties,
+        day_duties: Math.max(0, totalDuties - nightDuties),
+        night_duties: nightDuties,
+      },
+      notifications: notifications.slice(0, 15),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/check-in', authenticateToken, async (req, res) => {
+  try {
+    const { shift, location } = req.body;
+    const lastAtt = await Attendance.findOne().sort({ attendance_id: -1 });
+    const nextId = lastAtt ? lastAtt.attendance_id + 1 : 1;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const record = await Attendance.create({
+      attendance_id: nextId,
+      personnel_id: req.user.id,
+      duty_date: today,
+      shift: shift || 'DAY',
+      status: 'ON_POST',
+      marked_by: req.user.service_number,
+      remarks: location ? `Checked in at ${location}` : 'Self check-in to post',
+    });
+
+    await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'POST_CHECK_IN',
+      target_collection: 'attendances',
+      target_id: String(record.attendance_id),
+      reason: `${req.user.service_number} checked in to post (${record.shift} shift).`,
+      changes: { status: 'ON_POST', shift: record.shift },
+    });
+
+    res.status(201).json(record);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// HC (Head Constable) Portal
+router.get(
+  '/hc-portal',
+  authenticateToken,
+  authorizeRoles('HC', 'ASI', 'SI', 'CSI', 'CPI', 'HRMS'),
+  async (req, res) => {
+    try {
+      const latestRoster = await Roster.findOne().sort({ roster_id: -1 }).lean();
+      let allAssignments = [];
+      if (latestRoster) {
+        allAssignments = await DutyAssignment.find({ roster_id: latestRoster._id })
+          .populate('duty_role_id')
+          .populate({
+            path: 'personnel_id',
+            populate: { path: 'rank_id', select: 'abbreviation rank_name' },
+          })
+          .sort({ assignment_id: 1 })
+          .lean();
+      }
+
+      const myShiftAssignments = allAssignments.filter(
+        (a) => a.personnel_id && a.personnel_id._id.toString() === req.user.id
+      );
+
+      const myDutiesRaw = await DutyAssignment.find({ personnel_id: req.user.id })
+        .populate('duty_role_id')
+        .populate('roster_id', 'roster_id roster_status')
+        .sort({ duty_date: -1, assignment_id: -1 })
+        .lean();
+
+      const myDuties = myDutiesRaw.map((a) => {
+        const meta = getRoleMeta(a.duty_role_id?.duty_name);
+        return {
+          assignment_id: a.assignment_id,
+          duty_date: a.duty_date,
+          shift: a.shift,
+          duty_name: a.duty_role_id?.duty_name || '-',
+          location: a.duty_role_id?.location || meta.location,
+          timing: meta.timing,
+          assignment_status: a.assignment_status,
+        };
+      });
+
+      const myActiveShift = myShiftAssignments[0]
+        ? {
+            duty_name: myShiftAssignments[0].duty_role_id?.duty_name || '-',
+            shift: myShiftAssignments[0].shift,
+            location:
+              myShiftAssignments[0].duty_role_id?.location ||
+              getRoleMeta(myShiftAssignments[0].duty_role_id?.duty_name).location,
+            timing: getRoleMeta(myShiftAssignments[0].duty_role_id?.duty_name).timing,
+            status: myShiftAssignments[0].assignment_status,
+          }
+        : null;
+
+      const squad = allAssignments
+        .filter((a) => a.personnel_id && ['PC', 'WPC'].includes(a.personnel_id.rank_id?.abbreviation))
+        .map((a) => {
+          const meta = getRoleMeta(a.duty_role_id?.duty_name);
+          return {
+            assignment_id: a.assignment_id,
+            personnel_id: a.personnel_id._id,
+            service_number: a.personnel_id.service_number,
+            name: a.personnel_id.name,
+            rank: a.personnel_id.rank_id?.abbreviation,
+            duty_name: a.duty_role_id?.duty_name || '-',
+            shift: a.shift,
+            timing: meta.timing,
+            location: a.duty_role_id?.location || meta.location,
+            assignment_status: a.assignment_status,
+          };
+        });
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+
+      const [attendances, reports, myLeaves, recentLogs] = await Promise.all([
+        Attendance.find({ duty_date: { $gte: todayStart } })
+          .populate('personnel_id', 'service_number name')
+          .sort({ createdAt: -1 })
+          .lean(),
+        DutyReport.find()
+          .populate('submitted_by', 'service_number name')
+          .sort({ report_id: -1 })
+          .limit(20)
+          .lean(),
+        LeaveRequest.find({ personnel_id: req.user.id }).sort({ leave_id: -1 }).lean(),
+        AuditLog.find({
+          $or: [
+            { reason: { $regex: req.user.service_number, $options: 'i' } },
+            { action: { $in: ['APPROVE_ROSTER', 'PUBLISH_ROSTER', 'OVERRIDE_DUTY_ASSIGNMENT', 'FLAG_REPLACEMENT_NEEDED'] } },
+          ],
+        })
+          .sort({ timestamp: -1 })
+          .limit(15)
+          .lean(),
+      ]);
+
+      const notifications = [];
+      for (const d of myDuties) {
+        notifications.push({
+          title: `Shift Assigned: ${d.duty_name} (${d.shift})`,
+          detail: `${d.location} | ${d.timing}`,
+          timestamp: d.duty_date,
+        });
+      }
+      for (const l of myLeaves) {
+        if (l.approval_status !== 'PENDING') {
+          notifications.push({
+            title: `Leave #${l.leave_id} (${l.leave_type}) ${l.approval_status}`,
+            detail: l.reason || 'Processed by station command',
+            timestamp: l.updatedAt || l.start_date,
+          });
+        }
+      }
+      for (const log of recentLogs) {
+        notifications.push({
+          title: log.action.replace(/_/g, ' '),
+          detail: log.reason,
+          timestamp: log.timestamp,
+        });
+      }
+      notifications.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      res.json({
+        myActiveShift,
+        myDuties,
+        squad,
+        attendances,
+        reports,
+        myLeaves,
+        notifications: notifications.slice(0, 15),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+module.exports = router;

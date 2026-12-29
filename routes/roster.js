@@ -1,0 +1,260 @@
+const express = require('express');
+const {
+  Roster,
+  DutyAssignment,
+  Personnel,
+  Document,
+  AuditLog,
+} = require('../models');
+const { generateSmartRoster } = require('../services/rosterEngine');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+
+const router = express.Router();
+
+router.get('/', authenticateToken, async (req, res) => {
+  try {
+    const roster = await Roster.findOne()
+      .sort({ roster_id: -1 })
+      .populate('approved_by', 'service_number name')
+      .lean();
+
+    if (!roster) {
+      return res.json({ roster: null, assignments: [] });
+    }
+
+    const assignments = await DutyAssignment.find({ roster_id: roster._id })
+      .populate('duty_role_id')
+      .populate({
+        path: 'personnel_id',
+        select: 'personnel_id service_number name gender total_duties night_duties rank_id',
+        populate: { path: 'rank_id', select: 'abbreviation rank_name' },
+      })
+      .sort({ assignment_id: 1 })
+      .lean();
+
+    res.json({ roster, assignments });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post(
+  '/generate',
+  authenticateToken,
+  authorizeRoles('HRMS', 'CSI', 'CPI', 'SI'),
+  async (req, res) => {
+    try {
+      const dutyDate = req.body.dutyDate ? new Date(req.body.dutyDate) : new Date();
+      const roster = await generateSmartRoster({
+        dutyDate,
+        actorId: req.user.service_number,
+        actorRole: req.user.role,
+      });
+
+      const assignments = await DutyAssignment.find({ roster_id: roster._id })
+        .populate('duty_role_id')
+        .populate({
+          path: 'personnel_id',
+          select: 'personnel_id service_number name gender total_duties night_duties rank_id',
+          populate: { path: 'rank_id', select: 'abbreviation rank_name' },
+        })
+        .sort({ assignment_id: 1 })
+        .lean();
+
+      res.status(201).json({ roster, assignments });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/:id/approve',
+  authenticateToken,
+  authorizeRoles('HRMS', 'CSI', 'CPI', 'SI'),
+  async (req, res) => {
+    try {
+      const roster = await Roster.findById(req.params.id);
+      if (!roster) {
+        return res.status(404).json({ error: 'Roster not found.' });
+      }
+      if (roster.roster_status === 'APPROVED') {
+        return res.status(400).json({ error: 'Roster is already approved.' });
+      }
+
+      roster.roster_status = 'APPROVED';
+      roster.approved_by = req.user.id;
+      roster.approved_at = new Date();
+      await roster.save();
+
+      const assignments = await DutyAssignment.find({ roster_id: roster._id });
+      for (const a of assignments) {
+        if (a.assignment_status === 'PROPOSED') {
+          a.assignment_status = 'ASSIGNED';
+          await a.save();
+        }
+        if (a.personnel_id) {
+          const inc = a.shift === 'NIGHT' ? { total_duties: 1, night_duties: 1 } : { total_duties: 1 };
+          await Personnel.findByIdAndUpdate(a.personnel_id, { $inc: inc });
+        }
+      }
+
+      const lastDoc = await Document.findOne().sort({ doc_id: -1 });
+      const nextDocId = lastDoc ? lastDoc.doc_id + 1 : 1;
+      await Document.create({
+        doc_id: nextDocId,
+        station_id: roster.station_id,
+        doc_type: 'ROSTER_PDF',
+        title: `Approved Duty Roster #${roster.roster_id} (${new Date(roster.week_start).toISOString().slice(0, 10)})`,
+        status: 'APPROVED',
+        uploaded_by: req.user.service_number,
+        file_url: `/docs/roster-${roster.roster_id}.pdf`,
+      });
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'APPROVE_ROSTER',
+        target_collection: 'rosters',
+        target_id: String(roster.roster_id),
+        reason: `Roster #${roster.roster_id} approved by ${req.user.service_number} (${req.user.role}).`,
+        changes: { roster_status: 'APPROVED' },
+      });
+
+      res.json({ message: 'Roster approved.', roster });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/:id/publish',
+  authenticateToken,
+  authorizeRoles('HRMS', 'CSI', 'CPI', 'SI'),
+  async (req, res) => {
+    try {
+      const roster = await Roster.findById(req.params.id);
+      if (!roster) {
+        return res.status(404).json({ error: 'Roster not found.' });
+      }
+      if (roster.roster_status === 'PUBLISHED') {
+        return res.status(400).json({ error: 'Roster is already published.' });
+      }
+
+      roster.roster_status = 'PUBLISHED';
+      if (!roster.approved_by) {
+        roster.approved_by = req.user.id;
+        roster.approved_at = new Date();
+      }
+      await roster.save();
+
+      await DutyAssignment.updateMany(
+        { roster_id: roster._id, assignment_status: 'PROPOSED' },
+        { $set: { assignment_status: 'ASSIGNED' } }
+      );
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'PUBLISH_ROSTER',
+        target_collection: 'rosters',
+        target_id: String(roster.roster_id),
+        reason: `Roster #${roster.roster_id} published to station personnel by ${req.user.service_number} (${req.user.role}).`,
+        changes: { roster_status: 'PUBLISHED' },
+      });
+
+      res.json({ message: 'Roster published.', roster });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/:id/submit-cpi',
+  authenticateToken,
+  authorizeRoles('SI', 'CSI', 'CPI', 'HRMS'),
+  async (req, res) => {
+    try {
+      const roster = await Roster.findById(req.params.id);
+      if (!roster) {
+        return res.status(404).json({ error: 'Roster not found.' });
+      }
+      roster.roster_status = 'PROPOSED';
+      await roster.save();
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'SUBMIT_ROSTER_TO_CPI',
+        target_collection: 'rosters',
+        target_id: String(roster.roster_id),
+        reason: `Roster #${roster.roster_id} submitted to CPI-1 for final approval by ${req.user.service_number}.`,
+        changes: { roster_status: 'PROPOSED' },
+      });
+
+      res.json({ message: 'Roster submitted to CPI-1.', roster });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+router.post(
+  '/assignments/:assignmentId/override',
+  authenticateToken,
+  authorizeRoles('HRMS', 'CSI', 'CPI', 'SI'),
+  async (req, res) => {
+    try {
+      const { newPersonnelId, reason } = req.body;
+      if (!reason || !reason.trim()) {
+        return res.status(400).json({ error: 'Mandatory override reason is required.' });
+      }
+      if (!newPersonnelId) {
+        return res.status(400).json({ error: 'Replacement personnel must be selected.' });
+      }
+
+      const assignment = await DutyAssignment.findById(req.params.assignmentId).populate('personnel_id');
+      if (!assignment) {
+        return res.status(404).json({ error: 'Duty assignment not found.' });
+      }
+
+      const newOfficer = await Personnel.findById(newPersonnelId).populate('rank_id');
+      if (!newOfficer) {
+        return res.status(404).json({ error: 'Replacement personnel not found.' });
+      }
+
+      const previousLabel = assignment.personnel_id
+        ? assignment.personnel_id.service_number
+        : 'UNFILLED';
+
+      assignment.personnel_id = newOfficer._id;
+      assignment.assignment_status = 'OVERRIDDEN';
+      assignment.override_reason = reason.trim();
+      assignment.allocation_reason =
+        `MANUAL OVERRIDE by ${req.user.service_number} (${req.user.role}): Replaced ${previousLabel} with ${newOfficer.service_number} (${newOfficer.name}). Reason: ${reason.trim()}`;
+      await assignment.save();
+
+      await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'OVERRIDE_DUTY_ASSIGNMENT',
+        target_collection: 'duty_assignments',
+        target_id: String(assignment.assignment_id),
+        reason: reason.trim(),
+        changes: {
+          previous_personnel: previousLabel,
+          new_personnel: newOfficer.service_number,
+          assignment_status: 'OVERRIDDEN',
+        },
+      });
+
+      res.json({ message: 'Assignment overridden.', assignment });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+module.exports = router;
