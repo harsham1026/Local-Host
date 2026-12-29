@@ -1,6 +1,7 @@
 const {
   Personnel,
   Rank,
+  Attendance,
   Availability,
   StationRankStrength,
 } = require('../models');
@@ -18,7 +19,8 @@ async function recalculateStationStrengths(stationId, targetDate = new Date()) {
   const dayEnd = new Date(targetDate);
   dayEnd.setHours(23, 59, 59, 999);
 
-  const [ranks, activePersonnel, unavailableRecords] = await Promise.all([
+  const key = dayStart.toISOString().slice(0, 10);
+  const [ranks, activePersonnel, unavailableRecords, absentAttendances] = await Promise.all([
     Rank.find().sort({ hierarchy_level: 1 }),
     Personnel.find({ station_id: stationId, employment_status: 'ACTIVE' }),
     Availability.find({
@@ -26,11 +28,18 @@ async function recalculateStationStrengths(stationId, targetDate = new Date()) {
       start_date: { $lte: dayEnd },
       end_date: { $gte: dayStart },
     }),
+    Attendance.find({
+      $or: [{ date_key: key }, { duty_date: { $gte: dayStart, $lte: dayEnd } }],
+      status: { $in: ['ABSENT', 'ON_LEAVE', 'WEEKLY_OFF', 'TRAINING'] },
+    }),
   ]);
 
   const unavailableSet = new Set(
     unavailableRecords.map((rec) => rec.personnel_id.toString())
   );
+  for (const att of absentAttendances) {
+    unavailableSet.add(att.personnel_id.toString());
+  }
 
   const updated = [];
   for (const rank of ranks) {
@@ -63,16 +72,24 @@ async function getMinimumThresholdCheck(stationId, targetDate = new Date()) {
   const dayEnd = new Date(targetDate);
   dayEnd.setHours(23, 59, 59, 999);
 
-  const [activePersonnel, unavailableRecords] = await Promise.all([
+  const key = dayStart.toISOString().slice(0, 10);
+  const [activePersonnel, unavailableRecords, absentAttendances] = await Promise.all([
     Personnel.find({ station_id: stationId, employment_status: 'ACTIVE' }).populate('rank_id', 'abbreviation'),
     Availability.find({
       availability_type: { $in: UNAVAILABLE_TYPES },
       start_date: { $lte: dayEnd },
       end_date: { $gte: dayStart },
     }),
+    Attendance.find({
+      $or: [{ date_key: key }, { duty_date: { $gte: dayStart, $lte: dayEnd } }],
+      status: { $in: ['ABSENT', 'ON_LEAVE', 'WEEKLY_OFF', 'TRAINING'] },
+    }),
   ]);
 
   const unavailableSet = new Set(unavailableRecords.map((r) => r.personnel_id.toString()));
+  for (const att of absentAttendances) {
+    unavailableSet.add(att.personnel_id.toString());
+  }
   const availHC = activePersonnel.filter(
     (p) => p.rank_id?.abbreviation === 'HC' && !unavailableSet.has(p._id.toString())
   ).length;
