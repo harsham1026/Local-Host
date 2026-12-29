@@ -699,6 +699,11 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   }
 
   const enteredId = userIdInput.value.trim();
+  const submitBtn = document.getElementById('loginSubmitBtn');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Signing in...';
+  }
   localStorage.setItem('police360_remember_id', enteredId);
   try {
     const data = await apiFetch('/api/auth/login', {
@@ -717,7 +722,13 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     if (securityCodeInput) securityCodeInput.value = '';
     enterWorkspace();
   } catch (err) {
-    loginError.textContent = err.message;
+    loginError.textContent = err.message || 'Sign in failed.';
+    if (typeof showToast === 'function') showToast(loginError.textContent, true);
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Sign in';
+    }
   }
 });
 
