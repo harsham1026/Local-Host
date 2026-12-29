@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: police-hrms-backend
+    name: police360-hrms
     runtime: node
     plan: free
     buildCommand: npm install
@@ -15,5 +15,3 @@ services:
         generateValue: true
       - key: FRONTEND_URL
         sync: false
-      - key: ALLOW_VERCEL_PREVIEWS
-        value: "true"

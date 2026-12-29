@@ -36,10 +36,7 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.length === 0) return callback(null, true);
-      if (
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app')
-      ) {
+      if (allowedOrigins.includes(origin) || origin.endsWith('.onrender.com')) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));

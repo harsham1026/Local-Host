@@ -163,20 +163,12 @@ function showToast(message, isError = false) {
   }, 3200);
 }
 
-function buildApiUrl(url) {
-  const base = String(window.POLICE360_API_BASE || '').replace(/\/+$/, '');
-  if (base && String(url).startsWith('/')) {
-    return `${base}${url}`;
-  }
-  return url;
-}
-
 async function apiFetch(url, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.token) {
     headers['Authorization'] = `Bearer ${state.token}`;
   }
-  const res = await fetch(buildApiUrl(url), { ...options, headers });
+  const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
@@ -4959,7 +4951,7 @@ document.getElementById('payPrintBtn')?.addEventListener('click', () => window.p
 document.getElementById('payExportCsvBtn')?.addEventListener('click', async () => {
   const month = document.getElementById('payMonthSelect').value;
   const year = document.getElementById('payYearInput').value;
-  const res = await fetch(buildApiUrl(`/api/payroll/reports?type=monthly&month=${month}&year=${year}&format=csv`), {
+  const res = await fetch(`/api/payroll/reports?type=monthly&month=${month}&year=${year}&format=csv`, {
     headers: { Authorization: `Bearer ${state.token}` },
   });
   const blob = await res.blob();
@@ -5503,7 +5495,7 @@ document.getElementById('attRefreshBtn')?.addEventListener('click', loadDailyAtt
 document.getElementById('attPrintBtn')?.addEventListener('click', () => window.print());
 document.getElementById('attExportCsvBtn')?.addEventListener('click', async () => {
   const date = document.getElementById('attDateInput')?.value || formatDate(new Date());
-  const res = await fetch(buildApiUrl(`/api/attendance/reports?type=daily&date=${date}&format=csv`), {
+  const res = await fetch(`/api/attendance/reports?type=daily&date=${date}&format=csv`, {
     headers: { Authorization: `Bearer ${state.token}` },
   });
   const blob = await res.blob();
