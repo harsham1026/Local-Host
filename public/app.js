@@ -172,10 +172,6 @@ const HERO_SLIDES_I18N = {
       tagline: 'Service to the Public &ndash; Commitment to Safety',
     },
     {
-      title: 'VINOBHANAGARA<br/>POLICE STATION',
-      tagline: 'POLICE360 HRMS &amp; Explainable Smart Duty Roster',
-    },
-    {
       title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
       tagline: 'Transparent Manpower &amp; Shift Management Portal',
     },
@@ -184,10 +180,6 @@ const HERO_SLIDES_I18N = {
     {
       title: 'ಶಿವಮೊಗ್ಗ<br/>ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
       tagline: 'ಜನಸೇವೆ &ndash; ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
-    },
-    {
-      title: 'ವಿನೋಬನಗರ<br/>ಪೊಲೀಸ್ ಠಾಣೆ',
-      tagline: 'POLICE360 HRMS &amp; ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
     },
     {
       title: 'ಶಿಸ್ತು ಮತ್ತು<br/>ಸಾರ್ವಜನಿಕ ವಿಶ್ವಾಸ',
@@ -235,29 +227,35 @@ document.querySelectorAll('#heroDots .hero-dot').forEach((dot) => {
 const loginError = document.getElementById('loginError');
 const loginInfoMsg = document.getElementById('loginInfoMsg');
 const passwordInput = document.getElementById('password');
-const rememberMeCheckbox = document.getElementById('rememberMe');
 const userIdInput = document.getElementById('userId');
+const securityCodeInput = document.getElementById('securityCodeInput');
+const securityCodeBox = document.getElementById('securityCodeBox');
 
-const savedRememberedId = localStorage.getItem('police360_remember_id');
-if (savedRememberedId) {
-  userIdInput.value = savedRememberedId;
-  rememberMeCheckbox.checked = true;
+function generateSecurityCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
 }
 
-document.getElementById('togglePasswordBtn').addEventListener('click', () => {
+let activeSecurityCode = generateSecurityCode();
+if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+
+document.getElementById('refreshCodeBtn')?.addEventListener('click', () => {
+  activeSecurityCode = generateSecurityCode();
+  if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+  if (securityCodeInput) securityCodeInput.value = '';
+});
+
+const savedRememberedId = localStorage.getItem('police360_remember_id');
+if (savedRememberedId && userIdInput) {
+  userIdInput.value = savedRememberedId;
+}
+
+document.getElementById('togglePasswordBtn')?.addEventListener('click', () => {
   passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
-});
-
-document.getElementById('loginResetBtn').addEventListener('click', () => {
-  loginError.textContent = '';
-  loginInfoMsg.classList.add('hidden');
-  loginInfoMsg.textContent = '';
-});
-
-document.getElementById('forgotPwdLink').addEventListener('click', (e) => {
-  e.preventDefault();
-  loginInfoMsg.textContent = 'For password reset, please contact your Station Writer, CPI-1, or District HRMS Administrator.';
-  loginInfoMsg.classList.remove('hidden');
 });
 
 // Accessibility font-size controls (A-, A, A+) synced across public portal & workspace
@@ -312,11 +310,11 @@ const GOV_I18N = {
     heroNotices: 'Announcements & Notices',
     announcementsHeading: 'DEPARTMENT ANNOUNCEMENTS',
     noticesHeading: 'DEPARTMENT CIRCULARS',
-    heading: 'LOGIN',
-    userId: 'Service Number / User ID',
+    heading: 'Login',
+    userId: 'Assigned Station / CPI ID',
     password: 'Password',
     remember: 'Remember Me',
-    login: 'Login',
+    login: 'Sign in',
     reset: 'Reset',
     signOut: 'Sign Out',
   },
@@ -334,10 +332,10 @@ const GOV_I18N = {
     announcementsHeading: 'ಇಲಾಖಾ ಪ್ರಕಟಣೆಗಳು',
     noticesHeading: 'ಇಲಾಖಾ ಸುತ್ತೋಲೆಗಳು',
     heading: 'ಲಾಗಿನ್',
-    userId: 'ಸೇವಾ ಸಂಖ್ಯೆ / ಬಳಕೆದಾರ ಐಡಿ',
+    userId: 'ನಿಯೋಜಿತ ಠಾಣೆ / CPI ಐಡಿ',
     password: 'ಪಾಸ್‌ವರ್ಡ್',
     remember: 'ನನ್ನನ್ನು ನೆನಪಿಡಿ',
-    login: 'ಲಾಗಿನ್',
+    login: 'ಸೈನ್ ಇನ್',
     reset: 'ಮರುಹೊಂದಿಸಿ',
     signOut: 'ಲಾಗ್ ಔಟ್',
   },
@@ -687,17 +685,22 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   loginError.textContent = '';
   loginInfoMsg.classList.add('hidden');
-  const enteredId = userIdInput.value.trim();
-  if (rememberMeCheckbox.checked) {
-    localStorage.setItem('police360_remember_id', enteredId);
-  } else {
-    localStorage.removeItem('police360_remember_id');
+
+  if (securityCodeInput && securityCodeInput.value.trim().toUpperCase() !== activeSecurityCode) {
+    loginError.textContent = 'Invalid verification code.';
+    activeSecurityCode = generateSecurityCode();
+    if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+    securityCodeInput.value = '';
+    return;
   }
+
+  const enteredId = userIdInput.value.trim();
+  localStorage.setItem('police360_remember_id', enteredId);
   try {
     const data = await apiFetch('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({
-        station: 'Vinobhanagara Police Station',
+        station: 'Shivamogga District Police',
         userId: enteredId,
         password: passwordInput.value,
       }),
@@ -707,6 +710,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     localStorage.setItem('police360_token', data.token);
     localStorage.setItem('police360_user', JSON.stringify(data.user));
     document.getElementById('loginModal').classList.add('hidden');
+    if (securityCodeInput) securityCodeInput.value = '';
     enterWorkspace();
   } catch (err) {
     loginError.textContent = err.message;
@@ -748,6 +752,11 @@ function enterWorkspace() {
   document.getElementById('appHeaderDate').textContent = todayStrHeader;
   document.getElementById('appWelcomeName').textContent = state.user.service_number;
   document.getElementById('appDesignationTag').textContent = DESIGNATION_LABELS[state.user.role] || state.user.role;
+  const stationLabel = state.user.station_name || 'Shivamogga District Police';
+  const appStationEl = document.getElementById('appUserStationName');
+  if (appStationEl) appStationEl.textContent = stationLabel;
+  const bcStationEl = document.getElementById('breadcrumbStationName');
+  if (bcStationEl) bcStationEl.textContent = stationLabel;
   document.getElementById('appServiceTag').textContent = `Service No: ${state.user.service_number}`;
   document.getElementById('topbarUserPill').textContent = `${state.user.service_number} · ${state.user.name}`;
 
@@ -809,7 +818,7 @@ function switchTab(tabId, labelText) {
     document.getElementById('pageSubtitle').textContent =
       tabId === 'hrms-overview'
         ? 'Personnel Strength, Availability and Station Readiness Overview.'
-        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · Vinobhanagara Police Station`;
+        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · ${state.user?.station_name || 'Shivamogga District Police'}`;
   }
   if (currentLang === 'kn') {
     translateDOM(document.body, 'kn');

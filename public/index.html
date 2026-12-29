@@ -83,7 +83,6 @@
       <div class="hero-dots" id="heroDots">
         <button type="button" class="hero-dot active" data-slide="0" aria-label="Slide 1"></button>
         <button type="button" class="hero-dot" data-slide="1" aria-label="Slide 2"></button>
-        <button type="button" class="hero-dot" data-slide="2" aria-label="Slide 3"></button>
       </div>
     </section>
 
@@ -283,61 +282,61 @@
     </footer>
   </section>
 
-  <!-- PERSONNEL LOGIN MODAL (Preserves 100% of existing auth & 7-role routing) -->
+  <!-- LOGIN MODAL (Matches dp LoginView without HRMS label) -->
   <div id="loginModal" class="modal-backdrop hidden">
-    <div class="modal gov-login-modal" style="max-width:500px; border-radius:2px;">
-      <div class="gov-panel-header" style="display:flex; align-items:center; justify-content:space-between;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <img src="/images/ksp-logo.png" alt="KSP" style="width:28px; height:28px; object-fit:contain; background:#fff; border-radius:50%; padding:1px;" />
-          <h2 id="govLoginHeading">LOGIN</h2>
-        </div>
-        <button type="button" class="modal-close" style="color:#ffffff;" data-close="loginModal">&times;</button>
+    <div class="modal dp-login-card">
+      <button type="button" class="dp-login-close" data-close="loginModal" aria-label="Close">&times;</button>
+
+      <div class="dp-login-top">
+        <h2 id="govLoginHeading">Login</h2>
+        <p id="govLoginSub">Shivamogga District Police &mdash; Station &amp; Duty Roster</p>
       </div>
-      <form id="loginForm" class="gov-panel-body">
-        <div class="form-group">
-          <label for="userId" id="govUserIdLabel">Service Number / User ID</label>
-          <input type="text" id="userId" autocomplete="username" required />
+
+      <div class="dp-login-grid">
+        <!-- Left: Official KSP Symbol -->
+        <div class="dp-login-logo-col">
+          <img src="/images/ksp-logo.png" alt="Karnataka State Police" class="dp-login-logo" />
         </div>
 
-        <div class="form-group">
-          <label for="password" id="govPasswordLabel">Password</label>
-          <div class="password-wrap">
-            <input type="password" id="password" autocomplete="current-password" required />
-            <button type="button" id="togglePasswordBtn" class="eye-toggle" aria-label="Show password">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                <circle cx="12" cy="12" r="3"/>
+        <!-- Right: Station / Personnel Login Form -->
+        <form id="loginForm" class="dp-login-form">
+          <div id="loginError" class="error-msg" role="alert"></div>
+          <div id="loginInfoMsg" class="gov-info-notice hidden"></div>
+
+          <div class="form-group">
+            <label for="userId" id="govUserIdLabel">Assigned Station / CPI ID</label>
+            <input type="text" id="userId" autocomplete="username" required />
+          </div>
+
+          <div class="form-group">
+            <label for="password" id="govPasswordLabel">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="password" autocomplete="current-password" required />
+              <button type="button" id="togglePasswordBtn" class="eye-toggle" aria-label="Show password">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="dp-captcha-row">
+            <div id="securityCodeBox" class="dp-captcha-box tabular" aria-label="Verification code"></div>
+            <button type="button" id="refreshCodeBtn" class="dp-captcha-refresh" title="Refresh verification code" aria-label="Refresh code">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
               </svg>
             </button>
+            <input type="text" id="securityCodeInput" class="dp-captcha-input" maxlength="4" autocomplete="off" required />
           </div>
-        </div>
 
-        <div class="gov-form-options">
-          <label class="gov-checkbox-label">
-            <input type="checkbox" id="rememberMe" />
-            <span id="govRememberText">Remember Me</span>
-          </label>
-          <a href="#forgot" id="forgotPwdLink" class="gov-link">Forgot Password?</a>
-        </div>
-
-        <div class="gov-btn-row">
-          <button type="submit" id="loginSubmitBtn" class="gov-btn gov-btn-primary">
-            Login
+          <button type="submit" id="loginSubmitBtn" class="dp-signin-btn">
+            Sign in
           </button>
-          <button type="reset" id="loginResetBtn" class="gov-btn gov-btn-secondary">
-            Reset
-          </button>
-        </div>
-
-        <div id="loginError" class="error-msg" role="alert"></div>
-        <div id="loginInfoMsg" class="gov-info-notice hidden"></div>
-
-        <div class="gov-demo-box tabular">
-          <strong>Demo / Training Account IDs:</strong><br/>
-          SP/HRMS: <code>HRMS</code>, <code>SP</code> &middot; CPI: <code>CPI-1</code>, <code>CSI</code> &middot; SI: <code>SI-1</code>&ndash;<code>SI-3</code><br/>
-          ASI: <code>ASI-1</code>&ndash;<code>ASI-4</code> &middot; HC: <code>HC-1</code>&ndash;<code>HC-8</code> &middot; PC: <code>PC-1</code>&ndash;<code>PC-20</code> &middot; WPC: <code>WPC-1</code>&ndash;<code>WPC-4</code>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -381,7 +380,7 @@
           <span>&middot;</span>
           <span id="appDesignationTag">-</span>
           <span>&middot;</span>
-          <span>Vinobhanagara Police Station</span>
+          <span id="appUserStationName">Shivamogga District Police</span>
         </div>
         <div class="topbar-right">
           <button type="button" id="quickSearchBtn" class="quick-search-btn">
@@ -417,7 +416,7 @@
           <div class="breadcrumb">
             <span class="breadcrumb-root">Shivamogga District Police</span>
             <span class="breadcrumb-sep">/</span>
-            <span class="breadcrumb-root">Vinobhanagara PS</span>
+            <span class="breadcrumb-root" id="breadcrumbStationName">Station</span>
             <span class="breadcrumb-sep">/</span>
             <span class="breadcrumb-current" id="breadcrumbCurrent">Dashboard</span>
           </div>
