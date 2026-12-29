@@ -1579,7 +1579,235 @@ document.getElementById('documentForm').addEventListener('submit', async (e) => 
   }
 });
 
+async function renderKannadaDutySheet(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  try {
+    const [persRes, rosterRes] = await Promise.all([
+      apiFetch('/api/personnel').catch(() => ({ personnel: [] })),
+      apiFetch('/api/roster/current').catch(() => ({ assignments: [] })),
+    ]);
+
+    const people = persRes.personnel || [];
+    const assignments = rosterRes.assignments || [];
+    const stationName = state.user?.station_name || 'ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆ (Vinoba Nagara PS)';
+    const stationCode = state.user?.station_code || 'SMG-VNB-01';
+    const todayStr = formatDate(new Date()).split('-').reverse().join('-');
+
+    const ranks = ['PI', 'PSI', 'ASI', 'HC', 'PC'];
+    const rankMatch = (p, r) => {
+      const abbr = String(p.rank_id?.abbreviation || p.rank || '').toUpperCase();
+      if (r === 'PI') return ['PI', 'CPI', 'CSI'].includes(abbr);
+      if (r === 'PSI') return ['PSI', 'SI'].includes(abbr);
+      if (r === 'PC') return ['PC', 'WPC'].includes(abbr);
+      return abbr === r;
+    };
+
+    const sanctionedMap = { PI: 1, PSI: 4, ASI: 6, HC: 13, PC: 25 };
+    const presentByRank = {};
+    const oodByRank = {};
+    const availByRank = {};
+    ranks.forEach((r) => {
+      const list = people.filter((p) => rankMatch(p, r));
+      presentByRank[r] = list.length;
+      oodByRank[r] = list.filter((p) => p.availability_status === 'OOD').length;
+      availByRank[r] = list.filter((p) => ['AVAILABLE', 'ON_DUTY'].includes(p.availability_status)).length;
+    });
+
+    const pad2 = (n) => (n ? String(n).padStart(2, '0') : '-');
+    const joinList = (arr) => (arr.length ? arr.join(', ') : '—');
+
+    const availASI = joinList(
+      people.filter((p) => rankMatch(p, 'ASI') && ['AVAILABLE', 'ON_DUTY'].includes(p.availability_status)).map((p) => p.service_number)
+    );
+    const availHC = joinList(
+      people.filter((p) => rankMatch(p, 'HC') && ['AVAILABLE', 'ON_DUTY'].includes(p.availability_status)).map((p) => p.service_number)
+    );
+    const availPC = joinList(
+      people.filter((p) => rankMatch(p, 'PC') && ['AVAILABLE', 'ON_DUTY'].includes(p.availability_status)).map((p) => p.service_number)
+    );
+
+    const wOffList = joinList(people.filter((p) => p.availability_status === 'W_OFF').map((p) => p.service_number));
+    const absentList = joinList(people.filter((p) => p.availability_status === 'ABSENT').map((p) => p.service_number));
+    const clList = joinList(people.filter((p) => ['CL', 'EL', 'ML', 'ON_LEAVE'].includes(p.availability_status)).map((p) => p.service_number));
+    const oodList = joinList(people.filter((p) => p.availability_status === 'OOD').map((p) => p.service_number));
+    const trainList = joinList(people.filter((p) => p.availability_status === 'TRAINING').map((p) => p.service_number));
+
+    const matchDuty = (keywords) => {
+      const matched = assignments.filter((a) => {
+        const dn = String(a.duty_role_id?.duty_name || a.duty_name || '').toLowerCase();
+        return keywords.some((k) => dn.includes(k));
+      });
+      const names = matched.map((a) => a.personnel_id?.service_number).filter(Boolean);
+      return names.length ? names.join(', ') : '—';
+    };
+
+    container.innerHTML = `
+      <div class="ks-reg-action no-print">
+        <div>
+          <h3>Official Station Daily Duty Register (Kannada Format)</h3>
+          <p>${stationName} (${stationCode}) &bull; Date: ${todayStr}</p>
+        </div>
+        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Print Official Duty Sheet</button>
+      </div>
+
+      <div class="ks-reg-sheet tabular">
+        <div class="ks-reg-banner">
+          <div>${stationName}</div>
+          <div>ದಿನಾಂಕ / Date: ${todayStr}</div>
+        </div>
+
+        <div class="ks-reg-split">
+          <div class="ks-reg-cases">
+            <div class="ks-reg-subhead">ದಾಖಲಾದ ಪ್ರಕರಣಗಳ ವಿವರ (Registered Cases)</div>
+            <table class="ks-reg-table">
+              <tbody>
+                <tr><td class="ks-reg-label">FIR-</td><td><input type="text" class="ks-reg-input" placeholder="—" /></td></tr>
+                <tr><td class="ks-reg-label">UDR-</td><td><input type="text" class="ks-reg-input" placeholder="—" /></td></tr>
+                <tr><td class="ks-reg-label">KP ACT-</td><td><input type="text" class="ks-reg-input" placeholder="—" /></td></tr>
+                <tr><td class="ks-reg-label">DP-</td><td><input type="text" class="ks-reg-input" placeholder="—" /></td></tr>
+                <tr><td class="ks-reg-label">FA-</td><td><input type="text" class="ks-reg-input" placeholder="—" /></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <div class="ks-reg-subhead">ಅಧಿಕಾರಿ ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರ ಬಲಾಬಲ (Officer &amp; Staff Strength)</div>
+            <table class="ks-reg-table" style="text-align:center;">
+              <thead>
+                <tr>
+                  <th style="width:48px;">ಕ್ರ.ಸಂ</th>
+                  <th style="text-align:left;">ವಿವರ (Particulars)</th>
+                  ${ranks.map((r) => `<th>${r}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1.</td>
+                  <td style="text-align:left;">ಮಂಜೂರಾತಿ ಸಿಬ್ಬಂದಿ (Sanctioned)</td>
+                  ${ranks.map((r) => `<td>${pad2(sanctionedMap[r])}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td>2.</td>
+                  <td style="text-align:left;">ಹಾಲಿ ಇರುವ ಅಧಿಕಾರಿ/ಸಿಬ್ಬಂದಿ (Present)</td>
+                  ${ranks.map((r) => `<td>${pad2(presentByRank[r])}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td>3.</td>
+                  <td style="text-align:left;">ಓಓಡಿ (OOD)</td>
+                  ${ranks.map((r) => `<td>${pad2(oodByRank[r])}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td>4.</td>
+                  <td style="text-align:left;">ಖಾಲಿ ಇರುವ ಅಧಿಕಾರಿ/ಸಿಬ್ಬಂದಿ (Vacant)</td>
+                  ${ranks.map((r) => `<td>${pad2(Math.max(0, sanctionedMap[r] - presentByRank[r]))}</td>`).join('')}
+                </tr>
+                <tr style="font-weight:700; background:#f8fafc;">
+                  <td>5.</td>
+                  <td style="text-align:left;">ಪ್ರಸ್ತುತ ಅಧಿಕಾರಿ/ಸಿಬ್ಬಂದಿ (Current Available)</td>
+                  ${ranks.map((r) => `<td>${pad2(availByRank[r])}</td>`).join('')}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="ks-reg-charge">
+          ಠಾಣಾ ಮೇಲ್ವಿಚಾರಣೆ:- PI / Station Charge (${state.user?.service_number || 'SHO'}) &nbsp;&nbsp;|&nbsp;&nbsp; PSI-1-IO
+        </div>
+
+        <div class="ks-reg-band">ಹಾಜರಾತಿಗೆ ಹಾಜರಾಗಬೇಕಾದವರು (To Report for Attendance)</div>
+        <table class="ks-reg-table outer">
+          <tbody>
+            <tr><td class="ks-reg-label">ASI</td><td>${availASI}</td></tr>
+            <tr><td class="ks-reg-label">HC/WHC</td><td>${availHC}</td></tr>
+            <tr><td class="ks-reg-label">PC/WPC</td><td>${availPC}</td></tr>
+          </tbody>
+        </table>
+
+        <div class="ks-reg-band">ರಜೆಯ ಮೇಲಿರುವವರು (On Leave / Weekly Off / Absent)</div>
+        <table class="ks-reg-table outer">
+          <tbody>
+            <tr>
+              <td class="ks-reg-label">W/OFF</td><td>${wOffList}</td>
+              <td class="ks-reg-label">ABSENT</td><td>${absentList}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">CL</td><td>${clList}</td>
+              <td class="ks-reg-label">COM/Leave</td><td>—</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="ks-reg-band">ಕರ್ತವ್ಯದ ಮೇಲಿರುವವರು (On Duty — Night, ERSS, Akka Pade, Beats &amp; SPL/OOD)</div>
+        <table class="ks-reg-table outer">
+          <tbody>
+            <tr>
+              <td class="ks-reg-label">AKKA PADE</td><td>${matchDuty(['akka'])}</td>
+              <td class="ks-reg-label">SPL DUTY / OOD</td><td>${oodList}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">Night SHO</td><td>${matchDuty(['night sho'])}</td>
+              <td class="ks-reg-label">Night Sentry</td><td>${matchDuty(['night sentry'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">ERSS Duty</td><td>${matchDuty(['erss'])}</td>
+              <td class="ks-reg-label">G/M Beat</td><td>${matchDuty(['g/m', 'gm beat'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">Night Beats</td>
+              <td colspan="3">
+                <strong>Beat 1&amp;2:</strong> ${matchDuty(['beat 1', 'night beat 1'])} &nbsp;|&nbsp;
+                <strong>Beat 3&amp;4:</strong> ${matchDuty(['beat 3', 'night beat 3'])} &nbsp;|&nbsp;
+                <strong>Beat 5:</strong> ${matchDuty(['beat 5'])}
+              </td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">ASI Night Sector</td><td>${matchDuty(['night sector'])}</td>
+              <td class="ks-reg-label">Training / Due</td><td>${trainList}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="ks-reg-band">ಕರ್ತವ್ಯಕ್ಕೆ ನೇಮಿಸಿದ ವಿವರ (Details Assigned to Duty — Day &amp; Station Duties)</div>
+        <table class="ks-reg-table outer">
+          <tbody>
+            <tr>
+              <td class="ks-reg-label">Day SHO</td><td>${matchDuty(['day sho'])}</td>
+              <td class="ks-reg-label">Day Sentry</td><td>${matchDuty(['day sentry'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">SW/ASW</td><td>${matchDuty(['sw', 'asw', 'writer'])}</td>
+              <td class="ks-reg-label">DAY SECTOR</td><td>${matchDuty(['day sector'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">SB</td><td>${matchDuty(['sb'])}</td>
+              <td class="ks-reg-label">PETITION</td><td>${matchDuty(['petition'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">LO Asst</td><td>${matchDuty(['lo '])}</td>
+              <td class="ks-reg-label">COMPUTER</td><td>${matchDuty(['computer'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">Process</td><td>${matchDuty(['process'])}</td>
+              <td class="ks-reg-label">DAY DUTY / W/C</td><td>${matchDuty(['w/c', 'day duty'])}</td>
+            </tr>
+            <tr>
+              <td class="ks-reg-label">COURT Duty</td><td>${matchDuty(['court'])}</td>
+              <td class="ks-reg-label">Crime Duty / DAY</td><td>${matchDuty(['crime'])}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="card"><p class="error-msg">${err.message}</p></div>`;
+  }
+}
+
 async function loadHrmsAudit() {
+  renderKannadaDutySheet('hrmsKannadaDutySheet');
   try {
     const [spData, auditData] = await Promise.all([
       apiFetch('/api/sp/overview'),
@@ -2106,6 +2334,7 @@ document.getElementById('overrideForm').addEventListener('submit', async (e) => 
 });
 
 async function loadShoAuditAndDocs() {
+  renderKannadaDutySheet('shoKannadaDutySheet');
   try {
     const [docsData, auditData, teamData] = await Promise.all([
       apiFetch('/api/documents'),
