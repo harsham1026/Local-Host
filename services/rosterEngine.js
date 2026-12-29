@@ -6,6 +6,7 @@ const {
   Roster,
   DutyAssignment,
   Availability,
+  GeoAssignment,
   AuditLog,
 } = require('../models');
 const { UNAVAILABLE_TYPES } = require('./strengthService');
@@ -48,7 +49,7 @@ async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMI
   const dayEnd = endOfDay(dutyDate);
   const { weekStart, weekEnd } = getWeekBounds(targetDate);
 
-  const [ranks, personnelList, dutyRoles, overlappingAvailabilities] = await Promise.all([
+  const [ranks, personnelList, dutyRoles, overlappingAvailabilities, activeGeoAssignments] = await Promise.all([
     Rank.find(),
     Personnel.find({ station_id: station._id, employment_status: 'ACTIVE' }).populate('rank_id'),
     DutyRole.find().sort({ duty_role_id: 1 }),
@@ -57,11 +58,21 @@ async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMI
       start_date: { $lte: dayEnd },
       end_date: { $gte: targetDate },
     }),
+    GeoAssignment.find({
+      status: 'ACTIVE',
+      start_date: { $lte: dayEnd },
+      end_date: { $gte: targetDate },
+    }).populate('beat_id', 'beat_name'),
   ]);
 
   const unavailableMap = new Map();
   for (const av of overlappingAvailabilities) {
     unavailableMap.set(av.personnel_id.toString(), av.availability_type);
+  }
+
+  const geoAssignmentMap = new Map();
+  for (const ga of activeGeoAssignments) {
+    geoAssignmentMap.set(ga.personnel_id.toString(), ga);
   }
 
   // Create or replace roster for this date/week
@@ -113,6 +124,14 @@ async function generateSmartRoster({ dutyDate = new Date(), actorId = 'HRMS-ADMI
 
         if (unavailableMap.has(pid)) {
           excludedReasons.push(`${candidate.service_number} on ${unavailableMap.get(pid)}`);
+          continue;
+        }
+
+        const geoAssigned = geoAssignmentMap.get(pid);
+        if (geoAssigned && (geoAssigned.shift !== role.default_shift || geoAssigned.duty_type !== role.duty_name)) {
+          excludedReasons.push(
+            `${candidate.service_number} geo-assigned (${geoAssigned.beat_id?.beat_name || 'Beat'} ${geoAssigned.shift})`
+          );
           continue;
         }
 

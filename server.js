@@ -16,6 +16,7 @@ const auditRoutes = require('./routes/audit');
 const dutyRoleRoutes = require('./routes/dutyRoles');
 const spRoutes = require('./routes/sp');
 const operationsRoutes = require('./routes/operations');
+const geoRoutes = require('./routes/geo');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -34,6 +35,7 @@ app.use('/api/audit', auditRoutes);
 app.use('/api/duty-roles', dutyRoleRoutes);
 app.use('/api/sp', spRoutes);
 app.use('/api/operations', operationsRoutes);
+app.use('/api/geo', geoRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({

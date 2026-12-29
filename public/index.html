@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>POLICE360 — Vinobhanagara Police Station HRMS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -1777,6 +1778,115 @@
             <div id="myNotificationsList" class="tabular"></div>
           </div>
         </section>
+
+        <!-- ==================== 5. GEOGRAPHICAL BEAT ASSIGNMENT (GIS) ==================== -->
+        <section id="tab-geo-map" class="tab-panel hidden">
+          <div class="geo-coverage-grid tabular">
+            <div class="card">
+              <div class="kpi-label">Total Beats</div>
+              <div class="kpi-value" id="geoTotalBeats">0</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Assigned Beats</div>
+              <div class="kpi-value" id="geoAssignedBeats">0</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Unassigned Beats</div>
+              <div class="kpi-value" id="geoUnassignedBeats">0</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Personnel Assigned</div>
+              <div class="kpi-value" id="geoPersonnelAssigned">0</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Day Coverage</div>
+              <div class="kpi-value" id="geoDayCoverage">0</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Night Coverage</div>
+              <div class="kpi-value" id="geoNightCoverage">0</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Jurisdiction &amp; Beat Map (Vinobhanagara PS)</div>
+              <div class="toolbar">
+                <button type="button" id="openCreateBeatBtn" class="btn btn-secondary btn-sm hidden">Create Beat</button>
+                <button type="button" id="openGeoAssignBtn" class="btn btn-primary btn-sm hidden">Assign PC / WPC</button>
+              </div>
+            </div>
+
+            <div class="toolbar" style="margin-bottom:12px;">
+              <select id="geoFilterBeat" style="width:175px;">
+                <option value="">All Beats</option>
+              </select>
+              <input type="text" id="geoFilterOfficer" placeholder="Officer / Service No." style="width:170px;" />
+              <select id="geoFilterShift" style="width:120px;">
+                <option value="">All Shifts</option>
+                <option value="DAY">DAY</option>
+                <option value="NIGHT">NIGHT</option>
+              </select>
+              <input type="text" id="geoFilterDutyType" placeholder="Duty Type" style="width:150px;" />
+              <input type="date" id="geoFilterDate" style="width:150px;" />
+            </div>
+
+            <div id="geoMapContainer" class="geo-map-box"></div>
+            <div class="geo-legend tabular">
+              <span><i class="legend-swatch" style="background:#082C50;"></i> Police Station</span>
+              <span><i class="legend-swatch" style="background:#16A34A;"></i> Assigned Beat</span>
+              <span><i class="legend-swatch" style="background:#EA580C;"></i> Unassigned Beat</span>
+              <span><i class="legend-swatch" style="background:#64748B;"></i> Inactive Beat</span>
+              <span style="margin-left:auto; color:var(--text-muted);">Administrative beat assignment only (no live GPS tracking)</span>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Geographical Duty Assignments</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Beat</th>
+                    <th>Service No.</th>
+                    <th>Officer</th>
+                    <th>Designation</th>
+                    <th>Specific Location</th>
+                    <th>Shift</th>
+                    <th>Period</th>
+                    <th>Duty Type</th>
+                    <th id="geoAssignActionCol">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="geoAssignmentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="geoBeatsTableCard">
+            <div class="card-header-row">
+              <div class="card-title">Configured Geographical Beats</div>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Beat Name</th>
+                    <th>Category</th>
+                    <th>Coordinates</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="geoBeatsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -2011,6 +2121,116 @@
     </form>
   </div>
 
+  <!-- GEO BEAT CREATE / EDIT MODAL -->
+  <div id="geoBeatModal" class="modal-backdrop hidden">
+    <form id="geoBeatForm" class="modal">
+      <div class="modal-header">
+        <h3 id="geoBeatModalTitle">Create Geographical Beat</h3>
+        <button type="button" class="modal-close" data-close="geoBeatModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editBeatId" />
+        <div class="form-group">
+          <label for="beatCodeInput">Beat ID / Code</label>
+          <input type="text" id="beatCodeInput" placeholder="e.g. BEAT-07" required />
+        </div>
+        <div class="form-group">
+          <label for="beatNameInput">Beat Name</label>
+          <input type="text" id="beatNameInput" placeholder="e.g. Shivamogga East Sector" required />
+        </div>
+        <div class="form-group">
+          <label for="beatDescInput">Area Description</label>
+          <input type="text" id="beatDescInput" placeholder="Patrol sector details" />
+        </div>
+        <div class="form-group">
+          <label for="beatCategoryInput">Duty Category</label>
+          <select id="beatCategoryInput" required>
+            <option value="BEAT_PATROL">BEAT_PATROL</option>
+            <option value="SPECIAL_SQUAD">SPECIAL_SQUAD</option>
+            <option value="COURT_ESCORT">COURT_ESCORT</option>
+            <option value="SENTRY">SENTRY</option>
+            <option value="STATION_COMMAND">STATION_COMMAND</option>
+            <option value="INVESTIGATION">INVESTIGATION</option>
+          </select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="beatLatInput">Latitude</label>
+            <input type="number" step="0.0001" id="beatLatInput" required />
+          </div>
+          <div class="form-group">
+            <label for="beatLngInput">Longitude</label>
+            <input type="number" step="0.0001" id="beatLngInput" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="beatStatusInput">Status</label>
+          <select id="beatStatusInput">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="INACTIVE">INACTIVE</option>
+          </select>
+        </div>
+        <div id="geoBeatError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="geoBeatModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Beat</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- GEO ASSIGN PC / WPC MODAL -->
+  <div id="geoAssignModal" class="modal-backdrop hidden">
+    <form id="geoAssignForm" class="modal">
+      <div class="modal-header">
+        <h3>Assign PC / WPC to Beat</h3>
+        <button type="button" class="modal-close" data-close="geoAssignModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="geoAssignBeat">Beat Area</label>
+          <select id="geoAssignBeat" required></select>
+        </div>
+        <div class="form-group">
+          <label for="geoAssignOfficer">Eligible PC / WPC Officer</label>
+          <select id="geoAssignOfficer" required></select>
+        </div>
+        <div class="form-group">
+          <label for="geoAssignLocation">Specific Duty Location</label>
+          <input type="text" id="geoAssignLocation" placeholder="e.g. Main Circle Checkpost" required />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignShift">Shift</label>
+            <select id="geoAssignShift" required>
+              <option value="DAY">DAY</option>
+              <option value="NIGHT">NIGHT</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="geoAssignDutyType">Duty Type</label>
+            <input type="text" id="geoAssignDutyType" placeholder="e.g. Night Beat 1&2" required />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="geoAssignStart">Start Date</label>
+            <input type="date" id="geoAssignStart" required />
+          </div>
+          <div class="form-group">
+            <label for="geoAssignEnd">End Date</label>
+            <input type="date" id="geoAssignEnd" required />
+          </div>
+        </div>
+        <div id="geoAssignError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="geoAssignModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Assign Personnel</button>
+      </div>
+    </form>
+  </div>
+
   <!-- QUICK JUMP MODAL (Ctrl+K) -->
   <div id="quickJumpModal" class="modal-backdrop hidden">
     <div class="modal">
@@ -2027,6 +2247,7 @@
 
   <div id="toastContainer" class="toast-container"></div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
