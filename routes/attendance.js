@@ -8,7 +8,7 @@ const {
   AuditLog,
 } = require('../models');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
-const { UNAVAILABLE_TYPES } = require('../services/strengthService');
+const { UNAVAILABLE_TYPES, recalculateStationStrengths } = require('../services/strengthService');
 
 const router = express.Router();
 
@@ -384,6 +384,10 @@ router.post(
 
       await record.save();
 
+      if (officer.station_id) {
+        await recalculateStationStrengths(officer.station_id, start);
+      }
+
       await AuditLog.create({
         actor_id: req.user.service_number,
         actor_role: req.user.role,
@@ -472,6 +476,10 @@ router.post(
         timestamp: new Date(),
       });
       await record.save();
+
+      if (officer.station_id) {
+        await recalculateStationStrengths(officer.station_id, start);
+      }
 
       await AuditLog.create({
         actor_id: req.user.service_number,

@@ -117,8 +117,7 @@ async function generateSmartRoster({
   const { weekStart, weekEnd } = getWeekBounds(baseStart);
   const prevWeekStart = new Date(weekStart);
   prevWeekStart.setDate(weekStart.getDate() - 7);
-  const prevMonthStart = new Date(baseStart);
-  prevMonthStart.setDate(baseStart.getDate() - 30);
+  const prevMonthStart = new Date(baseStart.getFullYear(), baseStart.getMonth() - 1, 1);
 
   const allocRules = {
     balanceWorkload: rules.balanceWorkload !== false,
@@ -173,7 +172,7 @@ async function generateSmartRoster({
     ).lean(),
     DutyAssignment.find({
       duty_date: { $gte: prevMonthStart, $lt: baseStart },
-      assignment_status: { $in: ['ASSIGNED', 'APPROVED', 'OVERRIDDEN'] },
+      assignment_status: { $in: ['PROPOSED', 'ASSIGNED', 'APPROVED', 'OVERRIDDEN'] },
       personnel_id: { $ne: null },
     }).populate('duty_role_id', 'duty_name'),
     DutyAssignment.find({
@@ -187,13 +186,15 @@ async function generateSmartRoster({
     throw new Error('No matching Station Duty Requirements found for the selected filters.');
   }
 
-  // Historical rotation sets
+  // Historical rotation sets (tracks previous cycle so next cycle picks unassigned officers)
   const prevWeekErssSet = new Set();
   const prevWeekNightShoSet = new Set();
   const prevMonthAkkaSet = new Set();
+  const prevCycleByDuty = new Map(); // duty_name_lower -> Set of personnelIds assigned in previous cycle
   const currentWeekNightSentrySet = new Set();
   const currentWeekNightBeatSet = new Set();
   const lastNightDutyByPersonnel = new Map();
+  const curMonthStart = new Date(baseStart.getFullYear(), baseStart.getMonth(), 1);
 
   for (const ra of recentAssignments) {
     const pid = ra.personnel_id.toString();
@@ -203,12 +204,18 @@ async function generateSmartRoster({
     if (rDate >= prevWeekStart && rDate < weekStart) {
       if (dn.includes('erss')) prevWeekErssSet.add(pid);
       if (dn.includes('night sho')) prevWeekNightShoSet.add(pid);
+      if (!prevCycleByDuty.has(dn)) prevCycleByDuty.set(dn, new Set());
+      prevCycleByDuty.get(dn).add(pid);
     }
     if (rDate >= weekStart && rDate <= weekEnd) {
       if (dn.includes('night sentry')) currentWeekNightSentrySet.add(pid);
       if (dn.includes('night beat')) currentWeekNightBeatSet.add(pid);
     }
-    if (dn.includes('akka')) prevMonthAkkaSet.add(pid);
+    if (dn.includes('akka') && rDate < curMonthStart) {
+      prevMonthAkkaSet.add(pid);
+    } else if (dn.includes('akka') && recentAssignments.length > 0 && prevMonthAkkaSet.size === 0) {
+      prevMonthAkkaSet.add(pid);
+    }
 
     if (ra.shift === 'NIGHT') {
       const prev = lastNightDutyByPersonnel.get(pid);
@@ -312,7 +319,8 @@ async function generateSmartRoster({
         : '';
       const reportingPoint = role.reporting_point || 'Station House Desk';
 
-      for (let slot = 0; slot < role.required_personnel; slot++) {
+      const slotCount = dn.includes('akka') ? Math.max(4, role.required_personnel) : role.required_personnel;
+      for (let slot = 0; slot < slotCount; slot++) {
         const rankMatched = personnelList.filter(
           (p) => p.rank_id && eligibleRanks.includes(p.rank_id.abbreviation)
         );
@@ -440,6 +448,12 @@ async function generateSmartRoster({
           if (dn.includes('akka')) {
             const prevA = prevMonthAkkaSet.has(pidA) ? 1 : 0;
             const prevB = prevMonthAkkaSet.has(pidB) ? 1 : 0;
+            if (prevA !== prevB) return prevA - prevB;
+          }
+          const prevRoleSet = prevCycleByDuty.get(dn);
+          if (prevRoleSet) {
+            const prevA = prevRoleSet.has(pidA) ? 1 : 0;
+            const prevB = prevRoleSet.has(pidB) ? 1 : 0;
             if (prevA !== prevB) return prevA - prevB;
           }
 

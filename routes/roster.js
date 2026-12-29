@@ -5,6 +5,7 @@ const {
   DutyRole,
   PoliceStation,
   Personnel,
+  Attendance,
   Availability,
   LeaveRequest,
   Document,
@@ -41,7 +42,38 @@ router.get('/', authenticateToken, async (req, res) => {
     const station = await PoliceStation.findOne({ station_id: 1 }).lean();
     const minimumThresholdCheck = station ? await getMinimumThresholdCheck(station._id, new Date()) : null;
 
-    res.json({ roster, assignments, minimumThresholdCheck });
+    // Cross-check Attendance & Availability to flag absentee/unavailable slots for replacement
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const dayStart = new Date(`${todayKey}T00:00:00.000Z`);
+    const dayEnd = new Date(`${todayKey}T23:59:59.999Z`);
+    const [absentAtts, unavailDocs] = await Promise.all([
+      Attendance.find({
+        $or: [{ date_key: todayKey }, { duty_date: { $gte: dayStart, $lte: dayEnd } }],
+        status: { $in: ['ABSENT', 'ON_LEAVE', 'WEEKLY_OFF'] },
+      }).lean(),
+      Availability.find({
+        availability_type: { $in: UNAVAILABLE_TYPES },
+        start_date: { $lte: dayEnd },
+        end_date: { $gte: dayStart },
+      }).lean(),
+    ]);
+
+    const absentReasonMap = new Map();
+    for (const a of absentAtts) absentReasonMap.set(a.personnel_id.toString(), a.status);
+    for (const u of unavailDocs) absentReasonMap.set(u.personnel_id.toString(), u.availability_type);
+
+    const enrichedAssignments = assignments.map((a) => {
+      const pid = a.personnel_id?._id?.toString();
+      const absReason = pid ? absentReasonMap.get(pid) : null;
+      const needsReplacement = a.assignment_status === 'UNFILLED' || Boolean(absReason);
+      return {
+        ...a,
+        absent_reason: absReason || null,
+        needs_replacement: needsReplacement,
+      };
+    });
+
+    res.json({ roster, assignments: enrichedAssignments, minimumThresholdCheck });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
