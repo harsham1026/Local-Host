@@ -22,14 +22,18 @@ const RANK_HIERARCHY = {
   WPC: 5,
 };
 
-const ALLOWED_CORRECTION_FIELDS = new Set([
-  'name',
-  'date_of_birth',
-  'gender',
-  'mobile_number',
-  'email',
-  'residential_address',
-  'emergency_contact',
+const CORRECTABLE_OFFICIAL_FIELDS = new Map([
+  ['police_station', { dbField: 'police_station_name', label: 'Police Station' }],
+  ['department', { dbField: 'department', label: 'Department' }],
+  ['district', { dbField: 'district', label: 'District' }],
+  ['joining_date', { dbField: 'joining_date', label: 'Date of Joining' }],
+  ['reporting_officer_name', { dbField: 'reporting_officer_name', label: 'Reporting Officer' }],
+  ['reporting_officer_service_number', { dbField: 'reporting_officer_service_number', label: 'Reporting Officer Service Number' }],
+  ['supervisory_rank', { dbField: 'supervisory_rank', label: 'Supervisory Rank' }],
+  ['assigned_police_station', { dbField: 'assigned_police_station', label: 'Assigned Police Station' }],
+  ['rank', { dbField: 'rank_id', label: 'Designation / Rank' }],
+  ['employment_status', { dbField: 'employment_status', label: 'Employment Status' }],
+  ['service_number', { dbField: 'service_number', label: 'Service Number' }],
 ]);
 
 function formatProfile(p) {
@@ -110,6 +114,115 @@ router.get('/me', authenticateToken, async (req, res) => {
   }
 });
 
+// 1b. Self-service update of Personal & Contact Information (all authenticated roles, own profile only)
+router.put('/me', authenticateToken, async (req, res) => {
+  try {
+    const officer = await Personnel.findOne({ personnel_id: req.user.personnel_id })
+      .populate('rank_id', 'rank_id rank_name abbreviation hierarchy_level')
+      .populate('station_id', 'station_name station_code');
+
+    if (!officer) {
+      return res.status(404).json({ error: 'Personnel profile not found for this account.' });
+    }
+
+    const {
+      name,
+      date_of_birth,
+      gender,
+      profile_photo,
+      mobile_number,
+      email,
+      residential_address,
+      emergency_contact,
+    } = req.body;
+
+    if (name !== undefined) {
+      const trimmedName = String(name).trim();
+      if (!trimmedName) {
+        return res.status(400).json({ error: 'Full Name cannot be empty.' });
+      }
+      officer.name = trimmedName;
+    }
+
+    if (date_of_birth !== undefined) {
+      if (date_of_birth) {
+        const dob = new Date(date_of_birth);
+        if (Number.isNaN(dob.getTime())) {
+          return res.status(400).json({ error: 'Invalid Date of Birth.' });
+        }
+        officer.date_of_birth = dob;
+      } else {
+        officer.date_of_birth = null;
+      }
+    }
+
+    if (gender !== undefined) {
+      if (!['Male', 'Female', 'Other'].includes(gender)) {
+        return res.status(400).json({ error: 'Gender must be Male, Female, or Other.' });
+      }
+      officer.gender = gender;
+    }
+
+    if (mobile_number !== undefined) {
+      const mob = String(mobile_number).trim();
+      if (mob && !/^[+\d\s()-]{7,20}$/.test(mob)) {
+        return res.status(400).json({ error: 'Please enter a valid mobile number.' });
+      }
+      officer.mobile_number = mob;
+    }
+
+    if (email !== undefined) {
+      const em = String(email).trim();
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+      officer.email = em;
+    }
+
+    if (residential_address !== undefined) {
+      officer.residential_address = String(residential_address).trim();
+    }
+
+    if (emergency_contact !== undefined) {
+      officer.emergency_contact = String(emergency_contact).trim();
+    }
+
+    if (profile_photo !== undefined) {
+      const photoStr = String(profile_photo);
+      if (photoStr) {
+        if (!/^data:image\/(jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/.test(photoStr)) {
+          return res.status(400).json({ error: 'Profile photograph must be a valid JPG, JPEG, or PNG image.' });
+        }
+        if (photoStr.length > 2.5 * 1024 * 1024) {
+          return res.status(400).json({ error: 'Profile photograph is too large (max 2 MB).' });
+        }
+      }
+      officer.profile_photo = photoStr;
+    }
+
+    await officer.save();
+
+    await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'PROFILE_SELF_UPDATED',
+      target_collection: 'personnel',
+      target_id: String(officer.personnel_id),
+      reason: `${officer.service_number} (${officer.name}) updated their personal/contact profile.`,
+      changes: {
+        updated_fields: Object.keys(req.body).filter((k) =>
+          ['name', 'date_of_birth', 'gender', 'mobile_number', 'email', 'residential_address', 'emergency_contact', 'profile_photo'].includes(k)
+        ),
+        updated_at: new Date().toISOString(),
+      },
+    });
+
+    res.json({ profile: formatProfile(officer) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 2. List all profile correction requests (HRMS / CPI)
 router.get(
   '/correction-requests/list',
@@ -128,7 +241,7 @@ router.get(
   }
 );
 
-// 3. Submit a profile correction request (self-service for PC/WPC/HC/ASI/SI)
+// 3. Submit a profile correction request for official service / reporting fields
 router.post('/correction-requests', authenticateToken, async (req, res) => {
   try {
     const { field_name, requested_value, reason } = req.body;
@@ -136,13 +249,16 @@ router.post('/correction-requests', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'Field name, requested value, and reason are required.' });
     }
 
-    if (!ALLOWED_CORRECTION_FIELDS.has(field_name)) {
-      return res.status(403).json({
-        error: 'You cannot request self-service changes to service number, rank, or administrative permissions.',
+    const fieldMeta = CORRECTABLE_OFFICIAL_FIELDS.get(field_name);
+    if (!fieldMeta) {
+      return res.status(400).json({
+        error: 'Invalid or unsupported correction field selected.',
       });
     }
 
-    const officer = await Personnel.findOne({ personnel_id: req.user.personnel_id });
+    const officer = await Personnel.findOne({ personnel_id: req.user.personnel_id })
+      .populate('rank_id', 'abbreviation')
+      .populate('station_id', 'station_name');
     if (!officer) {
       return res.status(404).json({ error: 'Personnel record not found.' });
     }
@@ -150,11 +266,16 @@ router.post('/correction-requests', authenticateToken, async (req, res) => {
     const lastReq = await ProfileCorrectionRequest.findOne().sort({ request_id: -1 });
     const nextReqId = lastReq ? lastReq.request_id + 1 : 1;
 
-    const currentVal = officer[field_name]
-      ? field_name === 'date_of_birth'
-        ? new Date(officer[field_name]).toISOString().slice(0, 10)
-        : String(officer[field_name])
-      : 'Information Not Provided';
+    let currentVal = 'Information Not Provided';
+    if (field_name === 'police_station') {
+      currentVal = officer.police_station_name || officer.station_id?.station_name || 'Information Not Provided';
+    } else if (field_name === 'rank') {
+      currentVal = officer.rank_id?.abbreviation || 'Information Not Provided';
+    } else if (field_name === 'joining_date') {
+      currentVal = officer.joining_date ? new Date(officer.joining_date).toISOString().slice(0, 10) : 'Information Not Provided';
+    } else if (officer[fieldMeta.dbField]) {
+      currentVal = String(officer[fieldMeta.dbField]);
+    }
 
     const created = await ProfileCorrectionRequest.create({
       request_id: nextReqId,
@@ -202,22 +323,46 @@ router.patch(
         return res.status(404).json({ error: 'Correction request not found.' });
       }
 
+      if (status === 'APPROVED') {
+        const fieldMeta = CORRECTABLE_OFFICIAL_FIELDS.get(corrReq.field_name);
+        const officer = await Personnel.findOne({ personnel_id: corrReq.personnel_id });
+        if (officer && fieldMeta) {
+          if (corrReq.field_name === 'rank') {
+            const rankDoc = await Rank.findOne({ abbreviation: corrReq.requested_value.toUpperCase() });
+            if (!rankDoc) {
+              return res.status(400).json({ error: `Invalid rank: ${corrReq.requested_value}` });
+            }
+            officer.rank_id = rankDoc._id;
+          } else if (corrReq.field_name === 'service_number') {
+            const nextSvc = corrReq.requested_value.toUpperCase();
+            const dup = await Personnel.findOne({ service_number: nextSvc, _id: { $ne: officer._id } });
+            if (dup) {
+              return res.status(409).json({ error: `Service number ${nextSvc} already exists.` });
+            }
+            officer.service_number = nextSvc;
+            officer.login_user_id = nextSvc;
+          } else if (corrReq.field_name === 'joining_date') {
+            const d = new Date(corrReq.requested_value);
+            if (Number.isNaN(d.getTime())) {
+              return res.status(400).json({ error: 'Requested joining date is invalid.' });
+            }
+            officer.joining_date = d;
+          } else if (corrReq.field_name === 'police_station') {
+            officer.police_station_name = corrReq.requested_value;
+            officer.assigned_police_station = corrReq.requested_value;
+          } else {
+            officer[fieldMeta.dbField] = corrReq.requested_value;
+          }
+          await officer.save();
+          await recalculateStationStrengths(officer.station_id, new Date());
+        }
+      }
+
       corrReq.status = status;
       corrReq.reviewed_by = req.user.service_number;
       corrReq.reviewed_at = new Date();
       corrReq.review_remarks = review_remarks ? String(review_remarks).trim() : '';
       await corrReq.save();
-
-      if (status === 'APPROVED' && ALLOWED_CORRECTION_FIELDS.has(corrReq.field_name)) {
-        const officer = await Personnel.findOne({ personnel_id: corrReq.personnel_id });
-        if (officer) {
-          officer[corrReq.field_name] =
-            corrReq.field_name === 'date_of_birth'
-              ? new Date(corrReq.requested_value)
-              : corrReq.requested_value;
-          await officer.save();
-        }
-      }
 
       await AuditLog.create({
         actor_id: req.user.service_number,
