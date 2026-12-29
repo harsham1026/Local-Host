@@ -14,10 +14,7 @@
     <div class="gov-utility-bar">
       <div class="gov-container gov-utility-inner">
         <div class="gov-util-left">
-          <span>ಕರ್ನಾಟಕ ಸರ್ಕಾರ &middot; Government of Karnataka</span>
-        </div>
-        <div class="gov-util-center">
-          <span class="gov-demo-badge">DEMO / TRAINING PORTAL</span>
+          <span id="govUtilLeftText">ಕರ್ನಾಟಕ ಸರ್ಕಾರ &middot; Government of Karnataka</span>
         </div>
         <div class="gov-utility-controls tabular">
           <span id="govLoginDate"></span>
@@ -36,37 +33,30 @@
       </div>
     </div>
 
-    <!-- 3. Main Department Header -->
+    <!-- 3. Official White Masthead Banner (Matches dp) -->
     <header class="gov-header gov-home-header">
-      <div class="gov-container gov-header-inner">
-        <div class="gov-emblem-block">
-          <div class="gov-emblem-placeholder" title="Karnataka Police Emblem (Placeholder)">
-            <svg viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="#0b2545" stroke-width="1.6" aria-hidden="true">
-              <circle cx="28" cy="28" r="25" fill="#f8fafc" stroke="#0b2545" stroke-width="1.8"/>
-              <path d="M28 10l12 5v11c0 8.5-5.1 15.8-12 19-6.9-3.2-12-10.5-12-19V15l12-5z" fill="#eef2ff" stroke="#0b2545"/>
-              <circle cx="28" cy="26" r="5" stroke="#b45309" stroke-width="1.8"/>
-              <path d="M20 39h16" stroke="#b45309" stroke-width="1.8"/>
-            </svg>
-            <span class="gov-emblem-caption">Emblem Placeholder</span>
-          </div>
-          <div>
-            <div class="gov-dept-kicker" id="govDeptKicker">GOVERNMENT OF KARNATAKA &middot; KARNATAKA STATE POLICE</div>
-            <h1 class="gov-dept-title" id="govDeptTitle">SHIVAMOGGA DISTRICT POLICE</h1>
-            <p class="gov-dept-sub" id="govDeptSub">Service to the Public &ndash; Commitment to Safety</p>
-          </div>
-        </div>
-
-        <div class="gov-header-right">
-          <svg class="gov-arch-svg" viewBox="0 0 180 64" width="150" height="54" fill="none" stroke="#cbd5e1" stroke-width="1.2" aria-hidden="true">
-            <path d="M10 60h160M24 60V28h132v32M20 28l70-20 70 20M44 60V34m22 26V34m24 26V34m24 26V34m22 26V34"/>
-            <circle cx="90" cy="20" r="4"/>
-          </svg>
-          <button type="button" id="openHeaderLoginBtn" class="gov-btn gov-btn-primary">
-            HRMS Personnel Login
-          </button>
-        </div>
+      <div class="gov-container gov-masthead-wrap">
+        <img src="/images/header-banner.jpg" alt="Government of Karnataka — District Police, Shivamogga" class="gov-masthead-img" />
+        <span class="sr-only" id="govDeptKicker">GOVERNMENT OF KARNATAKA &middot; KARNATAKA STATE POLICE</span>
+        <span class="sr-only" id="govDeptTitle">SHIVAMOGGA DISTRICT POLICE</span>
+        <span class="sr-only" id="govDeptSub">Service to the Public &ndash; Commitment to Safety</span>
       </div>
     </header>
+
+    <!-- 4. Official KSP Navigation Bar -->
+    <nav class="gov-navbar" aria-label="Primary Navigation">
+      <div class="gov-container gov-nav-inner">
+        <div class="gov-nav-links">
+          <a href="#loginScreen" id="navHomeLink" class="gov-nav-link active">Home</a>
+          <a href="#quickAccessSection" id="navQuickLink" class="gov-nav-link">Quick Access</a>
+          <a href="#noticesSection" id="navNoticesLink" class="gov-nav-link">Announcements &amp; Notices</a>
+          <a href="#govHomeFooter" id="navContactLink" class="gov-nav-link">Contact &amp; Helplines</a>
+        </div>
+        <button type="button" id="openHeaderLoginBtn" class="gov-btn gov-btn-gold gov-nav-login-btn">
+          Login
+        </button>
+      </div>
+    </nav>
 
     <!-- 5. Photographic Hero Banner -->
     <section class="hero-banner" aria-label="Shivamogga District Police Banner">
@@ -81,12 +71,11 @@
           <span class="line-gold"></span>
           <span class="line-red"></span>
         </div>
-        <span class="gov-demo-badge" style="margin-bottom:12px;">DEMO / TRAINING PORTAL</span>
         <h2 class="hero-title" id="heroSlideTitle">SHIVAMOGGA<br/>DISTRICT POLICE</h2>
         <p class="hero-tagline" id="heroSlideTagline">Service to the Public &ndash; Commitment to Safety</p>
         <div class="hero-cta-row">
-          <button type="button" id="heroLoginBtn" class="gov-btn gov-btn-gold">HRMS Personnel Login</button>
-          <a href="#noticesSection" class="gov-btn gov-btn-outline-light">Announcements &amp; Notices</a>
+          <button type="button" id="heroLoginBtn" class="gov-btn gov-btn-gold">Login</button>
+          <a href="#noticesSection" id="heroNoticesBtn" class="gov-btn gov-btn-outline-light">Announcements &amp; Notices</a>
         </div>
       </div>
 
@@ -171,7 +160,7 @@
         <!-- Left Panel: Latest Announcements -->
         <div class="gov-panel">
           <div class="gov-panel-header notices-panel-header">
-            <h2>LATEST ANNOUNCEMENTS (DEMO)</h2>
+            <h2 id="announcementsHeading">LATEST ANNOUNCEMENTS</h2>
             <a href="#noticesSection" class="notices-view-all" onclick="return false;">View All &rarr;</a>
           </div>
           <div class="gov-panel-body notices-list">
@@ -213,7 +202,7 @@
         <!-- Right Panel: Important Notices -->
         <div class="gov-panel">
           <div class="gov-panel-header notices-panel-header">
-            <h2>IMPORTANT NOTICES (DEMO)</h2>
+            <h2 id="noticesHeading">IMPORTANT NOTICES</h2>
             <a href="#noticesSection" class="notices-view-all" onclick="return false;">View All &rarr;</a>
           </div>
           <div class="gov-panel-body notices-list">
@@ -305,7 +294,6 @@
 
         <div class="gov-footer-bottom">
           <div>&copy; 2026 Shivamogga District Police, Government of Karnataka. All Rights Reserved.</div>
-          <div style="color:#fbbf24; font-weight:600; margin-top:4px;">DEMO / TRAINING PORTAL &ndash; For Training and Evaluation Purposes Only.</div>
         </div>
       </div>
     </footer>
@@ -313,9 +301,12 @@
 
   <!-- PERSONNEL LOGIN MODAL (Preserves 100% of existing auth & 7-role routing) -->
   <div id="loginModal" class="modal-backdrop hidden">
-    <div class="modal" style="max-width:460px; border-radius:2px;">
+    <div class="modal gov-login-modal" style="max-width:500px; border-radius:2px;">
       <div class="gov-panel-header" style="display:flex; align-items:center; justify-content:space-between;">
-        <h2 id="govLoginHeading">LOGIN TO KARNATAKA POLICE PORTAL</h2>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img src="/images/ksp-logo.png" alt="KSP" style="width:28px; height:28px; object-fit:contain; background:#fff; border-radius:50%; padding:1px;" />
+          <h2 id="govLoginHeading">LOGIN</h2>
+        </div>
         <button type="button" class="modal-close" style="color:#ffffff;" data-close="loginModal">&times;</button>
       </div>
       <form id="loginForm" class="gov-panel-body">
@@ -372,8 +363,7 @@
     <div class="gov-utility-bar no-print">
       <div class="gov-container gov-utility-inner">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span class="gov-demo-badge">DEMO / TRAINING PORTAL</span>
-          <span>ಕರ್ನಾಟಕ ಸರ್ಕಾರ &middot; Government of Karnataka</span>
+          <span id="appUtilLeftText">ಕರ್ನಾಟಕ ಸರ್ಕಾರ &middot; Government of Karnataka</span>
         </div>
         <div class="gov-utility-controls tabular">
           <span id="appHeaderDate"></span>
@@ -385,37 +375,17 @@
           </div>
           <span class="gov-util-sep">|</span>
           <div class="gov-lang-group" role="group" aria-label="Language selection">
-            <button type="button" class="gov-util-btn active" id="appLangEnBtn">English</button>
-            <button type="button" class="gov-util-btn" id="appLangKnBtn">ಕನ್ನಡ</button>
+            <button type="button" class="gov-util-btn active" id="appLangEnBtn" data-lang="en">English</button>
+            <button type="button" class="gov-util-btn" id="appLangKnBtn" data-lang="kn">ಕನ್ನಡ</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 2B. Department Identity Header -->
+    <!-- 2B. Official White Masthead Banner (Matches dp) -->
     <header class="gov-header no-print">
-      <div class="gov-container gov-header-inner">
-        <div class="gov-emblem-block">
-          <div class="gov-emblem-placeholder" title="Karnataka Police Emblem (Placeholder)">
-            <svg viewBox="0 0 56 56" width="48" height="48" fill="none" stroke="#082C50" stroke-width="1.6" aria-hidden="true">
-              <circle cx="28" cy="28" r="25" fill="#f8fafc" stroke="#082C50" stroke-width="1.8"/>
-              <path d="M28 10l12 5v11c0 8.5-5.1 15.8-12 19-6.9-3.2-12-10.5-12-19V15l12-5z" fill="#eef2ff" stroke="#082C50"/>
-              <circle cx="28" cy="26" r="5" stroke="#b45309" stroke-width="1.8"/>
-              <path d="M20 39h16" stroke="#b45309" stroke-width="1.8"/>
-            </svg>
-            <span class="gov-emblem-caption">Emblem Placeholder</span>
-          </div>
-          <div>
-            <div class="gov-dept-kicker">GOVERNMENT OF KARNATAKA &middot; KARNATAKA STATE POLICE</div>
-            <div class="gov-dept-title" style="font-size:20px;">SHIVAMOGGA DISTRICT POLICE</div>
-            <div class="gov-dept-sub">Service to the Public &ndash; Commitment to Safety</div>
-          </div>
-        </div>
-        <div class="gov-portal-tag">
-          <div class="gov-portal-name">POLICE360 HRMS</div>
-          <div class="gov-portal-desc">Human Resource Management System</div>
-          <div class="gov-portal-desc" style="font-weight:600; color:#082C50;">Vinobhanagara Police Station</div>
-        </div>
+      <div class="gov-container gov-masthead-wrap">
+        <img src="/images/header-banner.jpg" alt="Government of Karnataka — District Police, Shivamogga" class="gov-masthead-img" />
       </div>
     </header>
 
@@ -1844,7 +1814,7 @@
         <a href="#accessibility" onclick="return false;">Accessibility</a>
       </div>
       <div class="gov-copyright">
-        &copy; 2026 Demo / Training Portal &ndash; Shivamogga District Police HRMS (Vinobhanagara Police Station). Not an official Government website.
+        &copy; 2026 Shivamogga District Police &ndash; Karnataka State Police (Vinobhanagara Police Station). All Rights Reserved.
       </div>
     </div>
   </footer>

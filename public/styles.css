@@ -1,30 +1,31 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  --sidebar-bg: #082C50;
-  --sidebar-hover: #123F73;
-  --sidebar-active: #123F73;
+  --sidebar-bg: #002b5c;
+  --sidebar-hover: #00356e;
+  --sidebar-active: #003b7a;
   --sidebar-border: rgba(255, 255, 255, 0.14);
 
-  --navy-primary: #082C50;
-  --navy-gov-blue: #123F73;
-  --navy-dark: #062444;
-  --gold-accent: #E5B43C;
+  --navy-primary: #002b5c;
+  --navy-gov-blue: #003b7a;
+  --navy-dark: #1b2638;
+  --navy-nav-border: #001d3d;
+  --gold-accent: #d4a017;
 
-  --canvas-bg: #F3F5F8;
-  --surface: #FFFFFF;
-  --surface-subtle: #F8FAFC;
-  --hairline: #D5DCE4;
-  --hairline-strong: #B8C4D4;
+  --canvas-bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --hairline: #cbd5e1;
+  --hairline-strong: #94a3b8;
 
-  --text-primary: #0F172A;
+  --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #64748B;
+  --text-muted: #64748b;
 
-  --accent: #082C50;
-  --accent-hover: #123F73;
-  --accent-tint: #EFF6FF;
-  --accent-border: #BFDBFE;
+  --accent: #002b5c;
+  --accent-hover: #003b7a;
+  --accent-tint: #eff6ff;
+  --accent-border: #bfdbfe;
 
   --shadow-card: none;
   --shadow-drawer: -4px 0 16px rgba(6, 36, 68, 0.15);
@@ -60,7 +61,18 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Segoe UI", Roboto, "Noto Sans Kannada", "Inter", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+#loginScreen,
+#quickAccessSection,
+#noticesSection,
+#govHomeFooter {
+  scroll-margin-top: 56px;
 }
 
 body {
@@ -104,7 +116,7 @@ h1, h2, h3, .card-title {
   background-color: var(--navy-dark);
   color: #e2e8f0;
   font-size: 12px;
-  border-bottom: 2px solid var(--gold-accent);
+  border-bottom: 1px solid #334155;
   padding: 6px 0;
 }
 
@@ -153,8 +165,38 @@ h1, h2, h3, .card-title {
 
 .gov-header {
   background-color: #ffffff;
-  border-bottom: 2px solid var(--navy-primary);
-  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline);
+  padding: 4px 0;
+}
+
+.gov-masthead-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.gov-masthead-img {
+  width: 100%;
+  max-width: 1120px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gov-login-modal {
+  border-top: 4px solid var(--navy-primary) !important;
 }
 
 .gov-header-inner {
@@ -226,23 +268,42 @@ h1, h2, h3, .card-title {
 
 .gov-navbar {
   background-color: var(--navy-primary);
-  border-bottom: 2px solid var(--navy-dark);
+  border-bottom: 1px solid var(--navy-nav-border);
+  position: sticky;
+  top: 0;
+  z-index: 30;
 }
 
 .gov-nav-inner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gov-nav-links {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
 }
 
+.gov-nav-login-btn {
+  margin: 5px 0;
+  padding: 6px 14px !important;
+  font-size: 12.5px !important;
+  border-radius: 2px !important;
+}
+
 .gov-nav-link {
-  color: #f1f5f9;
+  color: #e2e8f0;
   text-decoration: none;
   font-size: 13px;
-  font-weight: 500;
-  padding: 10px 15px;
+  font-weight: 600;
+  padding: 11px 16px;
   border-right: 1px solid rgba(255, 255, 255, 0.12);
   border-bottom: 3px solid transparent;
+  transition: background-color 0.15s ease;
 }
 
 .gov-nav-link:hover,
@@ -1104,9 +1165,12 @@ textarea:focus {
 }
 
 .gov-role-strip {
-  background: #e9eef5;
-  border-bottom: 1px solid var(--hairline);
+  background: var(--navy-primary);
+  border-bottom: 1px solid var(--navy-nav-border);
   padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
 }
 
 .gov-role-tabs {
@@ -1120,14 +1184,15 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 14px;
+  padding: 11px 16px;
   background: transparent;
   border: none;
   border-bottom: 3px solid transparent;
-  color: var(--navy-primary);
-  font-size: 12.5px;
+  color: #e2e8f0;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .gov-role-tab svg {
@@ -1137,12 +1202,13 @@ textarea:focus {
 }
 
 .gov-role-tab:hover {
-  background: #dce5f2;
+  background: var(--sidebar-hover);
+  color: #ffffff;
 }
 
 .gov-role-tab.active {
-  background: #ffffff;
-  color: var(--navy-gov-blue);
+  background: var(--navy-gov-blue);
+  color: #ffffff;
   border-bottom-color: var(--gold-accent);
 }
 

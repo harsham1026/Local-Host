@@ -159,31 +159,65 @@ function openLoginModal() {
   if (el) el.addEventListener('click', openLoginModal);
 });
 
-const HERO_SLIDES = [
-  {
-    title: 'SHIVAMOGGA<br/>DISTRICT POLICE',
-    tagline: 'Service to the Public &ndash; Commitment to Safety',
-  },
-  {
-    title: 'VINOBHANAGARA<br/>POLICE STATION',
-    tagline: 'POLICE360 HRMS &amp; Explainable Smart Duty Roster',
-  },
-  {
-    title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
-    tagline: 'Transparent Manpower &amp; Shift Management Portal',
-  },
-];
+const HERO_SLIDES_I18N = {
+  en: [
+    {
+      title: 'SHIVAMOGGA<br/>DISTRICT POLICE',
+      tagline: 'Service to the Public &ndash; Commitment to Safety',
+    },
+    {
+      title: 'VINOBHANAGARA<br/>POLICE STATION',
+      tagline: 'POLICE360 HRMS &amp; Explainable Smart Duty Roster',
+    },
+    {
+      title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
+      tagline: 'Transparent Manpower &amp; Shift Management Portal',
+    },
+  ],
+  kn: [
+    {
+      title: 'ಶಿವಮೊಗ್ಗ<br/>ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
+      tagline: 'ಜನಸೇವೆ &ndash; ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
+    },
+    {
+      title: 'ವಿನೋಬನಗರ<br/>ಪೊಲೀಸ್ ಠಾಣೆ',
+      tagline: 'POLICE360 HRMS &amp; ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
+    },
+    {
+      title: 'ಶಿಸ್ತು ಮತ್ತು<br/>ಸಾರ್ವಜನಿಕ ವಿಶ್ವಾಸ',
+      tagline: 'ಪಾರದರ್ಶಕ ಮಾನವಶಕ್ತಿ ಮತ್ತು ಪಾಳಿ ನಿರ್ವಹಣಾ ಪೋರ್ಟಲ್',
+    },
+  ],
+};
 let currentHeroSlide = 0;
+let currentLang = localStorage.getItem('police360_lang') || 'en';
 
 function setHeroSlide(idx) {
-  currentHeroSlide = (idx + HERO_SLIDES.length) % HERO_SLIDES.length;
-  const s = HERO_SLIDES[currentHeroSlide];
+  const slides = HERO_SLIDES_I18N[currentLang] || HERO_SLIDES_I18N.en;
+  currentHeroSlide = (idx + slides.length) % slides.length;
+  const s = slides[currentHeroSlide];
   document.getElementById('heroSlideTitle').innerHTML = s.title;
   document.getElementById('heroSlideTagline').innerHTML = s.tagline;
   document.querySelectorAll('#heroDots .hero-dot').forEach((d, i) => {
     d.classList.toggle('active', i === currentHeroSlide);
   });
 }
+
+// Public navbar navigation active state & smooth scroll
+document.querySelectorAll('.gov-navbar .gov-nav-link').forEach((link) => {
+  link.addEventListener('click', (e) => {
+    const href = link.getAttribute('href');
+    if (href && href.startsWith('#')) {
+      e.preventDefault();
+      document.querySelectorAll('.gov-navbar .gov-nav-link').forEach((l) => l.classList.remove('active'));
+      link.classList.add('active');
+      const target = document.querySelector(href);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  });
+});
 
 document.getElementById('heroPrevBtn').addEventListener('click', () => setHeroSlide(currentHeroSlide - 1));
 document.getElementById('heroNextBtn').addEventListener('click', () => setHeroSlide(currentHeroSlide + 1));
@@ -237,49 +271,105 @@ fontBtns.forEach((cfg) => {
 // Set initial header date on login screen
 document.getElementById('govLoginDate').textContent = formatDate(new Date());
 
-// Language toggle (English / Kannada) on login portal
+// Language toggle (English / Kannada) across public portal & workspace
 const GOV_I18N = {
   en: {
+    utilLeft: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · Government of Karnataka',
     kicker: 'GOVERNMENT OF KARNATAKA · KARNATAKA STATE POLICE',
     title: 'SHIVAMOGGA DISTRICT POLICE',
-    sub: 'Service to the Public – Commitment to Safety (Demo / Training Portal)',
-    heading: 'LOGIN TO KARNATAKA POLICE PORTAL',
+    sub: 'Service to the Public – Commitment to Safety',
+    navHome: 'Home',
+    navQuick: 'Quick Access',
+    navNotices: 'Announcements & Notices',
+    navContact: 'Contact & Helplines',
+    loginBtn: 'Login',
+    heroNotices: 'Announcements & Notices',
+    announcementsHeading: 'LATEST ANNOUNCEMENTS',
+    noticesHeading: 'IMPORTANT NOTICES',
+    heading: 'LOGIN',
     userId: 'Service Number / User ID',
     password: 'Password',
     remember: 'Remember Me',
     login: 'Login',
     reset: 'Reset',
+    signOut: 'Sign Out',
   },
   kn: {
+    utilLeft: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · Government of Karnataka',
     kicker: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್',
     title: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
-    sub: 'ಜನಸೇವೆ – ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ (ಡೆಮೋ / ತರಬೇತಿ ಪೋರ್ಟಲ್)',
-    heading: 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಪೋರ್ಟಲ್ ಲಾಗಿನ್',
+    sub: 'ಜನಸೇವೆ – ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
+    navHome: 'ಮುಖಪುಟ',
+    navQuick: 'ತ್ವರಿತ ಪ್ರವೇಶ',
+    navNotices: 'ಪ್ರಕಟಣೆಗಳು ಮತ್ತು ಸೂಚನೆಗಳು',
+    navContact: 'ಸಂಪರ್ಕ ಮತ್ತು ಸಹಾಯವಾಣಿ',
+    loginBtn: 'ಲಾಗಿನ್',
+    heroNotices: 'ಪ್ರಕಟಣೆಗಳು ಮತ್ತು ಸೂಚನೆಗಳು',
+    announcementsHeading: 'ಇತ್ತೀಚಿನ ಪ್ರಕಟಣೆಗಳು',
+    noticesHeading: 'ಪ್ರಮುಖ ಸೂಚನೆಗಳು',
+    heading: 'ಲಾಗಿನ್',
     userId: 'ಸೇವಾ ಸಂಖ್ಯೆ / ಬಳಕೆದಾರ ಐಡಿ',
     password: 'ಪಾಸ್‌ವರ್ಡ್',
     remember: 'ನನ್ನನ್ನು ನೆನಪಿಡಿ',
     login: 'ಲಾಗಿನ್',
     reset: 'ಮರುಹೊಂದಿಸಿ',
+    signOut: 'ಲಾಗ್ ಔಟ್',
   },
 };
 
-['langEnBtn', 'langKnBtn'].forEach((btnId) => {
-  document.getElementById(btnId).addEventListener('click', () => {
-    const lang = document.getElementById(btnId).getAttribute('data-lang');
-    const t = GOV_I18N[lang];
-    document.getElementById('langEnBtn').classList.toggle('active', lang === 'en');
-    document.getElementById('langKnBtn').classList.toggle('active', lang === 'kn');
-    document.getElementById('govDeptKicker').textContent = t.kicker;
-    document.getElementById('govDeptTitle').textContent = t.title;
-    document.getElementById('govDeptSub').textContent = t.sub;
-    document.getElementById('govLoginHeading').textContent = t.heading;
-    document.getElementById('govUserIdLabel').textContent = t.userId;
-    document.getElementById('govPasswordLabel').textContent = t.password;
-    document.getElementById('govRememberText').textContent = t.remember;
-    document.getElementById('loginSubmitBtn').textContent = t.login;
-    document.getElementById('loginResetBtn').textContent = t.reset;
+function applyLanguage(lang) {
+  currentLang = lang === 'kn' ? 'kn' : 'en';
+  localStorage.setItem('police360_lang', currentLang);
+  const t = GOV_I18N[currentLang];
+
+  ['langEnBtn', 'appLangEnBtn'].forEach((id) => {
+    document.getElementById(id)?.classList.toggle('active', currentLang === 'en');
   });
+  ['langKnBtn', 'appLangKnBtn'].forEach((id) => {
+    document.getElementById(id)?.classList.toggle('active', currentLang === 'kn');
+  });
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setText('govUtilLeftText', t.utilLeft);
+  setText('appUtilLeftText', t.utilLeft);
+  setText('govDeptKicker', t.kicker);
+  setText('govDeptTitle', t.title);
+  setText('govDeptSub', t.sub);
+  setText('navHomeLink', t.navHome);
+  setText('navQuickLink', t.navQuick);
+  setText('navNoticesLink', t.navNotices);
+  setText('navContactLink', t.navContact);
+  setText('openHeaderLoginBtn', t.loginBtn);
+  setText('heroLoginBtn', t.loginBtn);
+  setText('heroNoticesBtn', t.heroNotices);
+  setText('announcementsHeading', t.announcementsHeading);
+  setText('noticesHeading', t.noticesHeading);
+  setText('govLoginHeading', t.heading);
+  setText('govUserIdLabel', t.userId);
+  setText('govPasswordLabel', t.password);
+  setText('govRememberText', t.remember);
+  setText('loginSubmitBtn', t.login);
+  setText('loginResetBtn', t.reset);
+  setText('logoutBtn', t.signOut);
+
+  setHeroSlide(currentHeroSlide);
+}
+
+['langEnBtn', 'langKnBtn', 'appLangEnBtn', 'appLangKnBtn'].forEach((btnId) => {
+  const el = document.getElementById(btnId);
+  if (el) {
+    el.addEventListener('click', () => {
+      const lang = el.getAttribute('data-lang') || (btnId.includes('Kn') ? 'kn' : 'en');
+      applyLanguage(lang);
+    });
+  }
 });
+
+applyLanguage(currentLang);
 
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
