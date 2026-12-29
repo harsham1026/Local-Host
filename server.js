@@ -3,7 +3,6 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 const { seedDatabase } = require('./seed');
 
 const authRoutes = require('./routes/auth');
@@ -37,14 +36,20 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.length === 0) return callback(null, true);
-      if (allowedOrigins.includes(origin) || (process.env.ALLOW_VERCEL_PREVIEWS === 'true' && origin.endsWith('.vercel.app'))) {
+      if (
+        allowedOrigins.includes(origin) ||
+        origin.endsWith('.vercel.app')
+      ) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));
     },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   })
 );
+app.options('*', cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -89,35 +94,50 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: IS_PROD ? 'Internal server error.' : err.message });
 });
 
-async function connectDatabase() {
-  const configuredUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/police360';
-  try {
-    await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 10000 });
-    console.log('Connected to MongoDB:', configuredUri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@'));
-  } catch (err) {
-    if (IS_PROD) {
-      throw new Error(`MongoDB Atlas connection failed in production: ${err.message}`);
-    }
-    console.warn('Local MongoDB unavailable, starting in-memory MongoDB instance...');
-    const mongod = await MongoMemoryServer.create();
-    const memUri = mongod.getUri();
-    await mongoose.connect(memUri);
-    console.log('Connected to MongoMemoryServer:', memUri);
-  }
+let dbConnectPromise = null;
 
-  const seedResult = await seedDatabase(false);
-  if (!seedResult.skipped) {
-    console.log(`Seeded database with ${seedResult.count} personnel records.`);
-  }
+async function connectDatabase() {
+  if (mongoose.connection.readyState === 1) return;
+  if (dbConnectPromise) return dbConnectPromise;
+
+  dbConnectPromise = (async () => {
+    const configuredUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/police360';
+    try {
+      await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 10000 });
+      console.log('Connected to MongoDB:', configuredUri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@'));
+    } catch (err) {
+      if (IS_PROD) {
+        dbConnectPromise = null;
+        throw new Error(`MongoDB Atlas connection failed in production: ${err.message}`);
+      }
+      console.warn('Local MongoDB unavailable, starting in-memory MongoDB instance...');
+      const { MongoMemoryServer } = require('mongodb-memory-server');
+      const mongod = await MongoMemoryServer.create();
+      const memUri = mongod.getUri();
+      await mongoose.connect(memUri);
+      console.log('Connected to MongoMemoryServer:', memUri);
+    }
+
+    const seedResult = await seedDatabase(false);
+    if (!seedResult.skipped) {
+      console.log(`Seeded database with ${seedResult.count} personnel records.`);
+    }
+  })();
+
+  return dbConnectPromise;
 }
 
-connectDatabase()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`POLICE360 server running at http://localhost:${PORT}`);
+if (require.main === module) {
+  connectDatabase()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`POLICE360 server running at http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error('Failed to start server:', err);
-    process.exit(1);
-  });
+}
+
+module.exports = { app, connectDatabase };
