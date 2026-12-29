@@ -69,7 +69,6 @@ html {
 }
 
 #loginScreen,
-#quickAccessSection,
 #noticesSection,
 #govHomeFooter {
   scroll-margin-top: 56px;
@@ -663,64 +662,6 @@ h1, h2, h3, .card-title {
   border-color: #f59e0b;
 }
 
-/* ---------------- 5 QUICK ACCESS CARDS ---------------- */
-.quick-access-section {
-  background: #ffffff;
-  padding: 28px 0;
-  border-bottom: 1px solid #cbd5e1;
-}
-
-.quick-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
-}
-
-.quick-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 16px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-top: 3px solid #0b2545;
-  text-decoration: none;
-  color: #0f172a;
-  position: relative;
-}
-
-.quick-card:hover {
-  background: #eff6ff;
-  border-color: #1e40af;
-}
-
-.quick-card-icon {
-  color: #0b2545;
-  margin-bottom: 10px;
-}
-
-.quick-card-body h3 {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0b2545;
-  margin-bottom: 5px;
-  letter-spacing: 0.02em;
-}
-
-.quick-card-body p {
-  font-size: 12px;
-  color: #475569;
-  line-height: 1.4;
-}
-
-.quick-card-arrow {
-  margin-top: 10px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #1e40af;
-  align-self: flex-end;
-}
-
 /* ---------------- ANNOUNCEMENTS & NOTICES ---------------- */
 .notices-section {
   position: relative;
@@ -920,9 +861,6 @@ h1, h2, h3, .card-title {
 }
 
 @media (max-width: 1024px) {
-  .quick-cards-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .footer-cols {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -934,9 +872,6 @@ h1, h2, h3, .card-title {
   }
   .hero-title {
     font-size: 26px;
-  }
-  .quick-cards-grid {
-    grid-template-columns: 1fr;
   }
   .notices-grid,
   .footer-cols {

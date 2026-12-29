@@ -299,7 +299,6 @@ const GOV_I18N = {
     title: 'SHIVAMOGGA DISTRICT POLICE',
     sub: 'Service to the Public – Commitment to Safety',
     navHome: 'Home',
-    navQuick: 'Quick Access',
     navNotices: 'Announcements & Notices',
     navContact: 'Contact & Helplines',
     loginBtn: 'Login',
@@ -320,7 +319,6 @@ const GOV_I18N = {
     title: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
     sub: 'ಜನಸೇವೆ – ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
     navHome: 'ಮುಖಪುಟ',
-    navQuick: 'ತ್ವರಿತ ಪ್ರವೇಶ',
     navNotices: 'ಪ್ರಕಟಣೆಗಳು ಮತ್ತು ಸೂಚನೆಗಳು',
     navContact: 'ಸಂಪರ್ಕ ಮತ್ತು ಸಹಾಯವಾಣಿ',
     loginBtn: 'ಲಾಗಿನ್',
@@ -360,7 +358,6 @@ function applyLanguage(lang) {
   setText('govDeptTitle', t.title);
   setText('govDeptSub', t.sub);
   setText('navHomeLink', t.navHome);
-  setText('navQuickLink', t.navQuick);
   setText('navNoticesLink', t.navNotices);
   setText('navContactLink', t.navContact);
   setText('openHeaderLoginBtn', t.loginBtn);
