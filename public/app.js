@@ -1962,7 +1962,11 @@ async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = nu
       }
     });
 
-    (data.workers || []).forEach((w) => {
+    const targetWorkers = inst.watchedId
+      ? (data.workers || []).filter((w) => String(w.assignment_id) === String(inst.watchedId))
+      : [];
+
+    targetWorkers.forEach((w) => {
       const color = w.has_live_gps
         ? w.within_station_limit === false
           ? '#dc2626'
@@ -1972,13 +1976,13 @@ async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = nu
         ? `Live GPS Check-in (${w.within_station_limit === false ? 'Outside Limit' : 'Within Limit'}, ${w.distance_meters ?? 0}m)`
         : 'Assigned Post (Awaiting GPS Check-in)';
       const marker = L.circleMarker([w.lat, w.lng], {
-        radius: 8,
+        radius: 9,
         color,
         fillColor: color,
-        fillOpacity: 0.85,
+        fillOpacity: 0.9,
         weight: 2,
       })
-        .bindTooltip(w.service_number, { permanent: true, direction: 'top', offset: [0, -6] })
+        .bindTooltip(`${w.service_number} (${w.duty_name})`, { permanent: true, direction: 'top', offset: [0, -8] })
         .bindPopup(
           `<strong>${w.service_number} (${w.name})</strong> [${w.rank}]<br/>` +
             `Duty: ${w.duty_name} (${w.shift})<br/>` +
@@ -2002,9 +2006,7 @@ async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = nu
           `${worker.has_live_gps ? `Live GPS (${Number(worker.lat).toFixed(5)}, ${Number(worker.lng).toFixed(5)}, ${worker.distance_meters ?? 0}m)` : 'Assigned Post Coordinates (Awaiting Officer GPS Check-In)'}`;
       }
     } else if (statusBar) {
-      const totalW = (data.workers || []).length;
-      const gpsCount = (data.workers || []).filter((w) => w.has_live_gps).length;
-      statusBar.innerHTML = `Showing <strong>${totalW}</strong> assigned working personnel on map (${gpsCount} Live GPS, ${totalW - gpsCount} Assigned Post). Click <strong>Live Location</strong> on any officer below to focus.`;
+      statusBar.innerHTML = `Click <strong>Live Location</strong> on any assigned officer below to view that worker's location on the map.`;
     }
 
     setTimeout(() => inst.map.invalidateSize(), 150);
