@@ -10,10 +10,38 @@ const rosterSchema = new mongoose.Schema(
     },
     week_start: { type: Date, required: true },
     week_end: { type: Date, required: true },
+    roster_type: {
+      type: String,
+      enum: ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'],
+      default: 'DAILY',
+    },
+    station_name: { type: String, default: 'Vinobhanagara Police Station' },
+    generated_by: { type: String, default: '' },
     roster_status: {
       type: String,
-      enum: ['DRAFT', 'PROPOSED', 'APPROVED', 'PUBLISHED'],
-      default: 'PROPOSED',
+      enum: ['DRAFT', 'GENERATED', 'PROPOSED', 'APPROVED', 'PUBLISHED'],
+      default: 'GENERATED',
+    },
+    conflicts: {
+      type: [
+        {
+          type: { type: String },
+          severity: { type: String, default: 'MEDIUM' },
+          duty_date: { type: Date },
+          duty_name: { type: String },
+          shift: { type: String },
+          message: { type: String },
+        },
+      ],
+      default: [],
+    },
+    allocation_rules: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        balanceWorkload: true,
+        avoidConsecutiveNight: true,
+        maxConsecutiveShifts: 2,
+      }),
     },
     approved_by: {
       type: mongoose.Schema.Types.ObjectId,

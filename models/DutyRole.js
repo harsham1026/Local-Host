@@ -17,6 +17,7 @@ const dutyRoleSchema = new mongoose.Schema(
       required: true,
     },
     location: { type: String, default: 'Vinobhanagara PS' },
+    reporting_point: { type: String, default: 'Station House Desk' },
     requires_female: { type: Boolean, default: false },
   },
   { collection: 'duty_roles', timestamps: true }
