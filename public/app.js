@@ -1236,7 +1236,6 @@ async function loadHrmsPersonnel() {
     const data = await apiFetch('/api/personnel');
     state.personnel = data.personnel;
     renderHrmsPersonnel();
-    loadHrmsCorrectionRequests();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -2194,7 +2193,7 @@ async function renderKannadaDutySheet(containerId) {
   try {
     const [persRes, rosterRes] = await Promise.all([
       apiFetch('/api/personnel').catch(() => ({ personnel: [] })),
-      apiFetch('/api/roster/current').catch(() => ({ assignments: [] })),
+      apiFetch('/api/roster').catch(() => ({ assignments: [] })),
     ]);
 
     const people = persRes.personnel || [];
