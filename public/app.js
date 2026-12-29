@@ -2193,7 +2193,7 @@ function renderRoster() {
   if (!state.currentRoster) {
     pill.textContent = 'NO ROSTER';
     pill.className = 'pill pill-amber';
-    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No roster generated yet.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No roster generated yet.</td></tr>';
     return;
   }
 
@@ -2214,28 +2214,26 @@ function renderRoster() {
   tbody.innerHTML = filtered.length
     ? filtered
         .map((a) => {
-          const officerLabel = a.personnel_id
-            ? `${a.personnel_id.service_number} (${a.personnel_id.name})`
-            : 'UNFILLED';
+          const officerCell = a.personnel_id
+            ? `<strong>${a.personnel_id.service_number} (${a.personnel_id.name})</strong>`
+            : `<span class="pill pill-rose">UNFILLED</span>`;
           return `
             <tr>
               <td><span class="pill pill-slate">${a.shift}</span></td>
               <td><strong>${a.duty_role_id ? a.duty_role_id.duty_name : '-'}</strong></td>
-              <td>${a.duty_role_id ? a.duty_role_id.duty_category : '-'}</td>
               <td>${a.duty_role_id ? a.duty_role_id.required_rank : '-'}</td>
-              <td><strong>${officerLabel}</strong></td>
-              <td><span class="pill ${getPillClass(a.assignment_status)}">${a.assignment_status}</span></td>
+              <td>${officerCell}</td>
               <td class="no-print">
                 <div class="toolbar">
                   <button class="btn btn-secondary btn-xs" onclick="openWhyDrawer('${a._id}')">Why?</button>
-                  <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Override</button>
+                  <button class="btn btn-secondary btn-xs" onclick="openOverrideModal('${a._id}')">Change</button>
                 </div>
               </td>
             </tr>
           `;
         })
         .join('')
-    : '<tr><td colspan="7" class="empty-state">No duty slots match this filter.</td></tr>';
+    : '<tr><td colspan="5" class="empty-state">No duty slots match this filter.</td></tr>';
 }
 
 document.getElementById('generateRosterBtn').addEventListener('click', async () => {
