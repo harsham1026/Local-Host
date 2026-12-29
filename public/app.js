@@ -151,9 +151,23 @@ async function apiFetch(url, options = {}) {
   if (state.token) {
     headers['Authorization'] = `Bearer ${state.token}`;
   }
-  const res = await fetch(url, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch (networkErr) {
+    throw new Error('Network unavailable or server waking up. Please retry in a few seconds.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && !String(url).includes('/api/auth/login') && state.token) {
+      state.token = null;
+      state.user = null;
+      localStorage.removeItem('police360_token');
+      localStorage.removeItem('police360_user');
+      document.getElementById('appPortalWrap')?.classList.add('hidden');
+      document.getElementById('loginScreen')?.classList.remove('hidden');
+      openLoginModal();
+    }
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
