@@ -246,12 +246,37 @@ router.get(
           .lean();
       }
 
-      const workers = dutyAssigns.map((a) => {
-        const beat = beats.find((b) =>
-          String(a.duty_location || a.duty_role_id?.location || '').toLowerCase().includes(String(b.beat_name || '').toLowerCase())
-        );
+      const POST_COORDS = [
+        { match: 'court', lat: 13.9345, lng: 75.5732 },
+        { match: 'women', lat: 13.9278, lng: 75.5642 },
+        { match: 'akka', lat: 13.9278, lng: 75.5642 },
+        { match: 'erss', lat: 13.9322, lng: 75.5615 },
+        { match: 'beat 1', lat: 13.9365, lng: 75.5665 },
+        { match: 'beat 3', lat: 13.9248, lng: 75.5718 },
+        { match: 'gopala', lat: 13.9388, lng: 75.5585 },
+        { match: 'malligenahalli', lat: 13.9388, lng: 75.5585 },
+        { match: 'vip', lat: 13.9315, lng: 75.5762 },
+        { match: 'bandobast', lat: 13.9315, lng: 75.5762 },
+        { match: 'gate', lat: 13.9301, lng: 75.5684 },
+        { match: 'cctns', lat: 13.9297, lng: 75.5678 },
+        { match: 'summons', lat: 13.9292, lng: 75.5692 },
+        { match: 'grievance', lat: 13.9306, lng: 75.5672 },
+        { match: 'crime', lat: 13.9288, lng: 75.5668 },
+      ];
+
+      const rawWorkers = [];
+      const seenKey = new Set();
+
+      for (const a of dutyAssigns) {
+        const locText = String(a.duty_location || a.duty_role_id?.location || a.duty_role_id?.duty_name || '').toLowerCase();
+        const beat = beats.find((b) => locText.includes(String(b.beat_name || '').toLowerCase()));
+        const postMatch = POST_COORDS.find((pc) => locText.includes(pc.match));
         const hasLiveGps = a.check_in_lat != null && a.check_in_lng != null;
-        return {
+        const baseLat = hasLiveGps ? a.check_in_lat : beat?.latitude || postMatch?.lat || 13.9299;
+        const baseLng = hasLiveGps ? a.check_in_lng : beat?.longitude || postMatch?.lng || 75.5681;
+
+        seenKey.add(`${a.personnel_id?.service_number}:${a.shift}`);
+        rawWorkers.push({
           assignment_id: a._id,
           service_number: a.personnel_id?.service_number || '',
           name: a.personnel_id?.name || '',
@@ -261,11 +286,49 @@ router.get(
           duty_date: a.duty_date,
           assigned_location: a.duty_location || a.duty_role_id?.location || 'Vinobhanagara PS',
           has_live_gps: hasLiveGps,
-          lat: hasLiveGps ? a.check_in_lat : beat?.latitude || 13.9299,
-          lng: hasLiveGps ? a.check_in_lng : beat?.longitude || 75.5681,
+          lat: baseLat,
+          lng: baseLng,
           check_in_time: a.check_in_time || null,
           within_station_limit: a.within_station_limit ?? null,
           distance_meters: a.distance_meters ?? null,
+        });
+      }
+
+      for (const g of geoAssigns) {
+        if (!g.personnel_id) continue;
+        const key = `${g.personnel_id.service_number}:${g.shift}`;
+        if (seenKey.has(key)) continue;
+        rawWorkers.push({
+          assignment_id: g._id,
+          service_number: g.personnel_id.service_number || g.service_number || '',
+          name: g.personnel_id.name || g.officer_label || '',
+          rank: g.designation || '',
+          duty_name: g.duty_type || 'Geo Beat',
+          shift: g.shift,
+          duty_date: g.start_date,
+          assigned_location: g.specific_location || g.beat_id?.beat_name || 'Beat',
+          has_live_gps: false,
+          lat: g.latitude || g.beat_id?.latitude || 13.9299,
+          lng: g.longitude || g.beat_id?.longitude || 75.5681,
+          check_in_time: null,
+          within_station_limit: null,
+          distance_meters: null,
+        });
+      }
+
+      // Apply small deterministic spiral offset if multiple officers share identical coordinates
+      const coordCount = new Map();
+      const workers = rawWorkers.map((w) => {
+        const cKey = `${Number(w.lat).toFixed(4)},${Number(w.lng).toFixed(4)}`;
+        const count = coordCount.get(cKey) || 0;
+        coordCount.set(cKey, count + 1);
+        if (count === 0) return w;
+        const angle = (count * 2 * Math.PI) / 8;
+        const radius = 0.00035 * Math.ceil(count / 8);
+        return {
+          ...w,
+          lat: Number((w.lat + Math.cos(angle) * radius).toFixed(6)),
+          lng: Number((w.lng + Math.sin(angle) * radius).toFixed(6)),
         };
       });
 

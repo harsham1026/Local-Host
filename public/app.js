@@ -1978,6 +1978,7 @@ async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = nu
         fillOpacity: 0.85,
         weight: 2,
       })
+        .bindTooltip(w.service_number, { permanent: true, direction: 'top', offset: [0, -6] })
         .bindPopup(
           `<strong>${w.service_number} (${w.name})</strong> [${w.rank}]<br/>` +
             `Duty: ${w.duty_name} (${w.shift})<br/>` +
@@ -1989,17 +1990,21 @@ async function renderSharedLiveMap(containerId, statusId, focusAssignmentId = nu
       inst.markers.set(String(w.assignment_id), { marker, worker: w });
     });
 
+    const statusBar = document.getElementById(statusId);
     if (inst.watchedId && inst.markers.has(String(inst.watchedId))) {
       const { marker, worker } = inst.markers.get(String(inst.watchedId));
       inst.map.setView([worker.lat, worker.lng], 16);
       marker.openPopup();
-      const statusBar = document.getElementById(statusId);
       if (statusBar) {
         statusBar.innerHTML =
           `Watching <strong>${worker.service_number} (${worker.name})</strong> &mdash; ` +
           `${worker.duty_name} (${worker.shift}) at <strong>${worker.assigned_location}</strong> | ` +
           `${worker.has_live_gps ? `Live GPS (${Number(worker.lat).toFixed(5)}, ${Number(worker.lng).toFixed(5)}, ${worker.distance_meters ?? 0}m)` : 'Assigned Post Coordinates (Awaiting Officer GPS Check-In)'}`;
       }
+    } else if (statusBar) {
+      const totalW = (data.workers || []).length;
+      const gpsCount = (data.workers || []).filter((w) => w.has_live_gps).length;
+      statusBar.innerHTML = `Showing <strong>${totalW}</strong> assigned working personnel on map (${gpsCount} Live GPS, ${totalW - gpsCount} Assigned Post). Click <strong>Live Location</strong> on any officer below to focus.`;
     }
 
     setTimeout(() => inst.map.invalidateSize(), 150);
