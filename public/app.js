@@ -34,12 +34,15 @@ const ROLE_NAV_CONFIG = {
       { id: 'hrms-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'hrms-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
       { id: 'hrms-personnel', label: 'Personnel Register', icon: 'users' },
+```javascript
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'hrms-leave', label: 'Leave & Approvals', icon: 'calendarOff' },
-      { id: 'hrms-audit', label: 'Reports & Audit Log', icon: 'file' },
+      { id: 'hrms-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
       { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
+```
+
   SHO: {
     subtitle: 'SHO Station Command',
     tabs: [
@@ -775,6 +778,7 @@ function enterWorkspace() {
 
   const groupKey = getRoleGroup(state.user.role);
   const config = ROLE_NAV_CONFIG[groupKey];
+<<<<<<< HEAD
   const isStationLogin = Boolean(
     state.user?.is_station_login ||
       /^(SMG|BDV|SGR|SKP|TTH|CPI-CITY|CPI-CIR|SHO-|HEAD-)/i.test(state.user?.service_number || '')
@@ -784,6 +788,10 @@ function enterWorkspace() {
 
   document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', isStationLogin);
   document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', isStationLogin);
+=======
+  state.activeTabs = config.tabs;
+  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', groupKey === 'HRMS');
+>>>>>>> b653113 (unknown)
 
   const todayStr = formatDate(new Date());
   const curDateEl = document.getElementById('currentDateBadge');
@@ -863,6 +871,7 @@ async function refreshTopbarProfileAvatar() {
 }
 
 document.getElementById('topbarProfileBtn')?.addEventListener('click', () => {
+  if (getRoleGroup(state.user?.role) === 'HRMS') return;
   switchTab('my-profile', 'My Profile');
 });
 
