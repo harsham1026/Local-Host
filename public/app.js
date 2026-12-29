@@ -796,13 +796,8 @@ function enterWorkspace() {
   const tabsToShow = hideProfile ? config.tabs.filter((t) => t.id !== 'my-profile') : config.tabs;
   state.activeTabs = tabsToShow;
 
-<<<<<<< HEAD
   document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', hideProfile);
   document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', hideProfile);
-=======
-  document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', isStationLogin);
-  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', isStationLogin);
->>>>>>> 0b28d237aa3fd56d07bfab4980e9d8c13a8cb9e9
 
   const todayStr = formatDate(new Date());
   const curDateEl = document.getElementById('currentDateBadge');
