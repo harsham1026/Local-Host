@@ -10,6 +10,7 @@ const {
   AuditLog,
 } = require('../models');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { checkWithinStationLimit } = require('../data/stations');
 
 const router = express.Router();
 
@@ -382,12 +383,37 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
 
 router.post('/check-in', authenticateToken, async (req, res) => {
   try {
-    const { shift, location } = req.body;
+    const { shift, location, lat, lng, assignmentId } = req.body;
     const lastAtt = await Attendance.findOne().sort({ attendance_id: -1 });
     const nextId = lastAtt ? lastAtt.attendance_id + 1 : 1;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+
+    let limitCheck = null;
+    const parsedLat = lat !== undefined && lat !== null && lat !== '' ? Number(lat) : null;
+    const parsedLng = lng !== undefined && lng !== null && lng !== '' ? Number(lng) : null;
+    if (parsedLat !== null && parsedLng !== null && !Number.isNaN(parsedLat) && !Number.isNaN(parsedLng)) {
+      limitCheck = checkWithinStationLimit(req.user.station_code || 'SMG-VNB-01', parsedLat, parsedLng);
+
+      // Update latest DutyAssignment for this officer with live check-in GPS & limit status
+      const assignQuery = assignmentId
+        ? { _id: assignmentId }
+        : { personnel_id: req.user.id };
+      const latestAssign = await DutyAssignment.findOne(assignQuery).sort({ duty_date: -1, assignment_id: -1 });
+      if (latestAssign) {
+        latestAssign.check_in_lat = parsedLat;
+        latestAssign.check_in_lng = parsedLng;
+        latestAssign.check_in_time = new Date();
+        latestAssign.distance_meters = limitCheck.distanceMeters;
+        latestAssign.within_station_limit = limitCheck.withinLimit;
+        await latestAssign.save();
+      }
+    }
+
+    const gpsNote = limitCheck
+      ? ` [GPS: ${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)} · ${limitCheck.distanceMeters}m · ${limitCheck.withinLimit ? 'WITHIN STATION LIMIT' : 'OUTSIDE STATION LIMIT'}]`
+      : '';
 
     const record = await Attendance.create({
       attendance_id: nextId,
@@ -396,7 +422,7 @@ router.post('/check-in', authenticateToken, async (req, res) => {
       shift: shift || 'DAY',
       status: 'ON_POST',
       marked_by: req.user.service_number,
-      remarks: location ? `Checked in at ${location}` : 'Self check-in to post',
+      remarks: (location ? `Checked in at ${location}` : 'Self check-in to post') + gpsNote,
     });
 
     await AuditLog.create({
@@ -405,11 +431,18 @@ router.post('/check-in', authenticateToken, async (req, res) => {
       action: 'POST_CHECK_IN',
       target_collection: 'attendances',
       target_id: String(record.attendance_id),
-      reason: `${req.user.service_number} checked in to post (${record.shift} shift).`,
-      changes: { status: 'ON_POST', shift: record.shift },
+      reason: `${req.user.service_number} checked in to post (${record.shift} shift).${gpsNote}`,
+      changes: {
+        status: 'ON_POST',
+        shift: record.shift,
+        lat: parsedLat,
+        lng: parsedLng,
+        within_station_limit: limitCheck ? limitCheck.withinLimit : null,
+        distance_meters: limitCheck ? limitCheck.distanceMeters : null,
+      },
     });
 
-    res.status(201).json(record);
+    res.status(201).json({ record, limitCheck });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

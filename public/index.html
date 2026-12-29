@@ -1963,6 +1963,9 @@
         <button type="button" class="modal-close" data-close="headAssignModal">&times;</button>
       </div>
       <div class="modal-body">
+        <div id="headAssignLimitBadge" class="drawer-meta-box tabular" style="margin-bottom:12px;">
+          Station Limit: Loading...
+        </div>
         <div class="form-group">
           <label for="headAssignRoleSelect">Duty / Work</label>
           <select id="headAssignRoleSelect" required></select>
@@ -1978,6 +1981,21 @@
             <option value="NIGHT">NIGHT</option>
             <option value="GENERAL">GENERAL</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label for="headAssignLocationInput">Duty Location / Beat (Within Station Limit)</label>
+          <input type="text" id="headAssignLocationInput" placeholder="e.g. Beat 1, Main Gate, Bus Stand" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; margin-bottom:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="headAssignLatInput">Latitude (Optional)</label>
+            <input type="text" id="headAssignLatInput" class="tabular" placeholder="13.9299" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="headAssignLngInput">Longitude (Optional)</label>
+            <input type="text" id="headAssignLngInput" class="tabular" placeholder="75.5681" />
+          </div>
+          <button type="button" id="useStationCenterBtn" class="btn btn-secondary btn-sm">Use Station Center</button>
         </div>
         <div class="form-group">
           <label for="headAssignNoteInput">Instructions / Note (Optional)</label>

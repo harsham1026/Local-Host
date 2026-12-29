@@ -350,4 +350,55 @@ const STATIONS = [
   },
 ];
 
-module.exports = { STATIONS };
+const CIRCLE_GEO = {
+  'CITY-SMG-01': { lat: 13.9299, lng: 75.5681, radiusMeters: 5000 },
+  'CITY-SMG-02': { lat: 13.9280, lng: 75.5715, radiusMeters: 5000 },
+  'CIR-SMG-RUR': { lat: 13.9450, lng: 75.5450, radiusMeters: 8000 },
+  'CITY-BDV-01': { lat: 13.8485, lng: 75.7050, radiusMeters: 6000 },
+  'CIR-BDV-RUR': { lat: 13.8550, lng: 75.7200, radiusMeters: 8000 },
+  'CIR-SGR-01': { lat: 14.1670, lng: 75.0341, radiusMeters: 8000 },
+  'CIR-SKP-01': { lat: 14.2712, lng: 75.3578, radiusMeters: 8000 },
+  'CIR-SRB-01': { lat: 14.3792, lng: 75.0913, radiusMeters: 8000 },
+  'CIR-TTH-01': { lat: 13.6884, lng: 75.2455, radiusMeters: 8000 },
+  'CIR-HSN-01': { lat: 13.9167, lng: 75.0667, radiusMeters: 8000 },
+};
+
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function getStationGeo(stationCode) {
+  const station = STATIONS.find((s) => s.stationCode === stationCode) || STATIONS[0];
+  const geo = CIRCLE_GEO[station.circleId] || CIRCLE_GEO['CITY-SMG-01'];
+  return {
+    stationCode: station.stationCode,
+    stationName: station.name,
+    circleId: station.circleId,
+    centerLat: geo.lat,
+    centerLng: geo.lng,
+    radiusMeters: geo.radiusMeters,
+  };
+}
+
+function checkWithinStationLimit(stationCode, lat, lng) {
+  const geo = getStationGeo(stationCode);
+  const distanceMeters = haversineMeters(geo.centerLat, geo.centerLng, Number(lat), Number(lng));
+  return {
+    withinLimit: distanceMeters <= geo.radiusMeters,
+    distanceMeters,
+    radiusMeters: geo.radiusMeters,
+    stationName: geo.stationName,
+    stationCode: geo.stationCode,
+    centerLat: geo.centerLat,
+    centerLng: geo.centerLng,
+  };
+}
+
+module.exports = { STATIONS, haversineMeters, getStationGeo, checkWithinStationLimit };

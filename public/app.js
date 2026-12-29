@@ -2457,8 +2457,21 @@ function renderRoster() {
   tbody.innerHTML = filtered.length
     ? filtered
         .map((a) => {
+          const locLine = a.assigned_location
+            ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Post: ${a.assigned_location}</div>`
+            : '';
+          let trackBadge = '';
+          if (a.personnel_id) {
+            if (a.within_station_limit === true) {
+              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-green">On Post &middot; Within Limit (${a.distance_meters ?? 0}m)</span></div>`;
+            } else if (a.within_station_limit === false) {
+              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-rose">Outside Station Limit (${a.distance_meters ?? 0}m)</span></div>`;
+            } else if (a.check_in_time) {
+              trackBadge = `<div style="margin-top:3px;"><span class="pill pill-green">Checked In</span></div>`;
+            }
+          }
           const officerCell = a.personnel_id
-            ? `<strong>${a.personnel_id.service_number} (${a.personnel_id.name})</strong>`
+            ? `<strong>${a.personnel_id.service_number} (${a.personnel_id.name})</strong>${locLine}${trackBadge}`
             : `<span class="pill pill-rose">UNFILLED</span>`;
           return `
             <tr>
@@ -2574,15 +2587,24 @@ document.getElementById('overrideForm').addEventListener('submit', async (e) => 
   }
 });
 
+let activeStationGeo = null;
+
 document.getElementById('openHeadAssignBtn')?.addEventListener('click', async () => {
   try {
-    const [rolesRes, persRes] = await Promise.all([
+    const [rolesRes, persRes, geoRes] = await Promise.all([
       apiFetch('/api/duty-roles'),
       state.personnel.length ? Promise.resolve({ personnel: state.personnel }) : apiFetch('/api/personnel'),
+      apiFetch('/api/roster/station-limits').catch(() => null),
     ]);
     const roles = rolesRes.dutyRoles || [];
     const people = persRes.personnel || [];
     if (!state.personnel.length) state.personnel = people;
+
+    activeStationGeo = geoRes;
+    const badgeEl = document.getElementById('headAssignLimitBadge');
+    if (badgeEl && geoRes) {
+      badgeEl.textContent = `Station Limit: ${geoRes.stationName} (${geoRes.stationCode}) — ${geoRes.radiusMeters}m radius around (${geoRes.centerLat}, ${geoRes.centerLng})`;
+    }
 
     document.getElementById('headAssignRoleSelect').innerHTML = roles
       .map((r) => `<option value="${r._id}" data-shift="${r.default_shift}">${r.duty_name} (${r.required_rank} · ${r.default_shift})</option>`)
@@ -2592,10 +2614,20 @@ document.getElementById('openHeadAssignBtn')?.addEventListener('click', async ()
       .map((p) => `<option value="${p._id}">${p.service_number} (${p.name}) — ${p.availability_status}</option>`)
       .join('');
 
+    document.getElementById('headAssignLocationInput').value = '';
+    document.getElementById('headAssignLatInput').value = geoRes ? String(geoRes.centerLat) : '';
+    document.getElementById('headAssignLngInput').value = geoRes ? String(geoRes.centerLng) : '';
     document.getElementById('headAssignNoteInput').value = '';
     document.getElementById('headAssignModal').classList.remove('hidden');
   } catch (err) {
     showToast(err.message, true);
+  }
+});
+
+document.getElementById('useStationCenterBtn')?.addEventListener('click', () => {
+  if (activeStationGeo) {
+    document.getElementById('headAssignLatInput').value = String(activeStationGeo.centerLat);
+    document.getElementById('headAssignLngInput').value = String(activeStationGeo.centerLng);
   }
 });
 
@@ -2616,11 +2648,14 @@ document.getElementById('headAssignForm')?.addEventListener('submit', async (e) 
         personnelId: document.getElementById('headAssignPersonnelSelect').value,
         shift: document.getElementById('headAssignShiftSelect').value,
         dutyDate: document.getElementById('rosterDateInput')?.value,
+        locationName: document.getElementById('headAssignLocationInput').value.trim(),
+        lat: document.getElementById('headAssignLatInput').value.trim(),
+        lng: document.getElementById('headAssignLngInput').value.trim(),
         reason: document.getElementById('headAssignNoteInput').value.trim(),
       }),
     });
     document.getElementById('headAssignModal').classList.add('hidden');
-    showToast('Duty assigned to officer.');
+    showToast('Duty assigned within station limit.');
     await loadRoster();
   } catch (err) {
     showToast(err.message, true);
@@ -3339,19 +3374,40 @@ async function loadMyPortal() {
 }
 
 document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
-  try {
-    const active = state.myPortalData?.myDuties[0];
-    await apiFetch('/api/operations/check-in', {
-      method: 'POST',
-      body: JSON.stringify({
-        shift: active ? active.shift : 'DAY',
-        location: active ? active.location : 'Vinobhanagara PS',
-      }),
-    });
-    showToast('Checked in to post.');
-    await loadMyPortal();
-  } catch (err) {
-    showToast(err.message, true);
+  const active = state.myPortalData?.myDuties[0];
+  const doCheckIn = async (lat = null, lng = null) => {
+    try {
+      const res = await apiFetch('/api/operations/check-in', {
+        method: 'POST',
+        body: JSON.stringify({
+          shift: active ? active.shift : 'DAY',
+          location: active ? active.location : (state.user?.station_name || 'Station Post'),
+          lat,
+          lng,
+        }),
+      });
+      if (res.limitCheck) {
+        const msg = res.limitCheck.withinLimit
+          ? `Checked in — Within Station Limit (${res.limitCheck.distanceMeters}m)`
+          : `Checked in — Outside Station Limit (${res.limitCheck.distanceMeters}m)`;
+        showToast(msg, !res.limitCheck.withinLimit);
+      } else {
+        showToast('Checked in to post.');
+      }
+      await loadMyPortal();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => doCheckIn(pos.coords.latitude, pos.coords.longitude),
+      () => doCheckIn(null, null),
+      { timeout: 5000 }
+    );
+  } else {
+    await doCheckIn(null, null);
   }
 });
 
