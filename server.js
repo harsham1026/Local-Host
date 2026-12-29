@@ -98,12 +98,17 @@ async function connectDatabase() {
   if (dbConnectPromise) return dbConnectPromise;
 
   dbConnectPromise = (async () => {
-    if (IS_PROD && !process.env.MONGODB_URI) {
+    const rawUri = String(process.env.MONGODB_URI || '').trim();
+    if (IS_PROD && !rawUri) {
       throw new Error('MONGODB_URI environment variable is not set in Render.');
     }
-    const configuredUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/police360';
+    const configuredUri = rawUri || 'mongodb://127.0.0.1:27017/police360';
+    const connectOpts = { serverSelectionTimeoutMS: 15000 };
+    if (process.env.DB_NAME) {
+      connectOpts.dbName = process.env.DB_NAME.trim();
+    }
     try {
-      await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 10000 });
+      await mongoose.connect(configuredUri, connectOpts);
       console.log('Connected to MongoDB:', configuredUri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@'));
     } catch (err) {
       if (IS_PROD) {
