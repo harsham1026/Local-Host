@@ -302,7 +302,9 @@
           </div>
           <span class="gov-util-sep">|</span>
           <div class="gov-util-account">
+            <span id="topbarUserAvatar" class="topbar-avatar" title="Profile Photo">P</span>
             <span class="gov-util-user" id="topbarUserPill" style="color:#fcd34d; font-weight:600;">-</span>
+            <button type="button" id="topbarProfileBtn" class="gov-util-btn" title="My Profile">My Profile</button>
             <button type="button" id="notifBellBtn" class="gov-util-btn" title="Notifications" style="display:inline-flex; align-items:center; gap:4px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
@@ -465,17 +467,42 @@
               <table class="tabular">
                 <thead>
                   <tr>
+                    <th>Photo</th>
                     <th>Service No.</th>
-                    <th>Label</th>
+                    <th>Full Name</th>
                     <th>Rank</th>
-                    <th>Gender</th>
-                    <th>Status</th>
+                    <th>Station / Dept</th>
+                    <th>Account</th>
+                    <th>Availability</th>
                     <th>Total Duties</th>
-                    <th>Night Duties</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="hrmsPersonnelBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Profile Correction Requests (Personnel Submissions)</div>
+              <button type="button" id="refreshCorrectionReqBtn" class="btn btn-secondary btn-xs">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Officer</th>
+                    <th>Field</th>
+                    <th>Current Value</th>
+                    <th>Requested Value</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="hrmsCorrectionReqBody"></tbody>
               </table>
             </div>
           </div>
@@ -1826,6 +1853,36 @@
             </div>
           </div>
         </section>
+
+        <!-- ==================== MY PROFILE (ALL 7 DASHBOARDS) ==================== -->
+        <section id="tab-my-profile" class="tab-panel hidden">
+          <div id="myProfileContent">
+            <div class="card"><div class="empty-state">Loading personnel profile...</div></div>
+          </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div class="card-title">My Profile Correction Requests</div>
+              <button type="button" id="openCorrectionReqBtn" class="btn btn-primary btn-xs">Request Correction</button>
+            </div>
+            <div class="table-wrap">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Field</th>
+                    <th>Current Value</th>
+                    <th>Requested Value</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                  </tr>
+                </thead>
+                <tbody id="myCorrectionReqBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -1950,69 +2007,231 @@
 
   <!-- ADD / EDIT PERSONNEL MODAL -->
   <div id="personnelModal" class="modal-backdrop hidden">
-    <form id="personnelForm" class="modal">
+    <form id="personnelForm" class="modal modal-wide">
       <div class="modal-header">
-        <h3 id="personnelModalTitle">Add Personnel</h3>
+        <h3 id="personnelModalTitle">Create Personnel Account &amp; Profile</h3>
         <button type="button" class="modal-close" data-close="personnelModal">&times;</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="editPersonnelId" />
-        <div class="form-group">
-          <label for="persServiceNo">Service Number / User ID</label>
-          <input type="text" id="persServiceNo" placeholder="e.g. PC-21, WPC-5, HC-9" required />
-        </div>
-        <div class="form-group">
-          <label for="persLabel">Numbered Label</label>
-          <input type="text" id="persLabel" placeholder="e.g. PC 21" required />
-        </div>
-        <div class="form-group">
-          <label for="persRank">Rank</label>
-          <select id="persRank" required>
-            <option value="CPI">CPI</option>
-            <option value="SI">SI</option>
-            <option value="ASI">ASI</option>
-            <option value="HC">HC</option>
-            <option value="PC" selected>PC</option>
-            <option value="WPC">WPC</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="persGender">Gender</label>
-          <select id="persGender" required>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-          </select>
-        </div>
-        <div class="form-group" id="persTempPwdGroup">
-          <label for="persTempPassword">Temporary Password</label>
-          <div class="password-wrap">
-            <input type="password" id="persTempPassword" placeholder="Min. 6 characters" />
-            <button type="button" id="togglePersPwdBtn" class="eye-toggle" aria-label="Show password">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-            </button>
+        <input type="hidden" id="persPhotoData" />
+
+        <!-- Section 1: Personal Information -->
+        <div class="form-section-box">
+          <div class="form-section-heading">1. Personal Information</div>
+          <div class="photo-upload-row" style="margin-bottom:12px;">
+            <div id="persPhotoPreview" class="profile-photo-lg" style="width:64px; height:64px; font-size:18px;">KSP</div>
+            <div style="flex:1; min-width:200px;">
+              <label for="persPhotoFile" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Profile Photograph (JPG / PNG)</label>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <input type="file" id="persPhotoFile" accept="image/*" style="font-size:12px;" />
+                <button type="button" id="clearPersPhotoBtn" class="btn btn-secondary btn-xs">Clear Photo</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="persLabel">Full Name *</label>
+              <input type="text" id="persLabel" placeholder="e.g. Rajesh Kumar M" required />
+            </div>
+            <div class="form-group">
+              <label for="persDob">Date of Birth</label>
+              <input type="date" id="persDob" />
+            </div>
+            <div class="form-group">
+              <label for="persGender">Gender *</label>
+              <select id="persGender" required>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
           </div>
         </div>
-        <div class="form-group" id="persForceResetGroup" style="display:flex; align-items:center; gap:8px;">
-          <input type="checkbox" id="persForceReset" checked style="width:auto;" />
-          <label for="persForceReset" style="margin:0; text-transform:none; font-size:13px;">Force password reset on first login</label>
+
+        <!-- Section 2: Police Service Information -->
+        <div class="form-section-box">
+          <div class="form-section-heading">2. Police Service Information</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="persServiceNo">Service Number / Login User ID *</label>
+              <input type="text" id="persServiceNo" placeholder="e.g. PC-21, WPC-5, HC-9" required />
+            </div>
+            <div class="form-group">
+              <label for="persRank">Designation / Rank *</label>
+              <select id="persRank" required>
+                <option value="CPI">CPI (Circle Police Inspector)</option>
+                <option value="SI">SI (Sub-Inspector)</option>
+                <option value="ASI">ASI (Assistant Sub-Inspector)</option>
+                <option value="HC">HC (Head Constable)</option>
+                <option value="PC" selected>PC (Police Constable)</option>
+                <option value="WPC">WPC (Woman Police Constable)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="persDepartment">Department</label>
+              <input type="text" id="persDepartment" placeholder="e.g. Law & Order / Crime / Traffic" value="Law & Order" />
+            </div>
+            <div class="form-group">
+              <label for="persStation">Police Station</label>
+              <input type="text" id="persStation" placeholder="e.g. Vinobhanagara Police Station" value="Vinobhanagara Police Station" />
+            </div>
+            <div class="form-group">
+              <label for="persDistrict">District</label>
+              <input type="text" id="persDistrict" placeholder="e.g. Shivamogga" value="Shivamogga" />
+            </div>
+            <div class="form-group">
+              <label for="persJoiningDate">Date of Joining</label>
+              <input type="date" id="persJoiningDate" />
+            </div>
+            <div class="form-group">
+              <label for="persStatus">Employment Status *</label>
+              <select id="persStatus" required>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="INACTIVE">INACTIVE</option>
+                <option value="SUSPENDED">SUSPENDED</option>
+                <option value="TRANSFERRED">TRANSFERRED</option>
+                <option value="RETIRED">RETIRED</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label for="persStatus">Employment Status</label>
-          <select id="persStatus" required>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="SUSPENDED">SUSPENDED</option>
-            <option value="TRANSFERRED">TRANSFERRED</option>
-            <option value="RETIRED">RETIRED</option>
-          </select>
+
+        <!-- Section 3: Contact Information -->
+        <div class="form-section-box">
+          <div class="form-section-heading">3. Contact Information</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="persMobile">Mobile Number</label>
+              <input type="text" id="persMobile" placeholder="e.g. +91 98450 12345" />
+            </div>
+            <div class="form-group">
+              <label for="persEmail">Email Address</label>
+              <input type="email" id="persEmail" placeholder="e.g. officer@ksp.gov.in" />
+            </div>
+            <div class="form-group">
+              <label for="persAddress">Residential Address</label>
+              <input type="text" id="persAddress" placeholder="Police Quarters / Residential Address" />
+            </div>
+            <div class="form-group">
+              <label for="persEmergency">Emergency Contact</label>
+              <input type="text" id="persEmergency" placeholder="Name & Phone Number" />
+            </div>
+          </div>
         </div>
+
+        <!-- Section 4: Reporting Information -->
+        <div class="form-section-box">
+          <div class="form-section-heading">4. Reporting Information</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="persRepOfficerName">Reporting Officer</label>
+              <input type="text" id="persRepOfficerName" placeholder="e.g. Circle Police Inspector" />
+            </div>
+            <div class="form-group">
+              <label for="persRepOfficerSvc">Reporting Officer Service Number</label>
+              <input type="text" id="persRepOfficerSvc" placeholder="e.g. CPI-1 or SI-1" />
+            </div>
+            <div class="form-group">
+              <label for="persSupervisoryRank">Supervisory Rank</label>
+              <input type="text" id="persSupervisoryRank" placeholder="e.g. CPI / SI" />
+            </div>
+            <div class="form-group">
+              <label for="persAssignedStation">Assigned Police Station</label>
+              <input type="text" id="persAssignedStation" placeholder="e.g. Vinobhanagara Police Station" value="Vinobhanagara Police Station" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5: Account Information -->
+        <div class="form-section-box">
+          <div class="form-section-heading">5. Account Information</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="persAccountStatus">Account Status</label>
+              <select id="persAccountStatus">
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="INACTIVE">INACTIVE</option>
+              </select>
+            </div>
+            <div class="form-group" id="persTempPwdGroup">
+              <label for="persTempPassword">Temporary Password</label>
+              <div class="password-wrap">
+                <input type="password" id="persTempPassword" placeholder="Min. 6 characters (default: police360)" />
+                <button type="button" id="togglePersPwdBtn" class="eye-toggle" aria-label="Show password">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group" id="persForceResetGroup" style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+            <input type="checkbox" id="persForceReset" checked style="width:auto;" />
+            <label for="persForceReset" style="margin:0; text-transform:none; font-size:13px;">Force password reset on first login</label>
+          </div>
+        </div>
+
         <div id="personnelFormError" class="error-msg" style="margin-top:4px;"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-close="personnelModal">Cancel</button>
-        <button type="submit" class="btn btn-primary btn-sm">Save Personnel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Personnel Profile</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- VIEW AUTHORIZED OFFICER PROFILE MODAL -->
+  <div id="officerProfileModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="officerProfileModalTitle">Personnel Profile</h3>
+        <button type="button" class="modal-close" data-close="officerProfileModal">&times;</button>
+      </div>
+      <div class="modal-body" id="officerProfileModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" data-close="officerProfileModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REQUEST PROFILE CORRECTION MODAL -->
+  <div id="profileCorrectionModal" class="modal-backdrop hidden">
+    <form id="profileCorrectionForm" class="modal">
+      <div class="modal-header">
+        <h3>Request Profile Correction</h3>
+        <button type="button" class="modal-close" data-close="profileCorrectionModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12px; color:#64748b; margin-bottom:12px;">
+          Note: Service Number, Designation/Rank, and Administrative Permissions can only be modified by HRMS / SP.
+        </p>
+        <div class="form-group">
+          <label for="corrFieldName">Field to Correct *</label>
+          <select id="corrFieldName" required>
+            <option value="name">Full Name</option>
+            <option value="date_of_birth">Date of Birth</option>
+            <option value="gender">Gender</option>
+            <option value="mobile_number">Mobile Number</option>
+            <option value="email">Email Address</option>
+            <option value="residential_address">Residential Address</option>
+            <option value="emergency_contact">Emergency Contact</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="corrRequestedValue">Corrected Value *</label>
+          <input type="text" id="corrRequestedValue" placeholder="Enter accurate value" required />
+        </div>
+        <div class="form-group">
+          <label for="corrReason">Reason / Supporting Reference *</label>
+          <textarea id="corrReason" rows="2" placeholder="Explain why this correction is needed" required></textarea>
+        </div>
+        <div id="correctionFormError" class="error-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="profileCorrectionModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Request</button>
       </div>
     </form>
   </div>
