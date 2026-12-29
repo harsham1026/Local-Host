@@ -199,6 +199,195 @@ h1, h2, h3, .card-title {
   border-top: 4px solid var(--navy-primary) !important;
 }
 
+/* dp-style 2-column Login Card */
+.dp-login-card {
+  position: relative;
+  width: 100%;
+  max-width: 896px !important;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-top: 4px solid #002b5c !important;
+  border-radius: 2px !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+  padding: 28px 32px 32px;
+}
+
+.dp-login-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  font-size: 24px;
+  line-height: 1;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.dp-login-close:hover {
+  color: #0f172a;
+}
+
+.dp-login-top {
+  text-align: center;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.dp-login-top h2 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #002b5c;
+  margin: 0;
+}
+
+.dp-login-top p {
+  font-size: 13px;
+  color: #475569;
+  margin-top: 4px;
+}
+
+.dp-login-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+.dp-login-logo-col {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-right: 1px solid #e2e8f0;
+  padding-right: 24px;
+}
+
+.dp-login-logo {
+  width: 260px;
+  height: 260px;
+  object-fit: contain;
+}
+
+.dp-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dp-login-form .form-group {
+  margin-bottom: 0;
+}
+
+.dp-login-form label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 5px;
+}
+
+.dp-login-form input[type="text"],
+.dp-login-form input[type="password"] {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+}
+
+.dp-login-form input:focus {
+  outline: none;
+  border-color: #002b5c;
+}
+
+.dp-captcha-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dp-captcha-box {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+  padding: 8px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: #0f172a;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.dp-captcha-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 10px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+  color: #334155;
+  cursor: pointer;
+}
+
+.dp-captcha-refresh:hover {
+  background: #e2e8f0;
+}
+
+.dp-captcha-input {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.dp-signin-btn {
+  width: 100%;
+  padding: 10px 16px;
+  background: #002b5c;
+  color: #ffffff;
+  border: none;
+  border-radius: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dp-signin-btn:hover {
+  background: #003b7a;
+}
+
+.dp-login-hint {
+  font-size: 11.5px;
+  color: #64748b;
+  text-align: center;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  .dp-login-card {
+    padding: 20px 18px 24px;
+  }
+  .dp-login-grid {
+    grid-template-columns: 1fr;
+  }
+  .dp-login-logo-col {
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+    padding-right: 0;
+    padding-bottom: 18px;
+  }
+  .dp-login-logo {
+    width: 180px;
+    height: 180px;
+  }
+}
+
 .gov-header-inner {
   display: flex;
   align-items: center;

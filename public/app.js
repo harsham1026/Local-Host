@@ -221,29 +221,35 @@ document.querySelectorAll('#heroDots .hero-dot').forEach((dot) => {
 const loginError = document.getElementById('loginError');
 const loginInfoMsg = document.getElementById('loginInfoMsg');
 const passwordInput = document.getElementById('password');
-const rememberMeCheckbox = document.getElementById('rememberMe');
 const userIdInput = document.getElementById('userId');
+const securityCodeInput = document.getElementById('securityCodeInput');
+const securityCodeBox = document.getElementById('securityCodeBox');
 
-const savedRememberedId = localStorage.getItem('police360_remember_id');
-if (savedRememberedId) {
-  userIdInput.value = savedRememberedId;
-  rememberMeCheckbox.checked = true;
+function generateSecurityCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
 }
 
-document.getElementById('togglePasswordBtn').addEventListener('click', () => {
+let activeSecurityCode = generateSecurityCode();
+if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+
+document.getElementById('refreshCodeBtn')?.addEventListener('click', () => {
+  activeSecurityCode = generateSecurityCode();
+  if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+  if (securityCodeInput) securityCodeInput.value = '';
+});
+
+const savedRememberedId = localStorage.getItem('police360_remember_id');
+if (savedRememberedId && userIdInput) {
+  userIdInput.value = savedRememberedId;
+}
+
+document.getElementById('togglePasswordBtn')?.addEventListener('click', () => {
   passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
-});
-
-document.getElementById('loginResetBtn').addEventListener('click', () => {
-  loginError.textContent = '';
-  loginInfoMsg.classList.add('hidden');
-  loginInfoMsg.textContent = '';
-});
-
-document.getElementById('forgotPwdLink').addEventListener('click', (e) => {
-  e.preventDefault();
-  loginInfoMsg.textContent = 'For password reset, please contact your Station Writer, CPI-1, or District HRMS Administrator.';
-  loginInfoMsg.classList.remove('hidden');
 });
 
 // Accessibility font-size controls (A-, A, A+) synced across public portal & workspace
@@ -298,11 +304,11 @@ const GOV_I18N = {
     heroNotices: 'Announcements & Notices',
     announcementsHeading: 'DEPARTMENT ANNOUNCEMENTS',
     noticesHeading: 'DEPARTMENT CIRCULARS',
-    heading: 'LOGIN',
-    userId: 'Service Number / User ID',
+    heading: 'Login',
+    userId: 'Assigned Station / CPI ID',
     password: 'Password',
     remember: 'Remember Me',
-    login: 'Login',
+    login: 'Sign in',
     reset: 'Reset',
     signOut: 'Sign Out',
   },
@@ -320,10 +326,10 @@ const GOV_I18N = {
     announcementsHeading: 'ಇಲಾಖಾ ಪ್ರಕಟಣೆಗಳು',
     noticesHeading: 'ಇಲಾಖಾ ಸುತ್ತೋಲೆಗಳು',
     heading: 'ಲಾಗಿನ್',
-    userId: 'ಸೇವಾ ಸಂಖ್ಯೆ / ಬಳಕೆದಾರ ಐಡಿ',
+    userId: 'ನಿಯೋಜಿತ ಠಾಣೆ / CPI ಐಡಿ',
     password: 'ಪಾಸ್‌ವರ್ಡ್',
     remember: 'ನನ್ನನ್ನು ನೆನಪಿಡಿ',
-    login: 'ಲಾಗಿನ್',
+    login: 'ಸೈನ್ ಇನ್',
     reset: 'ಮರುಹೊಂದಿಸಿ',
     signOut: 'ಲಾಗ್ ಔಟ್',
   },
@@ -673,17 +679,22 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   loginError.textContent = '';
   loginInfoMsg.classList.add('hidden');
-  const enteredId = userIdInput.value.trim();
-  if (rememberMeCheckbox.checked) {
-    localStorage.setItem('police360_remember_id', enteredId);
-  } else {
-    localStorage.removeItem('police360_remember_id');
+
+  if (securityCodeInput && securityCodeInput.value.trim().toUpperCase() !== activeSecurityCode) {
+    loginError.textContent = 'Invalid verification code.';
+    activeSecurityCode = generateSecurityCode();
+    if (securityCodeBox) securityCodeBox.textContent = activeSecurityCode;
+    securityCodeInput.value = '';
+    return;
   }
+
+  const enteredId = userIdInput.value.trim();
+  localStorage.setItem('police360_remember_id', enteredId);
   try {
     const data = await apiFetch('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({
-        station: 'Vinobhanagara Police Station',
+        station: 'Shivamogga District Police',
         userId: enteredId,
         password: passwordInput.value,
       }),
@@ -693,6 +704,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     localStorage.setItem('police360_token', data.token);
     localStorage.setItem('police360_user', JSON.stringify(data.user));
     document.getElementById('loginModal').classList.add('hidden');
+    if (securityCodeInput) securityCodeInput.value = '';
     enterWorkspace();
   } catch (err) {
     loginError.textContent = err.message;
