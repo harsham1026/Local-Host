@@ -186,7 +186,26 @@ router.get('/register', authenticateToken, async (req, res) => {
   }
 });
 
-// 2. Mark or Edit Daily Attendance (prevents duplicate entries per personnel + date)
+function getServerTodayKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getServerTimeHHMM() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function isSeniorAttendanceAuthority(role) {
+  return ['HRMS', 'SP', 'CPI', 'CSI'].includes(String(role || '').toUpperCase());
+}
+
+// 2. Mark or Edit Daily Attendance (anti-misuse enforced)
 router.post(
   '/mark',
   authenticateToken,
@@ -219,16 +238,96 @@ router.post(
         return res.status(404).json({ error: 'Personnel record not found.' });
       }
 
-      const { key, start } = getDateBounds(date);
-      const expectedVerifierRank = getExpectedVerifierRank(officer.rank_id?.abbreviation);
+      // Rule 1: Block self-marking / self-editing
+      if (String(officer._id) === String(req.user.id)) {
+        return res.status(403).json({
+          error: 'Anti-misuse rule: You cannot mark or edit your own attendance.',
+        });
+      }
 
+      const { key, start, end } = getDateBounds(date);
+      const todayKey = getServerTodayKey();
+      const isSenior = isSeniorAttendanceAuthority(req.user.role);
+      const trimmedRemarks = String(remarks || '').trim();
+
+      // Rule 2: Block future dates; block backdating for non-senior roles
+      if (key > todayKey) {
+        return res.status(400).json({
+          error: `Cannot mark attendance for a future date (${key}).`,
+        });
+      }
+      if (key < todayKey && !isSenior) {
+        return res.status(403).json({
+          error: `Past date (${key}) is locked. Only CPI/CSI/HRMS can correct past attendance with a reason.`,
+        });
+      }
+      if (key < todayKey && trimmedRemarks.length < 5) {
+        return res.status(400).json({
+          error: 'A clear reason (at least 5 characters in Remarks) is required to edit past attendance.',
+        });
+      }
+
+      // Rule 3: Conflict check against approved leave / W-OFF when marking present/on duty
+      if (['PRESENT', 'ON_DUTY', 'ON_POST', 'LATE'].includes(status)) {
+        const [approvedLeave, unavailEntry] = await Promise.all([
+          LeaveRequest.findOne({
+            personnel_id: officer._id,
+            approval_status: 'APPROVED',
+            start_date: { $lte: end },
+            end_date: { $gte: start },
+          }).lean(),
+          Availability.findOne({
+            personnel_id: officer._id,
+            availability_type: { $in: ['CL', 'LEAVE', 'W_OFF'] },
+            start_date: { $lte: end },
+            end_date: { $gte: start },
+          }).lean(),
+        ]);
+
+        if (approvedLeave) {
+          return res.status(409).json({
+            error: `Conflict: ${officer.service_number} has approved ${approvedLeave.leave_type} on ${key}. Cancel the leave first.`,
+          });
+        }
+        if (unavailEntry) {
+          return res.status(409).json({
+            error: `Conflict: ${officer.service_number} is marked ${unavailEntry.availability_type} on ${key}. Update availability first.`,
+          });
+        }
+      }
+
+      const expectedVerifierRank = getExpectedVerifierRank(officer.rank_id?.abbreviation);
       let record = await Attendance.findOne({ personnel_id: officer._id, date_key: key });
       const isEdit = Boolean(record);
+      const wasVerified = record && record.verification_status === 'VERIFIED';
       const prevStatus = record ? record.status : '';
+
+      // Rule 4: Lock verified records from non-senior edits; require reason for senior overrides
+      if (wasVerified && !isSenior) {
+        return res.status(403).json({
+          error: `Attendance for ${officer.service_number} on ${key} is VERIFIED and locked. Only CPI/CSI/HRMS can override it with a reason.`,
+        });
+      }
+
+      // Rule 5: Require reason (remarks) for ANY edit of an existing record
+      if (isEdit && trimmedRemarks.length < 5) {
+        return res.status(400).json({
+          error: 'A reason (at least 5 characters in Remarks) is required when modifying existing attendance.',
+        });
+      }
+
+      // Rule 6: Server-stamped clock time for non-senior roles (prevent fake/backdated timestamps)
+      const serverTime = getServerTimeHHMM();
+      const requiresCheckIn = ['PRESENT', 'ON_DUTY', 'ON_POST', 'LATE'].includes(status);
 
       if (!record) {
         const lastAtt = await Attendance.findOne().sort({ attendance_id: -1 });
         const nextId = lastAtt ? lastAtt.attendance_id + 1 : 1;
+        const resolvedCheckIn = requiresCheckIn
+          ? (isSenior && check_in_time ? String(check_in_time).trim() : serverTime)
+          : '';
+        const resolvedCheckOut = isSenior && check_out_time ? String(check_out_time).trim() : '';
+
         record = new Attendance({
           attendance_id: nextId,
           personnel_id: officer._id,
@@ -238,12 +337,12 @@ router.post(
           status,
           assigned_duty: assigned_duty || '',
           assigned_location: assigned_location || '',
-          check_in_time: check_in_time || (['PRESENT', 'ON_DUTY', 'LATE'].includes(status) ? '08:00' : ''),
-          check_out_time: check_out_time || '',
+          check_in_time: resolvedCheckIn,
+          check_out_time: resolvedCheckOut,
           marked_by: req.user.service_number,
           expected_verifier_rank: expectedVerifierRank,
           verification_status: 'PENDING',
-          remarks: remarks || '',
+          remarks: trimmedRemarks,
           history: [
             {
               action: 'MARKED',
@@ -251,7 +350,7 @@ router.post(
               actor_role: req.user.role,
               previous_status: '',
               new_status: status,
-              remarks: remarks || '',
+              remarks: trimmedRemarks || `Server-stamped at ${serverTime}`,
               timestamp: new Date(),
             },
           ],
@@ -261,20 +360,24 @@ router.post(
         if (shift) record.shift = shift;
         if (assigned_duty !== undefined) record.assigned_duty = assigned_duty;
         if (assigned_location !== undefined) record.assigned_location = assigned_location;
-        if (check_in_time !== undefined) record.check_in_time = check_in_time;
-        if (check_out_time !== undefined) record.check_out_time = check_out_time;
-        if (remarks !== undefined) record.remarks = remarks;
+        if (isSenior) {
+          if (check_in_time !== undefined) record.check_in_time = String(check_in_time).trim();
+          if (check_out_time !== undefined) record.check_out_time = String(check_out_time).trim();
+        } else if (requiresCheckIn && !record.check_in_time) {
+          record.check_in_time = serverTime;
+        }
+        record.remarks = trimmedRemarks;
         record.marked_by = req.user.service_number;
         record.verification_status = 'PENDING';
         record.verified_by = '';
         record.verified_at = null;
         record.history.push({
-          action: 'EDITED',
+          action: wasVerified ? 'VERIFIED_OVERRIDE' : 'EDITED',
           actor_id: req.user.service_number,
           actor_role: req.user.role,
           previous_status: prevStatus,
           new_status: status,
-          remarks: remarks || '',
+          remarks: trimmedRemarks,
           timestamp: new Date(),
         });
       }
@@ -284,17 +387,23 @@ router.post(
       await AuditLog.create({
         actor_id: req.user.service_number,
         actor_role: req.user.role,
-        action: isEdit ? 'EDIT_ATTENDANCE' : 'MARK_ATTENDANCE',
+        action: wasVerified
+          ? 'OVERRIDE_VERIFIED_ATTENDANCE'
+          : isEdit
+            ? 'EDIT_ATTENDANCE'
+            : 'MARK_ATTENDANCE',
         target_collection: 'attendances',
         target_id: String(record.attendance_id),
-        reason: `${isEdit ? 'Updated' : 'Marked'} ${officer.service_number} as ${status} on ${key}. ${remarks || ''}`.trim(),
+        reason: `${wasVerified ? 'Overrode VERIFIED' : isEdit ? 'Updated' : 'Marked'} ${officer.service_number} as ${status} on ${key}. ${trimmedRemarks}`.trim(),
         changes: {
           service_number: officer.service_number,
           date_key: key,
           previous_status: prevStatus,
           status,
+          was_verified: Boolean(wasVerified),
           check_in_time: record.check_in_time,
           check_out_time: record.check_out_time,
+          server_time: serverTime,
         },
       });
 
@@ -305,7 +414,7 @@ router.post(
   }
 );
 
-// 3. Verify Attendance (enforces rank reporting hierarchy)
+// 3. Verify Attendance (enforces rank reporting hierarchy + maker-checker)
 router.post(
   '/:id/verify',
   authenticateToken,
@@ -319,6 +428,26 @@ router.post(
       });
       if (!record) {
         return res.status(404).json({ error: 'Attendance record not found. Mark attendance first.' });
+      }
+      if (record.verification_status === 'VERIFIED') {
+        return res.status(400).json({ error: 'Attendance record is already verified.' });
+      }
+
+      // Maker-Checker Rule A: Cannot verify own attendance
+      if (String(record.personnel_id?._id) === String(req.user.id)) {
+        return res.status(403).json({
+          error: 'Anti-misuse rule: You cannot verify your own attendance.',
+        });
+      }
+
+      // Maker-Checker Rule B: Same officer cannot both mark and verify
+      if (
+        record.marked_by &&
+        String(record.marked_by).toUpperCase() === String(req.user.service_number).toUpperCase()
+      ) {
+        return res.status(403).json({
+          error: 'Maker-checker rule: The officer who marked attendance cannot verify the same record.',
+        });
       }
 
       const officerRank = record.personnel_id?.rank_id?.abbreviation || '';

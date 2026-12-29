@@ -34,14 +34,11 @@ const ROLE_NAV_CONFIG = {
       { id: 'hrms-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'hrms-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
       { id: 'hrms-personnel', label: 'Personnel Register', icon: 'users' },
-```javascript
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'hrms-leave', label: 'Leave & Approvals', icon: 'calendarOff' },
       { id: 'hrms-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
-      { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
-```
 
   SHO: {
     subtitle: 'SHO Station Command',
@@ -778,20 +775,16 @@ function enterWorkspace() {
 
   const groupKey = getRoleGroup(state.user.role);
   const config = ROLE_NAV_CONFIG[groupKey];
-<<<<<<< HEAD
   const isStationLogin = Boolean(
     state.user?.is_station_login ||
       /^(SMG|BDV|SGR|SKP|TTH|CPI-CITY|CPI-CIR|SHO-|HEAD-)/i.test(state.user?.service_number || '')
   );
-  const tabsToShow = isStationLogin ? config.tabs.filter((t) => t.id !== 'my-profile') : config.tabs;
+  const hideProfile = isStationLogin || groupKey === 'HRMS';
+  const tabsToShow = hideProfile ? config.tabs.filter((t) => t.id !== 'my-profile') : config.tabs;
   state.activeTabs = tabsToShow;
 
-  document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', isStationLogin);
-  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', isStationLogin);
-=======
-  state.activeTabs = config.tabs;
-  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', groupKey === 'HRMS');
->>>>>>> b653113 (unknown)
+  document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', hideProfile);
+  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', hideProfile);
 
   const todayStr = formatDate(new Date());
   const curDateEl = document.getElementById('currentDateBadge');
@@ -4197,9 +4190,19 @@ function renderProfileHtml(p, options = {}) {
   const reportingStr = p.reporting_officer_name
     ? `${p.reporting_officer_name}${p.reporting_officer_service_number ? ` (${p.reporting_officer_service_number})` : ''}`
     : '';
-  const edu = p.education || {};
   const intr = p.interests || {};
-  const ach = p.achievements || {};
+  const interestedIn =
+    (intr.areas_of_interest && intr.areas_of_interest.length > 0)
+      ? intr.areas_of_interest
+      : (intr.hobbies || []);
+  const dobText = p.date_of_birth
+    ? `${formatDate(p.date_of_birth)}${p.age !== null && p.age !== undefined ? ` (${p.age} yrs)` : ''}`
+    : '';
+  const emText = p.emergency_contact || (
+    p.emergency_contact_name && p.emergency_contact_number
+      ? `${p.emergency_contact_name} (${p.emergency_contact_number})`
+      : p.emergency_contact_number || p.emergency_contact_name || ''
+  );
 
   return `
     <div class="profile-banner-card">
@@ -4208,12 +4211,11 @@ function renderProfileHtml(p, options = {}) {
         <div class="profile-banner-meta">
           <h3>${p.name || 'Information Not Provided'}</h3>
           <div class="profile-banner-sub">
-            Service No: <strong>${p.service_number}</strong> &middot;
+            <strong>${p.service_number}</strong> &middot;
             ${p.rank_name || p.rank || 'Information Not Provided'}
           </div>
           <div class="profile-banner-badges">
-            <span class="pill ${p.account_status === 'INACTIVE' ? 'pill-red' : 'pill-green'}">Account: ${p.account_status || 'ACTIVE'}</span>
-            <span class="pill ${getPillClass(p.employment_status)}">Service: ${p.employment_status || 'ACTIVE'}</span>
+            <span class="pill ${getPillClass(p.employment_status)}">${p.employment_status || 'ACTIVE'}</span>
             <span class="pill pill-slate">${p.police_station || 'Information Not Provided'}</span>
           </div>
         </div>
@@ -4232,90 +4234,28 @@ function renderProfileHtml(p, options = {}) {
 
     <div class="profile-sections-grid">
       <div class="profile-section-card">
-        <div class="profile-section-title">A. Personal Information</div>
+        <div class="profile-section-title">Personal &amp; Contact Details</div>
         <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Full Name</span><span class="profile-kv-value">${profileVal(p.name)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Date of Birth</span><span class="profile-kv-value">${profileVal(p.date_of_birth, true)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Age</span><span class="profile-kv-value">${p.age !== null && p.age !== undefined ? `${p.age} Years` : profileVal(null)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Name</span><span class="profile-kv-value">${profileVal(p.name)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Date of Birth</span><span class="profile-kv-value">${dobText ? dobText : profileVal(null)}</span></div>
           <div class="profile-kv-row"><span class="profile-kv-label">Gender</span><span class="profile-kv-value">${profileVal(p.gender)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Profile Photograph</span><span class="profile-kv-value">${p.profile_photo ? 'Uploaded' : 'Initials Avatar'}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Mobile</span><span class="profile-kv-value">${profileVal(p.mobile_number)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Email</span><span class="profile-kv-value">${profileVal(p.email)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Address</span><span class="profile-kv-value">${profileVal(p.residential_address)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Emergency Contact</span><span class="profile-kv-value">${profileVal(emText)}</span></div>
         </div>
       </div>
 
       <div class="profile-section-card">
-        <div class="profile-section-title">B. Police Service Information</div>
+        <div class="profile-section-title">Position &amp; Interests</div>
         <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Service Number</span><span class="profile-kv-value">${profileVal(p.service_number)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Designation / Rank</span><span class="profile-kv-value">${profileVal(p.rank_name ? `${p.rank_name} (${p.rank})` : p.rank)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Department</span><span class="profile-kv-value">${profileVal(p.department)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Service No.</span><span class="profile-kv-value">${profileVal(p.service_number)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Position / Rank</span><span class="profile-kv-value">${profileVal(p.rank_name ? `${p.rank_name} (${p.rank})` : p.rank)}</span></div>
           <div class="profile-kv-row"><span class="profile-kv-label">Police Station</span><span class="profile-kv-value">${profileVal(p.police_station)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">District</span><span class="profile-kv-value">${profileVal(p.district)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Date of Joining</span><span class="profile-kv-value">${profileVal(p.joining_date, true)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Years of Service</span><span class="profile-kv-value">${p.years_of_service !== null && p.years_of_service !== undefined ? `${p.years_of_service} Years` : profileVal(null)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Employment Status</span><span class="profile-kv-value">${profileVal(p.employment_status)}</span></div>
-        </div>
-      </div>
-
-      <div class="profile-section-card">
-        <div class="profile-section-title">C. Contact Information</div>
-        <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Mobile Number</span><span class="profile-kv-value">${profileVal(p.mobile_number)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Email Address</span><span class="profile-kv-value">${profileVal(p.email)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Residential Address</span><span class="profile-kv-value">${profileVal(p.residential_address)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Emergency Contact Name</span><span class="profile-kv-value">${profileVal(p.emergency_contact_name)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Emergency Contact Number</span><span class="profile-kv-value">${profileVal(p.emergency_contact_number || p.emergency_contact)}</span></div>
-        </div>
-      </div>
-
-      <div class="profile-section-card">
-        <div class="profile-section-title">D. Reporting Information</div>
-        <div class="profile-kv-list">
+          <div class="profile-kv-row"><span class="profile-kv-label">Department</span><span class="profile-kv-value">${profileVal(p.department)}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Joining Date</span><span class="profile-kv-value">${profileVal(p.joining_date, true)}</span></div>
           <div class="profile-kv-row"><span class="profile-kv-label">Reporting Officer</span><span class="profile-kv-value">${profileVal(reportingStr)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Reporting Officer Service No.</span><span class="profile-kv-value">${profileVal(p.reporting_officer_service_number)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Supervisory Rank</span><span class="profile-kv-value">${profileVal(p.supervisory_rank)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Assigned Police Station</span><span class="profile-kv-value">${profileVal(p.assigned_police_station)}</span></div>
-        </div>
-      </div>
-
-      <div class="profile-section-card">
-        <div class="profile-section-title">E. Educational Qualifications</div>
-        <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Highest Qualification</span><span class="profile-kv-value">${profileVal(edu.highest_qualification)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">College / Institution</span><span class="profile-kv-value">${profileVal(edu.institution)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Additional Certifications</span><span class="profile-kv-value">${renderProfileTags(edu.certifications)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Professional Training</span><span class="profile-kv-value">${renderProfileTags(edu.professional_training)}</span></div>
-        </div>
-      </div>
-
-      <div class="profile-section-card">
-        <div class="profile-section-title">F. Personal Interests &amp; Hobbies</div>
-        <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Hobbies</span><span class="profile-kv-value">${renderProfileTags(intr.hobbies)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Favourite Sports</span><span class="profile-kv-value">${renderProfileTags(intr.favourite_sports)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Areas of Interest</span><span class="profile-kv-value">${renderProfileTags(intr.areas_of_interest)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Languages Known</span><span class="profile-kv-value">${renderProfileTags(intr.languages_known)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Special Skills</span><span class="profile-kv-value">${renderProfileTags(intr.special_skills)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Community Activities</span><span class="profile-kv-value">${renderProfileTags(intr.community_activities)}</span></div>
-        </div>
-      </div>
-
-      <div class="profile-section-card">
-        <div class="profile-section-title">G. Achievements &amp; Recognition</div>
-        <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Awards &amp; Recognitions</span><span class="profile-kv-value">${renderProfileTags(ach.awards, 'profile-tag profile-tag-gold')}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Professional Achievements</span><span class="profile-kv-value">${renderProfileTags(ach.professional_achievements, 'profile-tag profile-tag-gold')}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Training Achievements</span><span class="profile-kv-value">${renderProfileTags(ach.training_achievements)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Commendations</span><span class="profile-kv-value">${renderProfileTags(ach.commendations, 'profile-tag profile-tag-gold')}</span></div>
-        </div>
-      </div>
-
-      <div class="profile-section-card">
-        <div class="profile-section-title">H. Account Information</div>
-        <div class="profile-kv-list">
-          <div class="profile-kv-row"><span class="profile-kv-label">Login User ID</span><span class="profile-kv-value">${profileVal(p.login_user_id)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Account Status</span><span class="profile-kv-value">${profileVal(p.account_status)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Account Creation Date</span><span class="profile-kv-value">${profileVal(p.created_at, true)}</span></div>
-          <div class="profile-kv-row"><span class="profile-kv-label">Last Login</span><span class="profile-kv-value">${p.last_login ? new Date(p.last_login).toLocaleString() : '<span class="profile-not-provided">Information Not Provided</span>'}</span></div>
+          <div class="profile-kv-row"><span class="profile-kv-label">Interested In</span><span class="profile-kv-value">${renderProfileTags(interestedIn)}</span></div>
         </div>
       </div>
     </div>
@@ -4417,7 +4357,6 @@ document.getElementById('clearMyProfilePhotoBtn')?.addEventListener('click', () 
 window.openEditMyProfileModal = () => {
   const p = state.myProfile;
   if (!p) return;
-  const edu = p.education || {};
   const intr = p.interests || {};
   document.getElementById('myProfName').value = p.name || '';
   document.getElementById('myProfDob').value = p.date_of_birth ? String(p.date_of_birth).slice(0, 10) : '';
@@ -4427,16 +4366,7 @@ window.openEditMyProfileModal = () => {
   document.getElementById('myProfAddress').value = p.residential_address || '';
   document.getElementById('myProfEmName').value = p.emergency_contact_name || '';
   document.getElementById('myProfEmNumber').value = p.emergency_contact_number || p.emergency_contact || '';
-  document.getElementById('myProfQual').value = edu.highest_qualification || '';
-  document.getElementById('myProfInst').value = edu.institution || '';
-  document.getElementById('myProfCerts').value = (edu.certifications || []).join(', ');
-  document.getElementById('myProfTraining').value = (edu.professional_training || []).join(', ');
-  document.getElementById('myProfHobbies').value = (intr.hobbies || []).join(', ');
-  document.getElementById('myProfSports').value = (intr.favourite_sports || []).join(', ');
   document.getElementById('myProfInterests').value = (intr.areas_of_interest || []).join(', ');
-  document.getElementById('myProfLangs').value = (intr.languages_known || []).join(', ');
-  document.getElementById('myProfSkills').value = (intr.special_skills || []).join(', ');
-  document.getElementById('myProfCommunity').value = (intr.community_activities || []).join(', ');
   document.getElementById('myProfilePhotoFile').value = '';
   setMyProfilePhotoPreview(p.profile_photo || '', p.name);
   document.getElementById('editMyProfileError').textContent = '';
@@ -4486,19 +4416,8 @@ document.getElementById('editMyProfileForm')?.addEventListener('submit', async (
     emergency_contact_name: emName,
     emergency_contact_number: emNum,
     emergency_contact: emName && emNum ? `${emName} (${emNum})` : emNum || emName,
-    education: {
-      highest_qualification: document.getElementById('myProfQual').value.trim(),
-      institution: document.getElementById('myProfInst').value.trim(),
-      certifications: splitCsvField('myProfCerts'),
-      professional_training: splitCsvField('myProfTraining'),
-    },
     interests: {
-      hobbies: splitCsvField('myProfHobbies'),
-      favourite_sports: splitCsvField('myProfSports'),
       areas_of_interest: splitCsvField('myProfInterests'),
-      languages_known: splitCsvField('myProfLangs'),
-      special_skills: splitCsvField('myProfSkills'),
-      community_activities: splitCsvField('myProfCommunity'),
     },
   };
 
@@ -5252,19 +5171,46 @@ async function loadDailyAttendance() {
     document.getElementById('attTraining').textContent = s.underTraining ?? 0;
 
     _attRegisterCache = data.records || [];
+    const isSeniorAtt = ['HRMS', 'SP', 'CPI', 'CSI'].includes(String(state.user?.role || '').toUpperCase());
+    const todayKey = formatDate(new Date());
     const tbody = document.getElementById('dailyAttendanceBody');
     tbody.innerHTML = _attRegisterCache.length
       ? _attRegisterCache
           .map((r) => {
+            const isSelf = String(r.personnel_obj_id) === String(state.user?.id);
+            const isMarkedBySelf =
+              r.marked_by &&
+              String(r.marked_by).toUpperCase() === String(state.user?.service_number || '').toUpperCase();
+            const isVerified = r.verification_status === 'VERIFIED';
+            const isPastDate = r.duty_date < todayKey;
+            const isLocked = (isVerified || isPastDate) && !isSeniorAtt;
             const canVerify =
               r.is_persisted &&
-              r.verification_status !== 'VERIFIED' &&
+              !isVerified &&
+              !isSelf &&
+              !isMarkedBySelf &&
               canVerifyAttendanceRow(state.user?.role, r.expected_verifier_rank);
             const verBadge = r.is_persisted
-              ? r.verification_status === 'VERIFIED'
-                ? `<div style="font-size:11px; color:#16a34a;">Verified by ${r.verified_by}</div>`
+              ? isVerified
+                ? `<div style="font-size:11px; color:#16a34a;">Verified &amp; Locked by ${r.verified_by}</div>`
                 : `<div style="font-size:11px; color:#d97706;">Pending (${r.expected_verifier_rank})</div>`
               : '<div style="font-size:11px; color:#64748b;">Not Marked</div>';
+
+            let actionButtons = '';
+            if (isSelf) {
+              actionButtons = '<span class="pill pill-grey">Self (No Self-Mark)</span>';
+            } else if (isLocked) {
+              actionButtons = `<span class="pill pill-grey">${isVerified ? 'Verified Lock' : 'Date Locked'}</span>`;
+            } else {
+              actionButtons = `
+                ${!r.is_persisted ? `
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="quickMarkAtt('${r.personnel_obj_id}', 'PRESENT')">Present</button>
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="quickMarkAtt('${r.personnel_obj_id}', 'ABSENT')">Absent</button>
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="quickMarkAtt('${r.personnel_obj_id}', 'ON_DUTY')">On Duty</button>
+                ` : ''}
+                <button type="button" class="btn btn-primary btn-xs" onclick="openEditAttModal('${r.personnel_obj_id}')">Edit</button>
+              `;
+            }
 
             return `
               <tr>
@@ -5279,10 +5225,7 @@ async function loadDailyAttendance() {
                 <td>${r.marked_by || '-'}${verBadge}</td>
                 <td class="no-print">
                   <div class="toolbar">
-                    <button type="button" class="btn btn-secondary btn-xs" onclick="quickMarkAtt('${r.personnel_obj_id}', 'PRESENT')">Present</button>
-                    <button type="button" class="btn btn-secondary btn-xs" onclick="quickMarkAtt('${r.personnel_obj_id}', 'ABSENT')">Absent</button>
-                    <button type="button" class="btn btn-secondary btn-xs" onclick="quickMarkAtt('${r.personnel_obj_id}', 'ON_DUTY')">On Duty</button>
-                    <button type="button" class="btn btn-primary btn-xs" onclick="openEditAttModal('${r.personnel_obj_id}')">Edit</button>
+                    ${actionButtons}
                     ${canVerify ? `<button type="button" class="btn btn-gold btn-xs" onclick="verifyAttendanceRecord('${r._id}')">Verify</button>` : ''}
                     <button type="button" class="btn btn-secondary btn-xs" onclick="openAttendanceHistoryModal('${r.personnel_obj_id}')">History</button>
                   </div>
@@ -5343,10 +5286,9 @@ window.quickMarkAtt = async (personnelObjId, status) => {
         shift: row?.shift || 'DAY',
         assigned_duty: row?.assigned_duty || '',
         assigned_location: row?.assigned_location || '',
-        check_in_time: ['PRESENT', 'ON_DUTY'].includes(status) ? '08:00' : '',
       }),
     });
-    showToast(`Marked ${row?.service_number || 'officer'} as ${status}.`);
+    showToast(`Marked ${row?.service_number || 'officer'} as ${status} (server timestamped).`);
     await loadDailyAttendance();
   } catch (err) {
     showToast(err.message, true);
@@ -5367,7 +5309,10 @@ window.openEditAttModal = (personnelObjId) => {
   document.getElementById('editAttShift').value = row.shift || 'DAY';
   document.getElementById('editAttCheckIn').value = row.check_in_time || '';
   document.getElementById('editAttCheckOut').value = row.check_out_time || '';
-  document.getElementById('editAttRemarks').value = row.remarks || '';
+  document.getElementById('editAttRemarks').value = '';
+  document.getElementById('editAttRemarks').placeholder = row.is_persisted
+    ? 'Required reason for editing attendance (min 5 characters)...'
+    : 'Optional remarks...';
   document.getElementById('editAttError').textContent = '';
   document.getElementById('editAttendanceModal').classList.remove('hidden');
 };
@@ -5378,6 +5323,11 @@ document.getElementById('editAttendanceForm')?.addEventListener('submit', async 
   errEl.textContent = '';
   const personnelId = document.getElementById('editAttPersonnelId').value;
   const row = _attRegisterCache.find((r) => r.personnel_obj_id === personnelId);
+  const remarks = document.getElementById('editAttRemarks').value.trim();
+  if (row?.is_persisted && remarks.length < 5) {
+    errEl.textContent = 'Please enter a clear reason (at least 5 characters) for editing existing attendance.';
+    return;
+  }
   try {
     await apiFetch('/api/attendance/mark', {
       method: 'POST',
@@ -5390,7 +5340,7 @@ document.getElementById('editAttendanceForm')?.addEventListener('submit', async 
         check_out_time: document.getElementById('editAttCheckOut').value,
         assigned_duty: row?.assigned_duty || '',
         assigned_location: row?.assigned_location || '',
-        remarks: document.getElementById('editAttRemarks').value.trim(),
+        remarks,
       }),
     });
     document.getElementById('editAttendanceModal').classList.add('hidden');
