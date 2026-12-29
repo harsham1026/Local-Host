@@ -288,8 +288,8 @@ document.getElementById('govLoginDate').textContent = formatDate(new Date());
 // Language toggle (English / Kannada) across public portal & workspace
 const GOV_I18N = {
   en: {
-    utilLeft: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · Government of Karnataka',
-    kicker: 'GOVERNMENT OF KARNATAKA · KARNATAKA STATE POLICE',
+    utilLeft: 'SHIVAMOGGA DISTRICT POLICE',
+    kicker: 'KARNATAKA STATE POLICE',
     title: 'SHIVAMOGGA DISTRICT POLICE',
     sub: 'Service to the Public – Commitment to Safety',
     navHome: 'Home',
@@ -308,8 +308,8 @@ const GOV_I18N = {
     signOut: 'Sign Out',
   },
   kn: {
-    utilLeft: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · Government of Karnataka',
-    kicker: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್',
+    utilLeft: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
+    kicker: 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್',
     title: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
     sub: 'ಜನಸೇವೆ – ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
     navHome: 'ಮುಖಪುಟ',
