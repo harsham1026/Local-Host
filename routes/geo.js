@@ -221,6 +221,57 @@ router.get(
   authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'),
   async (req, res) => {
     try {
+      // Server-side fallback: promote any expired POST_LIMIT_WARNING (> 2 mins) if officer is still outside limit
+      const twoMinsAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000);
+      const pendingWarnings = await AuditLog.find({
+        action: 'POST_LIMIT_WARNING',
+        createdAt: { $gte: thirtyMinsAgo, $lte: twoMinsAgo },
+      })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean();
+
+      for (const warn of pendingWarnings) {
+        const svc = warn.target_id;
+        const pid = warn.changes?.personnel_id;
+        const [alreadyEsc, latestAssign] = await Promise.all([
+          AuditLog.findOne({
+            action: 'DUTY_POST_ESCALATION',
+            target_id: svc,
+            createdAt: { $gte: warn.createdAt },
+          }).lean(),
+          pid
+            ? DutyAssignment.findOne({ personnel_id: pid }).sort({ duty_date: -1, assignment_id: -1 }).lean()
+            : null,
+        ]);
+        if (!alreadyEsc && (!latestAssign || latestAssign.within_station_limit === false)) {
+          const rank = warn.actor_role || 'PC';
+          const chain = ['PC', 'WPC'].includes(rank)
+            ? 'HC-1, SI-1 (Head of Duty Roster), CPI-1'
+            : rank === 'HC'
+              ? 'ASI-1, SI-1 (Head of Duty Roster), CPI-1'
+              : rank === 'ASI'
+                ? 'SI-1 (Head of Duty Roster), CPI-1'
+                : 'CPI-1, HRMS (SP)';
+          await AuditLog.create({
+            actor_id: svc,
+            actor_role: rank,
+            action: 'DUTY_POST_ESCALATION',
+            target_collection: 'duty_assignments',
+            target_id: svc,
+            reason: `ALERT: ${svc} did not return to working area within 2 minutes of warning (${warn.changes?.distance_meters ?? '?'}m). Escalated to high authority: ${chain}.`,
+            changes: {
+              service_number: svc,
+              presence_status: 'OUTSIDE_ASSIGNED_PLACE',
+              distance_meters: warn.changes?.distance_meters ?? null,
+              notified_hierarchy: chain,
+              escalated_after_warning: true,
+            },
+          });
+        }
+      }
+
       const alerts = await AuditLog.find({
         action: { $in: ['DUTY_POST_ESCALATION', 'FLAG_REPLACEMENT_NEEDED'] },
       })

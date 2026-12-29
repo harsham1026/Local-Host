@@ -244,6 +244,8 @@ function showLiveAlertBanner(alertObj) {
   const textEl = document.getElementById('liveAlertText');
   const timeEl = document.getElementById('liveAlertTime');
   if (!banner || !textEl) return;
+  banner.style.background = '#991b1b';
+  banner.style.borderColor = '#fca5a5';
   textEl.textContent = alertObj.reason || 'Duty post / attendance alert triggered.';
   if (timeEl) {
     timeEl.textContent = alertObj.createdAt
@@ -4150,6 +4152,55 @@ async function loadMyPortal() {
   }
 }
 
+let officerWarningTimer = null;
+
+function clearOfficerWarningGrace() {
+  if (officerWarningTimer) {
+    clearInterval(officerWarningTimer);
+    officerWarningTimer = null;
+  }
+}
+
+function showOfficerWarningGrace(warningMessage, graceSeconds) {
+  clearOfficerWarningGrace();
+  let remaining = Number(graceSeconds) || 120;
+  const banner = document.getElementById('liveAlertBanner');
+  const textEl = document.getElementById('liveAlertText');
+  const timeEl = document.getElementById('liveAlertTime');
+  if (banner && textEl) {
+    banner.style.background = '#b45309';
+    banner.style.borderColor = '#fde68a';
+    textEl.textContent = warningMessage;
+    if (timeEl) timeEl.textContent = `Time remaining to return & re-check in: ${remaining}s`;
+    banner.classList.remove('hidden');
+  }
+  playPoliceAlertSound();
+  showToast(warningMessage, true);
+
+  officerWarningTimer = setInterval(async () => {
+    remaining -= 1;
+    if (timeEl && remaining > 0) {
+      timeEl.textContent = `Time remaining to return & re-check in: ${remaining}s`;
+    }
+    if (remaining <= 0) {
+      clearOfficerWarningGrace();
+      try {
+        const escRes = await apiFetch('/api/operations/escalate-warning', { method: 'POST' });
+        if (escRes.escalated) {
+          if (banner && textEl) {
+            banner.style.background = '#991b1b';
+            banner.style.borderColor = '#fca5a5';
+            textEl.textContent = 'Grace period expired — High authority has been alerted.';
+            if (timeEl) timeEl.textContent = 'Escalated';
+          }
+          playPoliceAlertSound();
+          showToast('Grace period expired — High authority alerted.', true);
+        }
+      } catch {}
+    }
+  }, 1000);
+}
+
 document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
   const active = state.myPortalData?.myDuties[0];
   const doCheckIn = async (lat = null, lng = null) => {
@@ -4163,12 +4214,14 @@ document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
           lng,
         }),
       });
-      if (res.limitCheck) {
-        const msg = res.limitCheck.withinLimit
-          ? `Checked in — Within Station Limit (${res.limitCheck.distanceMeters}m)`
-          : `Checked in — Outside Station Limit (${res.limitCheck.distanceMeters}m)`;
-        showToast(msg, !res.limitCheck.withinLimit);
+      if (res.warningIssued) {
+        showOfficerWarningGrace(res.warningMessage, res.graceSeconds || 120);
+      } else if (res.limitCheck) {
+        clearOfficerWarningGrace();
+        document.getElementById('liveAlertBanner')?.classList.add('hidden');
+        showToast(`Checked in — Within Station Limit (${res.limitCheck.distanceMeters}m)`);
       } else {
+        clearOfficerWarningGrace();
         showToast('Checked in to post.');
       }
       await loadMyPortal();

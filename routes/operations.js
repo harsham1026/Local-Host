@@ -445,36 +445,93 @@ router.post('/check-in', authenticateToken, async (req, res) => {
       },
     });
 
-    // Automatically notify Head of Duty Roster & superior hierarchy when check-in is outside station limit
-    let autoEscalationAlert = null;
+    // Step 1: Issue a WARNING first when check-in is outside working area (do NOT alert high authority immediately)
+    let warningLog = null;
+    const graceSeconds = 120;
     if (limitCheck && limitCheck.withinLimit === false) {
-      const rank = req.user.rank || req.user.role || 'PC';
-      const chain = ['PC', 'WPC'].includes(rank)
-        ? 'HC-1, SI-1 (Head of Duty Roster), CPI-1'
-        : rank === 'HC'
-          ? 'ASI-1, SI-1 (Head of Duty Roster), CPI-1'
-          : rank === 'ASI'
-            ? 'SI-1 (Head of Duty Roster), CPI-1'
-            : 'CPI-1, HRMS (SP)';
-      autoEscalationAlert = await AuditLog.create({
+      warningLog = await AuditLog.create({
         actor_id: req.user.service_number,
         actor_role: req.user.role,
-        action: 'DUTY_POST_ESCALATION',
+        action: 'POST_LIMIT_WARNING',
         target_collection: 'duty_assignments',
         target_id: req.user.service_number,
-        reason: `ALERT: ${req.user.service_number} (${req.user.name || ''}) checked in OUTSIDE working area (${limitCheck.distanceMeters}m from station, limit ${limitCheck.limitMeters || 5000}m) at ${location || 'assigned post'}. Escalated to: ${chain}.`,
+        reason: `WARNING issued to ${req.user.service_number} (${req.user.name || ''}): checked in outside working area (${limitCheck.distanceMeters}m from station). ${graceSeconds}s grace period before high-authority escalation.`,
         changes: {
           service_number: req.user.service_number,
+          personnel_id: req.user.id,
           assigned_place: location || 'Assigned Post',
-          presence_status: 'OUTSIDE_ASSIGNED_PLACE',
           distance_meters: limitCheck.distanceMeters,
-          notified_hierarchy: chain,
-          auto_triggered: true,
+          grace_seconds: graceSeconds,
         },
       });
     }
 
-    res.status(201).json({ record, limitCheck, autoEscalationAlert });
+    res.status(201).json({
+      record,
+      limitCheck,
+      warningIssued: Boolean(warningLog),
+      graceSeconds: warningLog ? graceSeconds : 0,
+      warningId: warningLog ? warningLog._id : null,
+      warningMessage: warningLog
+        ? `WARNING: You are outside your working area (${limitCheck.distanceMeters}m). Return to your post and re-check in within ${graceSeconds} seconds, otherwise higher authority will be alerted.`
+        : null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Step 2: Escalate to high authority ONLY after the officer's warning grace period expires without returning to post
+router.post('/escalate-warning', authenticateToken, async (req, res) => {
+  try {
+    const latestAssign = await DutyAssignment.findOne({ personnel_id: req.user.id }).sort({
+      duty_date: -1,
+      assignment_id: -1,
+    });
+    if (latestAssign && latestAssign.within_station_limit === true) {
+      return res.json({
+        escalated: false,
+        message: 'Officer has already returned within the working area.',
+      });
+    }
+
+    // Prevent duplicate escalation for the same officer within the last 5 minutes
+    const recentEsc = await AuditLog.findOne({
+      action: 'DUTY_POST_ESCALATION',
+      target_id: req.user.service_number,
+      createdAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) },
+    }).lean();
+    if (recentEsc) {
+      return res.json({ escalated: true, alert: recentEsc, deduplicated: true });
+    }
+
+    const rank = req.user.rank || req.user.role || 'PC';
+    const chain = ['PC', 'WPC'].includes(rank)
+      ? 'HC-1, SI-1 (Head of Duty Roster), CPI-1'
+      : rank === 'HC'
+        ? 'ASI-1, SI-1 (Head of Duty Roster), CPI-1'
+        : rank === 'ASI'
+          ? 'SI-1 (Head of Duty Roster), CPI-1'
+          : 'CPI-1, HRMS (SP)';
+
+    const alert = await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'DUTY_POST_ESCALATION',
+      target_collection: 'duty_assignments',
+      target_id: req.user.service_number,
+      reason: `ALERT: ${req.user.service_number} (${req.user.name || ''}) ignored working-area warning and remains OUTSIDE assigned post (${latestAssign?.distance_meters ?? '?'}m). Escalated to high authority: ${chain}.`,
+      changes: {
+        service_number: req.user.service_number,
+        assigned_place: latestAssign?.duty_location || 'Assigned Post',
+        presence_status: 'OUTSIDE_ASSIGNED_PLACE',
+        distance_meters: latestAssign?.distance_meters ?? null,
+        notified_hierarchy: chain,
+        escalated_after_warning: true,
+      },
+    });
+
+    res.status(201).json({ escalated: true, alert });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
