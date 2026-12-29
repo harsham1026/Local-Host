@@ -166,8 +166,8 @@ const HERO_SLIDES_I18N = {
       tagline: 'Service to the Public &ndash; Commitment to Safety',
     },
     {
-      title: 'VINOBHANAGARA<br/>POLICE STATION',
-      tagline: 'POLICE360 HRMS &amp; Explainable Smart Duty Roster',
+      title: '33 POLICE STATIONS<br/>10 CIRCLES',
+      tagline: 'Shivamogga District HRMS &amp; Explainable Smart Duty Roster',
     },
     {
       title: 'DISCIPLINE &amp;<br/>PUBLIC TRUST',
@@ -180,8 +180,8 @@ const HERO_SLIDES_I18N = {
       tagline: 'ಜನಸೇವೆ &ndash; ಸುರಕ್ಷತೆಗೆ ಬದ್ಧತೆ',
     },
     {
-      title: 'ವಿನೋಬನಗರ<br/>ಪೊಲೀಸ್ ಠಾಣೆ',
-      tagline: 'POLICE360 HRMS &amp; ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
+      title: '33 ಪೊಲೀಸ್ ಠಾಣೆಗಳು<br/>10 ವೃತ್ತಗಳು',
+      tagline: 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ HRMS ಮತ್ತು ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
     },
     {
       title: 'ಶಿಸ್ತು ಮತ್ತು<br/>ಸಾರ್ವಜನಿಕ ವಿಶ್ವಾಸ',
@@ -742,6 +742,11 @@ function enterWorkspace() {
   document.getElementById('appHeaderDate').textContent = todayStrHeader;
   document.getElementById('appWelcomeName').textContent = state.user.service_number;
   document.getElementById('appDesignationTag').textContent = DESIGNATION_LABELS[state.user.role] || state.user.role;
+  const stationLabel = state.user.station_name || 'Shivamogga District Police';
+  const appStationEl = document.getElementById('appUserStationName');
+  if (appStationEl) appStationEl.textContent = stationLabel;
+  const bcStationEl = document.getElementById('breadcrumbStationName');
+  if (bcStationEl) bcStationEl.textContent = stationLabel;
   document.getElementById('appServiceTag').textContent = `Service No: ${state.user.service_number}`;
   document.getElementById('topbarUserPill').textContent = `${state.user.service_number} · ${state.user.name}`;
 
@@ -803,7 +808,7 @@ function switchTab(tabId, labelText) {
     document.getElementById('pageSubtitle').textContent =
       tabId === 'hrms-overview'
         ? 'Personnel Strength, Availability and Station Readiness Overview.'
-        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · Vinobhanagara Police Station`;
+        : `${DESIGNATION_LABELS[state.user?.role] || state.user?.role || ''} · ${state.user?.station_name || 'Shivamogga District Police'}`;
   }
   if (currentLang === 'kn') {
     translateDOM(document.body, 'kn');
