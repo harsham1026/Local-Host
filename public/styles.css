@@ -3138,3 +3138,38 @@ tr:last-child td {
   flex-wrap: wrap;
 }
 
+.btn-gold {
+  background: #d4af37;
+  color: #0b2545;
+  border: 1px solid #b59224;
+  font-weight: 600;
+}
+
+.btn-gold:hover {
+  background: #e0be4c;
+}
+
+.pwd-strength-wrap {
+  margin-top: 6px;
+}
+
+.pwd-strength-bar {
+  height: 5px;
+  background: #e2e8f0;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.pwd-strength-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.pwd-strength-label {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+

@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const {
   Personnel,
   Rank,
@@ -223,6 +224,62 @@ router.put('/me', authenticateToken, async (req, res) => {
   }
 });
 
+// 1c. Self-service Change Password (all authenticated roles, own account only)
+router.post('/change-password', authenticateToken, async (req, res) => {
+  try {
+    const { current_password, new_password, confirm_password } = req.body;
+    if (!current_password || !new_password || !confirm_password) {
+      return res.status(400).json({ error: 'Current password, new password, and confirmation are required.' });
+    }
+    if (new_password !== confirm_password) {
+      return res.status(400).json({ error: 'New password and confirm password do not match.' });
+    }
+    if (String(new_password).length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+    if (current_password === new_password) {
+      return res.status(400).json({ error: 'New password must not be identical to the current password.' });
+    }
+
+    const officer = await Personnel.findOne({ personnel_id: req.user.personnel_id });
+    if (!officer) {
+      return res.status(404).json({ error: 'Personnel account not found.' });
+    }
+
+    const isCurrentValid = await bcrypt.compare(current_password, officer.password_hash);
+    if (!isCurrentValid) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    const isSameAsHash = await bcrypt.compare(new_password, officer.password_hash);
+    if (isSameAsHash) {
+      return res.status(400).json({ error: 'New password must not be identical to the current password.' });
+    }
+
+    officer.password_hash = await bcrypt.hash(new_password, 10);
+    officer.force_password_reset = false;
+    officer.token_version = (officer.token_version || 0) + 1;
+    await officer.save();
+
+    await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'PASSWORD_CHANGED',
+      target_collection: 'personnel',
+      target_id: String(officer.personnel_id),
+      reason: `${officer.service_number} changed their account password.`,
+      changes: { changed_at: new Date().toISOString() },
+    });
+
+    res.json({
+      message: 'Password updated successfully. Please log in again with your new password.',
+      requireRelogin: true,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 2. List all profile correction requests (HRMS / CPI)
 router.get(
   '/correction-requests/list',
@@ -402,6 +459,62 @@ router.get('/:id', authenticateToken, async (req, res) => {
     }
 
     res.json({ profile: formatProfile(officer) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 1c. Self-service Change Password (all authenticated roles, own account only)
+router.post('/change-password', authenticateToken, async (req, res) => {
+  try {
+    const { current_password, new_password, confirm_password } = req.body;
+    if (!current_password || !new_password || !confirm_password) {
+      return res.status(400).json({ error: 'Current password, new password, and confirmation are required.' });
+    }
+    if (new_password !== confirm_password) {
+      return res.status(400).json({ error: 'New password and confirm password do not match.' });
+    }
+    if (String(new_password).length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+    if (current_password === new_password) {
+      return res.status(400).json({ error: 'New password must not be identical to the current password.' });
+    }
+
+    const officer = await Personnel.findOne({ personnel_id: req.user.personnel_id });
+    if (!officer) {
+      return res.status(404).json({ error: 'Personnel account not found.' });
+    }
+
+    const isCurrentValid = await bcrypt.compare(current_password, officer.password_hash);
+    if (!isCurrentValid) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    const isSameAsHash = await bcrypt.compare(new_password, officer.password_hash);
+    if (isSameAsHash) {
+      return res.status(400).json({ error: 'New password must not be identical to the current password.' });
+    }
+
+    officer.password_hash = await bcrypt.hash(new_password, 10);
+    officer.force_password_reset = false;
+    officer.token_version = (officer.token_version || 0) + 1;
+    await officer.save();
+
+    await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'PASSWORD_CHANGED',
+      target_collection: 'personnel',
+      target_id: String(officer.personnel_id),
+      reason: `${officer.service_number} changed their account password.`,
+      changes: { changed_at: new Date().toISOString() },
+    });
+
+    res.json({
+      message: 'Password updated successfully. Please log in again with your new password.',
+      requireRelogin: true,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

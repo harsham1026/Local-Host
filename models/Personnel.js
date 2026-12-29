@@ -44,6 +44,7 @@ const personnelSchema = new mongoose.Schema(
     total_duties: { type: Number, default: 0, min: 0 },
     night_duties: { type: Number, default: 0, min: 0 },
     password_hash: { type: String, required: true },
+    token_version: { type: Number, default: 0 },
     force_password_reset: { type: Boolean, default: false },
     role_access: {
       type: [String],

@@ -1859,29 +1859,6 @@
           <div id="myProfileContent">
             <div class="card"><div class="empty-state">Loading personnel profile...</div></div>
           </div>
-
-          <div class="card" style="margin-top:16px;">
-            <div class="card-header-row">
-              <div class="card-title">My Profile Correction Requests</div>
-              <button type="button" id="openCorrectionReqBtn" class="btn btn-primary btn-xs">Request Correction</button>
-            </div>
-            <div class="table-wrap">
-              <table class="tabular">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Field</th>
-                    <th>Current Value</th>
-                    <th>Requested Value</th>
-                    <th>Reason</th>
-                    <th>Status</th>
-                    <th>Remarks</th>
-                  </tr>
-                </thead>
-                <tbody id="myCorrectionReqBody"></tbody>
-              </table>
-            </div>
-          </div>
         </section>
       </main>
     </div>
@@ -2272,50 +2249,59 @@
     </form>
   </div>
 
-  <!-- REQUEST PROFILE CORRECTION MODAL -->
-  <div id="profileCorrectionModal" class="modal-backdrop hidden">
-    <form id="profileCorrectionForm" class="modal">
+  <!-- CHANGE PASSWORD MODAL (ALL 7 DASHBOARDS) -->
+  <div id="changePasswordModal" class="modal-backdrop hidden">
+    <form id="changePasswordForm" class="modal">
       <div class="modal-header">
-        <h3>Request Official Profile Correction</h3>
-        <button type="button" class="modal-close" data-close="profileCorrectionModal">&times;</button>
+        <h3>Change Password</h3>
+        <button type="button" class="modal-close" data-close="changePasswordModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:12px; color:#64748b; margin-bottom:12px;">
-          Official service details are verified by HRMS / SP before taking effect.
-        </p>
         <div class="form-group">
-          <label for="corrFieldName">Field to Correct *</label>
-          <select id="corrFieldName" required>
-            <option value="police_station">Police Station</option>
-            <option value="department">Department</option>
-            <option value="district">District</option>
-            <option value="joining_date">Date of Joining</option>
-            <option value="reporting_officer_name">Reporting Officer</option>
-            <option value="reporting_officer_service_number">Reporting Officer Service Number</option>
-            <option value="supervisory_rank">Supervisory Rank</option>
-            <option value="assigned_police_station">Assigned Police Station</option>
-            <option value="rank">Designation / Rank</option>
-            <option value="employment_status">Employment Status</option>
-            <option value="service_number">Service Number</option>
-          </select>
+          <label for="cpCurrentPassword">Current Password *</label>
+          <div class="password-wrap">
+            <input type="password" id="cpCurrentPassword" placeholder="Enter current password" required autocomplete="current-password" />
+            <button type="button" class="eye-toggle cp-eye-btn" data-target="cpCurrentPassword" aria-label="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <div class="form-group">
-          <label for="corrCurrentValue">Current Value</label>
-          <input type="text" id="corrCurrentValue" readonly style="background:#f1f5f9; color:#475569;" />
+          <label for="cpNewPassword">New Password *</label>
+          <div class="password-wrap">
+            <input type="password" id="cpNewPassword" placeholder="Minimum 6 characters" required autocomplete="new-password" />
+            <button type="button" class="eye-toggle cp-eye-btn" data-target="cpNewPassword" aria-label="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <div class="pwd-strength-wrap">
+            <div class="pwd-strength-bar"><div id="cpStrengthFill" class="pwd-strength-fill"></div></div>
+            <span id="cpStrengthLabel" class="pwd-strength-label">Password strength: Enter at least 6 characters</span>
+          </div>
         </div>
         <div class="form-group">
-          <label for="corrRequestedValue">Requested New Value *</label>
-          <input type="text" id="corrRequestedValue" placeholder="Enter requested value" required />
+          <label for="cpConfirmPassword">Confirm New Password *</label>
+          <div class="password-wrap">
+            <input type="password" id="cpConfirmPassword" placeholder="Re-enter new password" required autocomplete="new-password" />
+            <button type="button" class="eye-toggle cp-eye-btn" data-target="cpConfirmPassword" aria-label="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
         </div>
-        <div class="form-group">
-          <label for="corrReason">Reason / Supporting Reference *</label>
-          <textarea id="corrReason" rows="2" placeholder="Explain why this correction is needed" required></textarea>
-        </div>
-        <div id="correctionFormError" class="error-msg"></div>
+        <div id="changePasswordError" class="error-msg"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary btn-sm" data-close="profileCorrectionModal">Cancel</button>
-        <button type="submit" class="btn btn-primary btn-sm">Submit Request</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-close="changePasswordModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Password</button>
       </div>
     </form>
   </div>

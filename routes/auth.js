@@ -134,6 +134,7 @@ router.post('/login', async (req, res) => {
       station_email: detected.stationEmail || '',
       station_address: detected.stationAddress || '',
       account_status: user.account_status || 'ACTIVE',
+      token_version: user.token_version || 0,
       last_login: user.last_login,
     };
 

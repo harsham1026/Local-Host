@@ -3898,15 +3898,11 @@ function renderProfileHtml(p, options = {}) {
       <div class="toolbar">
         ${
           isOwn
-            ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditMyProfileModal()">Edit Profile</button>`
+            ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditMyProfileModal()">Edit Profile</button>
+               <button type="button" class="btn btn-gold btn-sm" onclick="openChangePasswordModal()">Change Password</button>`
             : canEdit
               ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEditPersonnel('${p._id}')">Edit Profile</button>`
               : ''
-        }
-        ${
-          isOwn
-            ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openProfileCorrectionModal()">Request Correction</button>`
-            : ''
         }
       </div>
     </div>
@@ -3976,28 +3972,6 @@ async function loadMyProfile() {
     state.myProfile = p;
     const canEdit = canCreateAccount(state.user?.role);
     container.innerHTML = renderProfileHtml(p, { isOwn: true, canEdit });
-
-    const reqs = data.correction_requests || [];
-    const tbody = document.getElementById('myCorrectionReqBody');
-    if (tbody) {
-      tbody.innerHTML = reqs.length
-        ? reqs
-            .map(
-              (r) => `
-            <tr>
-              <td>#${r.request_id}</td>
-              <td>${r.field_name}</td>
-              <td>${r.current_value || 'Information Not Provided'}</td>
-              <td><strong>${r.requested_value}</strong></td>
-              <td>${r.reason}</td>
-              <td><span class="pill ${getPillClass(r.status)}">${r.status}</span></td>
-              <td>${r.review_remarks || r.reviewed_by || '-'}</td>
-            </tr>
-          `
-            )
-            .join('')
-        : '<tr><td colspan="7" class="empty-state">No correction requests submitted.</td></tr>';
-    }
   } catch (err) {
     container.innerHTML = `<div class="card"><div class="error-msg">${err.message}</div></div>`;
   }
@@ -4146,44 +4120,88 @@ document.getElementById('editMyProfileForm')?.addEventListener('submit', async (
   }
 });
 
-function updateCorrectionCurrentValue() {
-  const field = document.getElementById('corrFieldName').value;
-  const p = state.myProfile || {};
-  let val = p[field];
-  if (field === 'joining_date' && val) {
-    val = String(val).slice(0, 10);
-  }
-  document.getElementById('corrCurrentValue').value =
-    val && String(val).trim() !== '' ? String(val) : 'Information Not Provided';
+// ---------------- CHANGE PASSWORD (ALL 7 DASHBOARDS) ----------------
+function evaluatePasswordStrength(pwd) {
+  if (!pwd) return { pct: 0, color: '#e2e8f0', label: 'Password strength: Enter at least 6 characters' };
+  let score = 0;
+  if (pwd.length >= 6) score++;
+  if (pwd.length >= 10) score++;
+  if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+  if (/\d/.test(pwd)) score++;
+  if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+  if (pwd.length < 6 || score <= 1) return { pct: 25, color: '#dc2626', label: 'Password strength: Weak' };
+  if (score === 2) return { pct: 50, color: '#f59e0b', label: 'Password strength: Fair' };
+  if (score === 3 || score === 4) return { pct: 75, color: '#2563eb', label: 'Password strength: Good' };
+  return { pct: 100, color: '#16a34a', label: 'Password strength: Strong' };
 }
 
-window.openProfileCorrectionModal = () => {
-  document.getElementById('correctionFormError').textContent = '';
-  document.getElementById('corrRequestedValue').value = '';
-  document.getElementById('corrReason').value = '';
-  updateCorrectionCurrentValue();
-  document.getElementById('profileCorrectionModal').classList.remove('hidden');
+window.openChangePasswordModal = () => {
+  document.getElementById('cpCurrentPassword').value = '';
+  document.getElementById('cpNewPassword').value = '';
+  document.getElementById('cpConfirmPassword').value = '';
+  ['cpCurrentPassword', 'cpNewPassword', 'cpConfirmPassword'].forEach((id) => {
+    document.getElementById(id).type = 'password';
+  });
+  document.getElementById('changePasswordError').textContent = '';
+  const st = evaluatePasswordStrength('');
+  document.getElementById('cpStrengthFill').style.width = `${st.pct}%`;
+  document.getElementById('cpStrengthLabel').textContent = st.label;
+  document.getElementById('changePasswordModal').classList.remove('hidden');
 };
 
-document.getElementById('corrFieldName')?.addEventListener('change', updateCorrectionCurrentValue);
-document.getElementById('openCorrectionReqBtn')?.addEventListener('click', window.openProfileCorrectionModal);
+document.querySelectorAll('.cp-eye-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const inp = document.getElementById(btn.getAttribute('data-target'));
+    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+});
 
-document.getElementById('profileCorrectionForm')?.addEventListener('submit', async (e) => {
+document.getElementById('cpNewPassword')?.addEventListener('input', (e) => {
+  const st = evaluatePasswordStrength(e.target.value);
+  const fill = document.getElementById('cpStrengthFill');
+  fill.style.width = `${st.pct}%`;
+  fill.style.backgroundColor = st.color;
+  document.getElementById('cpStrengthLabel').textContent = st.label;
+});
+
+document.getElementById('changePasswordForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const errEl = document.getElementById('correctionFormError');
+  const errEl = document.getElementById('changePasswordError');
   errEl.textContent = '';
+
+  const current_password = document.getElementById('cpCurrentPassword').value;
+  const new_password = document.getElementById('cpNewPassword').value;
+  const confirm_password = document.getElementById('cpConfirmPassword').value;
+
+  if (new_password.length < 6) {
+    errEl.textContent = 'New password must be at least 6 characters long.';
+    return;
+  }
+  if (new_password !== confirm_password) {
+    errEl.textContent = 'New password and confirm password do not match.';
+    return;
+  }
+  if (current_password === new_password) {
+    errEl.textContent = 'New password must not be identical to the current password.';
+    return;
+  }
+
   try {
-    await apiFetch('/api/profile/correction-requests', {
+    await apiFetch('/api/profile/change-password', {
       method: 'POST',
-      body: JSON.stringify({
-        field_name: document.getElementById('corrFieldName').value,
-        requested_value: document.getElementById('corrRequestedValue').value.trim(),
-        reason: document.getElementById('corrReason').value.trim(),
-      }),
+      body: JSON.stringify({ current_password, new_password, confirm_password }),
     });
-    document.getElementById('profileCorrectionModal').classList.add('hidden');
-    showToast('Profile correction request submitted for HRMS review.');
-    await loadMyProfile();
+    document.getElementById('changePasswordModal').classList.add('hidden');
+    showToast('Password updated successfully. Please log in again with your new password.');
+    localStorage.removeItem('police360_token');
+    localStorage.removeItem('police360_user');
+    state.token = null;
+    state.user = null;
+    state.myProfile = null;
+    document.getElementById('appPortalWrap').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+    openLoginModal();
   } catch (err) {
     errEl.textContent = err.message;
   }
