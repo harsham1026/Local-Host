@@ -21,80 +21,70 @@ const ICONS = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  calendarCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>',
+  calendarOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="10" y2="10"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+  fileBar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 18v-2"/><path d="M12 18v-4"/><path d="M16 18v-6"/></svg>',
 };
 
 const ROLE_NAV_CONFIG = {
   HRMS: {
-    subtitle: 'Full HRMS Admin · SP Level',
+    subtitle: 'Full Admin · SP Level',
     tabs: [
-      { id: 'hrms-overview', label: 'Executive Overview', icon: 'grid' },
-      { id: 'hrms-personnel', label: 'Personnel & Service Register', icon: 'users' },
-      { id: 'hrms-org', label: 'Org & Rank Management', icon: 'sliders' },
-      { id: 'hrms-leave', label: 'Leave & Attendance Console', icon: 'calendar' },
-      { id: 'hrms-roster', label: 'Duty & Roster Oversight', icon: 'shield' },
-      { id: 'hrms-documents', label: 'Document & File Tracking', icon: 'file' },
-      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
-      { id: 'hrms-audit', label: 'Reports & Audit Trail', icon: 'chart' },
+      { id: 'hrms-overview', label: 'Manpower Dashboard', icon: 'grid' },
+      { id: 'hrms-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'hrms-personnel', label: 'Personnel Register', icon: 'users' },
+      { id: 'hrms-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
+      { id: 'hrms-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
     ],
   },
   SHO: {
     subtitle: 'SHO Station Command',
     tabs: [
-      { id: 'sho-personnel', label: 'Personnel Management', icon: 'users' },
-      { id: 'sho-leave', label: 'Leave & Availability', icon: 'calendar' },
-      { id: 'sho-requirements', label: 'Duty Requirements', icon: 'sliders' },
-      { id: 'sho-roster', label: 'Smart Roster Generation', icon: 'shield' },
-      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
-      { id: 'sho-audit', label: 'Approval & Audit', icon: 'file' },
+      { id: 'si-overview', label: 'Manpower Dashboard', icon: 'grid' },
+      { id: 'sho-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
+      { id: 'sho-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
+      { id: 'sho-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
     ],
   },
   SI: {
     subtitle: 'SI Station Operations',
     tabs: [
-      { id: 'si-overview', label: 'Station Overview', icon: 'grid' },
-      { id: 'sho-personnel', label: 'Personnel Management', icon: 'users' },
-      { id: 'sho-leave', label: 'Leave & Availability', icon: 'calendar' },
-      { id: 'sho-requirements', label: 'Duty Requirements', icon: 'sliders' },
-      { id: 'sho-roster', label: 'Smart Roster & Explainability', icon: 'shield' },
-      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
-      { id: 'sho-audit', label: 'Approval, Print & Reports', icon: 'file' },
-      { id: 'si-myduties', label: 'My Duties', icon: 'pin' },
+      { id: 'si-overview', label: 'Manpower Dashboard', icon: 'grid' },
+      { id: 'sho-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
+      { id: 'sho-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
+      { id: 'sho-audit', label: 'Reports & Audit Log', icon: 'fileBar' },
     ],
   },
   TEAM: {
     subtitle: 'ASI Supervisory Portal',
     tabs: [
-      { id: 'team-personnel', label: 'Assigned Personnel', icon: 'users' },
-      { id: 'team-schedule', label: 'Team Duty Schedules', icon: 'calendar' },
-      { id: 'team-attendance', label: 'Attendance Monitoring', icon: 'check' },
-      { id: 'team-reports', label: 'Duty Completion Reports', icon: 'file' },
-      { id: 'team-leaves', label: 'Leave Approvals & My Leave', icon: 'calendar' },
-      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
+      { id: 'team-schedule', label: 'Manpower Dashboard', icon: 'grid' },
+      { id: 'geo-map', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'team-personnel', label: 'Personnel Register', icon: 'users' },
+      { id: 'team-leaves', label: 'Leave & Attendance', icon: 'calendarOff' },
+      { id: 'team-reports', label: 'Reports & Audit Log', icon: 'fileBar' },
     ],
   },
   HC: {
     subtitle: 'Head Constable Operations',
     tabs: [
-      { id: 'hc-overview', label: 'My Shift Overview', icon: 'grid' },
-      { id: 'hc-squad', label: 'Assigned Squad', icon: 'users' },
-      { id: 'hc-schedule', label: 'Team Duty Schedules', icon: 'calendar' },
-      { id: 'hc-attendance', label: 'Attendance & Check-In', icon: 'check' },
-      { id: 'hc-reports', label: 'Completion & Handover', icon: 'file' },
-      { id: 'hc-myduties', label: 'My Duties & Leave', icon: 'pin' },
-      { id: 'geo-map', label: 'Geographical Beats (GIS)', icon: 'pin' },
-      { id: 'hc-notifications', label: 'Notifications', icon: 'bell' },
+      { id: 'hc-overview', label: 'Manpower Dashboard', icon: 'grid' },
+      { id: 'hc-schedule', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'hc-squad', label: 'Personnel Register', icon: 'users' },
+      { id: 'hc-attendance', label: 'Leave & Attendance', icon: 'calendarOff' },
+      { id: 'hc-reports', label: 'Reports & Audit Log', icon: 'fileBar' },
     ],
   },
   CONSTABLE: {
     subtitle: 'PC / WPC Personnel',
     tabs: [
-      { id: 'my-overview', label: 'My Shift Overview', icon: 'grid' },
-      { id: 'my-roster', label: 'My Duty Roster', icon: 'calendar' },
-      { id: 'my-location', label: 'Duty Location & Timings', icon: 'pin' },
-      { id: 'geo-map', label: 'My Beat Map (GIS)', icon: 'pin' },
-      { id: 'my-leave', label: 'Leave Requests', icon: 'file' },
-      { id: 'my-attendance', label: 'Attendance', icon: 'check' },
-      { id: 'my-notifications', label: 'Notifications', icon: 'bell' },
+      { id: 'my-overview', label: 'Manpower Dashboard', icon: 'grid' },
+      { id: 'my-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'my-location', label: 'Personnel Register', icon: 'users' },
+      { id: 'my-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
+      { id: 'my-attendance', label: 'Reports & Audit Log', icon: 'fileBar' },
     ],
   },
 };
@@ -453,7 +443,12 @@ const KN_PHRASES = {
   'Shivamogga District Police': 'ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್',
   'Quick Jump': 'ತ್ವರಿತ ಹುಡುಕಾಟ',
   'Sign Out': 'ಲಾಗ್ ಔಟ್',
-  'Executive Overview': 'ಕಾರ್ಯನಿರ್ವಾಹಕ ಅವಲೋಕನ',
+  'Manpower Dashboard': 'ಮಾನವಶಕ್ತಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+  'Smart Duty Roster': 'ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
+  'Personnel Register': 'ಸಿಬ್ಬಂದಿ ನೋಂದಣಿ',
+  'Leave & Attendance': 'ರಜೆ ಮತ್ತು ಹಾಜರಾತಿ',
+  'Reports & Audit Log': 'ವರದಿಗಳು ಮತ್ತು ಆಡಿಟ್ ಲಾಗ್',
+  'Logout': 'ಲಾಗ್ ಔಟ್',
   'Personnel & Service Register': 'ಸಿಬ್ಬಂದಿ ಮತ್ತು ಸೇವಾ ನೋಂದಣಿ',
   'Org & Rank Management': 'ಸಂಘಟನೆ ಮತ್ತು ಶ್ರೇಣಿ ನಿರ್ವಹಣೆ',
   'Leave & Attendance Console': 'ರಜೆ ಮತ್ತು ಹಾಜರಾತಿ ವಿಭಾಗ',
@@ -746,16 +741,21 @@ function enterWorkspace() {
   document.getElementById('appPortalWrap').classList.remove('hidden');
 
   const todayStrHeader = formatDate(new Date());
-  document.getElementById('appHeaderDate').textContent = todayStrHeader;
-  document.getElementById('appWelcomeName').textContent = state.user.service_number;
-  document.getElementById('appDesignationTag').textContent = DESIGNATION_LABELS[state.user.role] || state.user.role;
+  const headerDateEl = document.getElementById('appHeaderDate');
+  if (headerDateEl) headerDateEl.textContent = todayStrHeader;
+  const welcomeEl = document.getElementById('appWelcomeName');
+  if (welcomeEl) welcomeEl.textContent = state.user.service_number;
+  const desigEl = document.getElementById('appDesignationTag');
+  if (desigEl) desigEl.textContent = DESIGNATION_LABELS[state.user.role] || state.user.role;
   const stationLabel = state.user.station_name || 'Shivamogga District Police';
   const appStationEl = document.getElementById('appUserStationName');
   if (appStationEl) appStationEl.textContent = stationLabel;
   const bcStationEl = document.getElementById('breadcrumbStationName');
   if (bcStationEl) bcStationEl.textContent = stationLabel;
-  document.getElementById('appServiceTag').textContent = `Service No: ${state.user.service_number}`;
-  document.getElementById('topbarUserPill').textContent = `${state.user.service_number} · ${state.user.name}`;
+  const svcEl = document.getElementById('appServiceTag');
+  if (svcEl) svcEl.textContent = `Service No: ${state.user.service_number}`;
+  const pillEl = document.getElementById('topbarUserPill');
+  if (pillEl) pillEl.textContent = `${state.user.service_number} (${state.user.role})`;
 
   const allowedCreate = canCreateAccount(state.user.role);
   document.getElementById('openAddPersonnelBtn').classList.toggle('hidden', !allowedCreate);
@@ -766,7 +766,8 @@ function enterWorkspace() {
   state.activeTabs = config.tabs;
 
   const todayStr = formatDate(new Date());
-  document.getElementById('currentDateBadge').textContent = todayStr;
+  const curDateEl = document.getElementById('currentDateBadge');
+  if (curDateEl) curDateEl.textContent = todayStr;
   document.getElementById('rosterDateInput').value = todayStr;
   document.getElementById('hrmsRosterDateInput').value = todayStr;
   document.getElementById('shoLeaveStart').value = todayStr;
@@ -874,7 +875,7 @@ window.jumpToTab = (id, label) => {
   switchTab(id, label);
 };
 
-document.getElementById('quickSearchBtn').addEventListener('click', openQuickJump);
+document.getElementById('quickSearchBtn')?.addEventListener('click', openQuickJump);
 document.getElementById('quickJumpInput').addEventListener('input', (e) => renderQuickJump(e.target.value));
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {

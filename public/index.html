@@ -280,7 +280,7 @@
 
   <!-- POST-LOGIN WORKSPACE (OPTION 1 — TRADITIONAL GOVERNMENT PORTAL) -->
   <div id="appPortalWrap" class="app-portal-wrap hidden">
-    <!-- 2A. Government Top Bar -->
+    <!-- 2A. Government Top Bar (Matches dp) -->
     <div class="gov-utility-bar no-print">
       <div class="gov-container gov-utility-inner">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -299,6 +299,15 @@
             <button type="button" class="gov-util-btn active" id="appLangEnBtn" data-lang="en">English</button>
             <button type="button" class="gov-util-btn" id="appLangKnBtn" data-lang="kn">ಕನ್ನಡ</button>
           </div>
+          <span class="gov-util-sep">|</span>
+          <span class="gov-util-user" id="topbarUserPill" style="color:#fcd34d; font-weight:600;">-</span>
+          <button type="button" id="notifBellBtn" class="gov-util-btn" title="Notifications" style="display:inline-flex; align-items:center; gap:4px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </button>
+          <button type="button" id="logoutBtn" class="gov-util-btn" style="background:#991b1b; border-color:#dc2626; color:#ffffff;">Logout</button>
         </div>
       </div>
     </div>
@@ -310,37 +319,7 @@
       </div>
     </header>
 
-    <!-- 4. Authenticated User Information Bar -->
-    <div class="gov-user-bar no-print">
-      <div class="gov-container gov-user-bar-inner tabular">
-        <div class="gov-user-welcome">
-          <span>Welcome, <strong id="appWelcomeName">-</strong></span>
-          <span>&middot;</span>
-          <span id="appDesignationTag">-</span>
-          <span>&middot;</span>
-          <span id="appUserStationName">Shivamogga District Police</span>
-        </div>
-        <div class="topbar-right">
-          <button type="button" id="quickSearchBtn" class="quick-search-btn">
-            <span>Quick Jump</span>
-            <span class="kbd">Ctrl+K</span>
-          </button>
-          <button type="button" id="notifBellBtn" class="icon-btn" title="Notifications">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            <span class="notif-dot"></span>
-          </button>
-          <span class="date-chip" id="appServiceTag">Service No: -</span>
-          <span class="date-chip" id="currentDateBadge"></span>
-          <span class="user-pill" id="topbarUserPill">-</span>
-          <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm">Sign Out</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Role-Aware Secondary Navigation Strip -->
+    <!-- Official KSP 5-Tab Navigation Bar (Matches dp) -->
     <div class="gov-role-strip no-print">
       <div class="gov-container">
         <nav class="gov-role-tabs" id="sidebarNav" aria-label="Role modules"></nav>
