@@ -172,7 +172,7 @@ async function generateSmartRoster({
     ).lean(),
     DutyAssignment.find({
       duty_date: { $gte: prevMonthStart, $lt: baseStart },
-      assignment_status: { $in: ['ASSIGNED', 'APPROVED', 'OVERRIDDEN'] },
+      assignment_status: { $in: ['PROPOSED', 'ASSIGNED', 'APPROVED', 'OVERRIDDEN'] },
       personnel_id: { $ne: null },
     }).populate('duty_role_id', 'duty_name'),
     DutyAssignment.find({
