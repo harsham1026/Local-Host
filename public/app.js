@@ -770,7 +770,15 @@ function enterWorkspace() {
 
   const groupKey = getRoleGroup(state.user.role);
   const config = ROLE_NAV_CONFIG[groupKey];
-  state.activeTabs = config.tabs;
+  const isStationLogin = Boolean(
+    state.user?.is_station_login ||
+      /^(SMG|BDV|SGR|SKP|TTH|CPI-CITY|CPI-CIR|SHO-|HEAD-)/i.test(state.user?.service_number || '')
+  );
+  const tabsToShow = isStationLogin ? config.tabs.filter((t) => t.id !== 'my-profile') : config.tabs;
+  state.activeTabs = tabsToShow;
+
+  document.getElementById('topbarUserAvatar')?.classList.toggle('hidden', isStationLogin);
+  document.getElementById('topbarProfileBtn')?.classList.toggle('hidden', isStationLogin);
 
   const todayStr = formatDate(new Date());
   const curDateEl = document.getElementById('currentDateBadge');
@@ -791,7 +799,7 @@ function enterWorkspace() {
   document.getElementById('siLeaveEnd').value = todayStr;
 
   const nav = document.getElementById('sidebarNav');
-  nav.innerHTML = config.tabs
+  nav.innerHTML = tabsToShow
     .map(
       (t, idx) =>
         `<button class="gov-role-tab ${idx === 0 ? 'active' : ''}" data-tab="${t.id}">
@@ -807,8 +815,10 @@ function enterWorkspace() {
     });
   });
 
-  switchTab(config.tabs[0].id, config.tabs[0].label);
-  refreshTopbarProfileAvatar();
+  switchTab(tabsToShow[0].id, tabsToShow[0].label);
+  if (!isStationLogin) {
+    refreshTopbarProfileAvatar();
+  }
 }
 
 function renderAvatarHtml(photo, name, cls = 'personnel-avatar-sm') {
