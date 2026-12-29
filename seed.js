@@ -35,7 +35,7 @@ const DUTY_ROLES_SEED = [
   { duty_role_id: 2,  duty_name: 'Day Sentry',     duty_category: 'SENTRY',          required_rank: 'HC',  required_personnel: 1, default_shift: 'DAY',   location: 'Main Gate & Lockup',       requires_female: false },
   { duty_role_id: 3,  duty_name: 'SW / ASW',       duty_category: 'INVESTIGATION',   required_rank: 'ASI', required_personnel: 1, default_shift: 'DAY',   location: 'Station Writer Desk',      requires_female: false },
   { duty_role_id: 4,  duty_name: 'Court Duty',     duty_category: 'COURT_ESCORT',    required_rank: 'PC',  required_personnel: 1, default_shift: 'DAY',   location: 'District Court Complex',   requires_female: false },
-  { duty_role_id: 5,  duty_name: 'Akka Pade',      duty_category: 'SPECIAL_SQUAD',   required_rank: 'WPC', required_personnel: 1, default_shift: 'DAY',   location: 'Women Safety Patrol Zone', requires_female: true },
+  { duty_role_id: 5,  duty_name: 'Akka Pade',      duty_category: 'SPECIAL_SQUAD',   required_rank: 'WPC', required_personnel: 4, default_shift: 'DAY',   location: 'Women Safety Patrol Zone', requires_female: true },
   { duty_role_id: 6,  duty_name: 'Computer',       duty_category: 'INVESTIGATION',   required_rank: 'PC',  required_personnel: 1, default_shift: 'DAY',   location: 'CCTNS / Computer Room',    requires_female: false },
   { duty_role_id: 7,  duty_name: 'Process',        duty_category: 'COURT_ESCORT',    required_rank: 'PC',  required_personnel: 1, default_shift: 'DAY',   location: 'Summons & Warrant Desk',   requires_female: false },
   { duty_role_id: 8,  duty_name: 'Petition',       duty_category: 'INVESTIGATION',   required_rank: 'HC',  required_personnel: 1, default_shift: 'DAY',   location: 'Public Grievance Desk',    requires_female: false },

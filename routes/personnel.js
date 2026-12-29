@@ -4,6 +4,7 @@ const {
   Personnel,
   Rank,
   PoliceStation,
+  Attendance,
   Availability,
   DutyAssignment,
   Document,
@@ -21,7 +22,8 @@ router.get('/', authenticateToken, async (req, res) => {
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
 
-    const [personnelList, activeUnavailabilities] = await Promise.all([
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const [personnelList, activeUnavailabilities, todayAttendances] = await Promise.all([
       Personnel.find()
         .populate('rank_id', 'rank_id rank_name abbreviation hierarchy_level')
         .populate('station_id', 'station_name station_code')
@@ -32,11 +34,19 @@ router.get('/', authenticateToken, async (req, res) => {
         start_date: { $lte: todayEnd },
         end_date: { $gte: todayStart },
       }).lean(),
+      Attendance.find({
+        $or: [{ date_key: todayKey }, { duty_date: { $gte: todayStart, $lte: todayEnd } }],
+        status: { $in: ['ABSENT', 'ON_LEAVE', 'WEEKLY_OFF', 'TRAINING'] },
+      }).lean(),
     ]);
 
     const statusByPersonnel = new Map();
     for (const av of activeUnavailabilities) {
       statusByPersonnel.set(av.personnel_id.toString(), av.availability_type);
+    }
+    const attMapToAvail = { ABSENT: 'ABSENT', ON_LEAVE: 'LEAVE', WEEKLY_OFF: 'W_OFF', TRAINING: 'TRAINING' };
+    for (const att of todayAttendances) {
+      statusByPersonnel.set(att.personnel_id.toString(), attMapToAvail[att.status] || att.status);
     }
 
     const enriched = personnelList.map((p) => {
