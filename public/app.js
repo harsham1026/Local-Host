@@ -33,6 +33,7 @@ const ROLE_NAV_CONFIG = {
     tabs: [
       { id: 'hrms-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'hrms-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'geo-map', label: 'Duty Map (GIS)', icon: 'pin' },
       { id: 'hrms-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'payroll-admin', label: 'Salary & Payroll', icon: 'fileBar' },
@@ -3925,6 +3926,50 @@ function renderGeoMap(data, filteredAssignments) {
 function renderGeoTables(data, filteredAssignments) {
   const isAdmin = canManageGeo(state.user?.role);
 
+  const presenceBody = document.getElementById('geoRosterPresenceBody');
+  const missingPill = document.getElementById('geoMissingCountPill');
+  if (presenceBody) {
+    const pres = data.rosterPresence || [];
+    const missingCount = pres.filter((p) => p.presence_status !== 'AT_ASSIGNED_POST').length;
+    if (missingPill) {
+      missingPill.textContent = `${missingCount} Not At Assigned Place`;
+      missingPill.className = `pill ${missingCount > 0 ? 'pill-red' : 'pill-green'}`;
+    }
+    presenceBody.innerHTML = pres.length
+      ? pres
+          .map((p) => {
+            const stPill =
+              p.presence_status === 'AT_ASSIGNED_POST'
+                ? 'pill-green'
+                : p.presence_status === 'OUTSIDE_ASSIGNED_PLACE'
+                  ? 'pill-red'
+                  : 'pill-amber';
+            const stLabel =
+              p.presence_status === 'AT_ASSIGNED_POST'
+                ? 'At Assigned Place'
+                : p.presence_status === 'OUTSIDE_ASSIGNED_PLACE'
+                  ? `Outside Assigned Place (${p.distance_meters ?? '?'}m)`
+                  : 'Not Checked In at Post';
+            const escBtn =
+              isAdmin && p.presence_status !== 'AT_ASSIGNED_POST'
+                ? `<button type="button" class="btn btn-primary btn-xs" onclick="notifyMissingAtPost('${p.service_number}', '${(p.name || '').replace(/'/g, '')}', '${p.rank}', '${(p.duty_name || '').replace(/'/g, '')}', '${(p.assigned_place || '').replace(/'/g, '')}', '${p.presence_status}')">Notify Roster Head &amp; Superior</button>`
+                : '<span style="font-size:11px; color:#16a34a;">Verified</span>';
+            return `
+              <tr>
+                <td><strong>${p.service_number}</strong> (${p.name})</td>
+                <td>${p.rank}</td>
+                <td>${p.duty_name} (${p.shift})</td>
+                <td>${p.assigned_place}</td>
+                <td><span class="pill ${stPill}">${stLabel}</span></td>
+                <td style="font-size:11.5px;">${p.escalation_chain}</td>
+                <td>${escBtn}</td>
+              </tr>
+            `;
+          })
+          .join('')
+      : '<tr><td colspan="7" class="empty-state">No duty assignments found for this date.</td></tr>';
+  }
+
   document.getElementById('geoAssignmentsBody').innerHTML = filteredAssignments.length
     ? filteredAssignments
         .map((a) => {
@@ -4198,6 +4243,18 @@ document.getElementById('geoAssignForm').addEventListener('submit', async (e) =>
     errEl.textContent = err.message;
   }
 });
+
+window.notifyMissingAtPost = async (service_number, name, rank, duty_name, assigned_place, presence_status) => {
+  try {
+    const res = await apiFetch('/api/geo/notify-absent', {
+      method: 'POST',
+      body: JSON.stringify({ service_number, name, rank, duty_name, assigned_place, presence_status }),
+    });
+    showToast(res.message || 'Escalation alert sent.');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
 
 window.cancelGeoAssignment = async (id) => {
   try {

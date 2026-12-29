@@ -2,6 +2,8 @@ const express = require('express');
 const {
   GeoBeat,
   GeoAssignment,
+  DutyAssignment,
+  Attendance,
   Personnel,
   PoliceStation,
   DutyRole,
@@ -29,7 +31,7 @@ router.get('/overview', authenticateToken, async (req, res) => {
         ? { status: { $in: ['DRAFT', 'ACTIVE', 'PUBLISHED'] } }
         : { status: 'PUBLISHED', published: true };
 
-    const [station, beats, allAssignments, allPersonnel, dutyRoles, unavailable] = await Promise.all([
+    const [station, beats, allAssignments, allPersonnel, dutyRoles, unavailable, dayDutyAssignments, dayAttendances, escalationAlerts] = await Promise.all([
       PoliceStation.findOne({ station_id: 1 }).lean(),
       GeoBeat.find().populate('station_id', 'station_name station_code').sort({ beat_id: 1 }).lean(),
       GeoAssignment.find(assignmentQuery)
@@ -48,6 +50,28 @@ router.get('/overview', authenticateToken, async (req, res) => {
         start_date: { $lte: dayEnd },
         end_date: { $gte: dayStart },
       }).lean(),
+      DutyAssignment.find({
+        duty_date: { $gte: dayStart, $lte: dayEnd },
+        personnel_id: { $ne: null },
+        assignment_status: { $nin: ['UNFILLED', 'REJECTED'] },
+      })
+        .populate('duty_role_id', 'duty_name location reporting_point')
+        .populate({
+          path: 'personnel_id',
+          select: 'service_number name rank_id',
+          populate: { path: 'rank_id', select: 'abbreviation' },
+        })
+        .lean(),
+      Attendance.find({
+        $or: [
+          { date_key: dayStart.toISOString().slice(0, 10) },
+          { duty_date: { $gte: dayStart, $lte: dayEnd } },
+        ],
+      }).lean(),
+      AuditLog.find({ action: { $in: ['DUTY_POST_ESCALATION', 'FLAG_REPLACEMENT_NEEDED'] } })
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .lean(),
     ]);
 
     const unavailableSet = new Set(unavailable.map((u) => u.personnel_id.toString()));
@@ -83,6 +107,40 @@ router.get('/overview', authenticateToken, async (req, res) => {
       night_coverage: nightCount,
     };
 
+    const attByPid = new Map(dayAttendances.map((a) => [a.personnel_id.toString(), a]));
+    const getEscalationChain = (rank) => {
+      if (['PC', 'WPC'].includes(rank)) return 'HC / SI (Roster Head) / CPI';
+      if (rank === 'HC') return 'ASI / SI (Roster Head) / CPI';
+      if (rank === 'ASI') return 'SI (Roster Head) / CPI';
+      if (rank === 'SI') return 'CPI / HRMS (SP)';
+      return 'HRMS (SP)';
+    };
+
+    const rosterPresence = dayDutyAssignments.map((d) => {
+      const pid = d.personnel_id._id.toString();
+      const rank = d.personnel_id.rank_id?.abbreviation || 'PC';
+      const att = attByPid.get(pid);
+      let presenceStatus = 'NOT_CHECKED_IN';
+      if (d.within_station_limit === false || att?.status === 'ABSENT') {
+        presenceStatus = 'OUTSIDE_ASSIGNED_PLACE';
+      } else if (d.within_station_limit === true || d.check_in_time || ['PRESENT', 'ON_DUTY', 'ON_POST'].includes(att?.status)) {
+        presenceStatus = 'AT_ASSIGNED_POST';
+      }
+      return {
+        assignment_id: d._id,
+        personnel_id: d.personnel_id._id,
+        service_number: d.personnel_id.service_number,
+        name: d.personnel_id.name,
+        rank,
+        duty_name: d.duty_role_id?.duty_name || '-',
+        shift: d.shift,
+        assigned_place: d.duty_location || d.duty_role_id?.location || 'Vinobhanagara PS',
+        presence_status: presenceStatus,
+        distance_meters: d.distance_meters ?? null,
+        escalation_chain: getEscalationChain(rank),
+      };
+    });
+
     res.json({
       station: {
         _id: station?._id,
@@ -101,11 +159,60 @@ router.get('/overview', authenticateToken, async (req, res) => {
             .map((p) => ({ service_number: p.service_number, name: p.name, rank: p.rank_id?.abbreviation }))
         : [],
       coverage,
+      rosterPresence,
+      escalationAlerts,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Escalate missing/off-post officer to Head of Duty Roster & Superior Hierarchy Officer
+router.post(
+  '/notify-absent',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI'),
+  async (req, res) => {
+    try {
+      const { service_number, name, rank, duty_name, assigned_place, presence_status } = req.body;
+      if (!service_number) {
+        return res.status(400).json({ error: 'Officer service_number is required.' });
+      }
+
+      const chain =
+        ['PC', 'WPC'].includes(rank)
+          ? 'HC-1, SI-1 (Head of Duty Roster), CPI-1'
+          : rank === 'HC'
+            ? 'ASI-1, SI-1 (Head of Duty Roster), CPI-1'
+            : rank === 'ASI'
+              ? 'SI-1 (Head of Duty Roster), CPI-1'
+              : 'CPI-1, HRMS (SP)';
+
+      const alert = await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'DUTY_POST_ESCALATION',
+        target_collection: 'duty_assignments',
+        target_id: service_number,
+        reason: `ALERT: ${service_number} (${name || ''}) is ${presence_status === 'OUTSIDE_ASSIGNED_PLACE' ? 'outside assigned place' : 'not present at assigned place'} (${assigned_place || '-'}) for ${duty_name || 'Duty'}. Escalated to Head of Duty Roster & Superior Officers: ${chain}.`,
+        changes: {
+          service_number,
+          duty_name,
+          assigned_place,
+          presence_status,
+          notified_hierarchy: chain,
+        },
+      });
+
+      res.status(201).json({
+        message: `Notified Head of Duty Roster & superior hierarchy (${chain}).`,
+        alert,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
 
 router.post(
   '/beats',
