@@ -95,6 +95,9 @@ router.get('/', authenticateToken, async (req, res) => {
 
 router.get('/:id/service-register', authenticateToken, async (req, res) => {
   try {
+    if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid personnel ID.' });
+    }
     const officer = await Personnel.findById(req.params.id)
       .populate('rank_id', 'rank_name abbreviation hierarchy_level')
       .populate('station_id', 'station_name station_code')

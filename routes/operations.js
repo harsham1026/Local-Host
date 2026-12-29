@@ -418,15 +418,33 @@ router.post('/check-in', authenticateToken, async (req, res) => {
       ? ` [GPS: ${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)} · ${limitCheck.distanceMeters}m · ${limitCheck.withinLimit ? 'WITHIN STATION LIMIT' : 'OUTSIDE STATION LIMIT'}]`
       : '';
 
-    const record = await Attendance.create({
-      attendance_id: nextId,
+    const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const remarksText = (location ? `Checked in at ${location}` : 'Self check-in to post') + gpsNote;
+    let record = await Attendance.findOne({
       personnel_id: req.user.id,
-      duty_date: today,
-      shift: shift || 'DAY',
-      status: 'ON_POST',
-      marked_by: req.user.service_number,
-      remarks: (location ? `Checked in at ${location}` : 'Self check-in to post') + gpsNote,
+      $or: [{ date_key: dateKey }, { duty_date: today }],
     });
+    if (record) {
+      record.shift = shift || record.shift || 'DAY';
+      record.status = 'ON_POST';
+      record.marked_by = req.user.service_number;
+      record.check_in_time = new Date();
+      record.remarks = remarksText;
+      record.date_key = dateKey;
+      await record.save();
+    } else {
+      record = await Attendance.create({
+        attendance_id: nextId,
+        personnel_id: req.user.id,
+        duty_date: today,
+        date_key: dateKey,
+        shift: shift || 'DAY',
+        status: 'ON_POST',
+        marked_by: req.user.service_number,
+        check_in_time: new Date(),
+        remarks: remarksText,
+      });
+    }
 
     await AuditLog.create({
       actor_id: req.user.service_number,

@@ -92,7 +92,7 @@ router.get('/', authenticateToken, async (req, res) => {
 router.post(
   '/generate',
   authenticateToken,
-  authorizeRoles('CSI', 'CPI'),
+  authorizeRoles('HRMS', 'SP', 'CSI', 'CPI'),
   async (req, res) => {
     try {
       const {
