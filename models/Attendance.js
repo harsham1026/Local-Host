@@ -52,11 +52,10 @@ const attendanceSchema = new mongoose.Schema(
   { collection: 'attendances', timestamps: true }
 );
 
-attendanceSchema.pre('validate', function (next) {
+attendanceSchema.pre('validate', function () {
   if (!this.date_key && this.duty_date) {
     this.date_key = new Date(this.duty_date).toISOString().slice(0, 10);
   }
-  next();
 });
 
 attendanceSchema.index({ personnel_id: 1, date_key: 1 }, { unique: true, sparse: true });

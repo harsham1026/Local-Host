@@ -62,7 +62,7 @@ const salaryProfileSchema = new mongoose.Schema(
   { collection: 'salary_profiles', timestamps: true }
 );
 
-salaryProfileSchema.pre('save', function (next) {
+salaryProfileSchema.pre('save', function () {
   this.total_allowances =
     (this.da || 0) +
     (this.hra || 0) +
@@ -78,7 +78,6 @@ salaryProfileSchema.pre('save', function (next) {
     (this.income_tax || 0) +
     (this.other_deductions || 0);
   this.net_salary = Math.max(0, this.gross_salary - this.total_deductions);
-  next();
 });
 
 module.exports = mongoose.model('SALARY_PROFILE', salaryProfileSchema);
