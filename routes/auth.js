@@ -95,13 +95,23 @@ router.post('/login', async (req, res) => {
 
     const { role, lookupServiceNo } = detected;
 
-    // Option A: In Mobile PWA mode, restrict login strictly to individual field officer roles (no Station IDs, Circle IDs, or HRMS/SP)
+    // Option A: In Mobile PWA mode, restrict login strictly to smartphone clients and individual field officer roles
     const PWA_ALLOWED_ROLES = ['CPI', 'SI', 'ASI', 'HC', 'PC', 'WPC'];
-    if (clientMode === 'pwa' && (detected.isDistrictPortalAuth || !PWA_ALLOWED_ROLES.includes(role))) {
-      return res.status(403).json({
-        error:
-          'Mobile Field App (PWA) allows only individual officer logins (CPI, SI, ASI, HC, PC, WPC). Station ID and HRMS/SP logins are restricted to the web portal.',
-      });
+    if (clientMode === 'pwa') {
+      const ua = String(req.headers['user-agent'] || '');
+      const isTabletUA = /iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua));
+      const isPhoneUA = /iPhone|iPod|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua));
+      if (isTabletUA || !isPhoneUA) {
+        return res.status(403).json({
+          error: 'POLICE360 Mobile App (PWA) runs on smartphones only. On laptops, desktops, and tablets, please use the POLICE360 Web Portal.',
+        });
+      }
+      if (detected.isDistrictPortalAuth || !PWA_ALLOWED_ROLES.includes(role)) {
+        return res.status(403).json({
+          error:
+            'Mobile Field App (PWA) allows only individual officer logins (CPI, SI, ASI, HC, PC, WPC). Station ID and HRMS/SP logins are restricted to the web portal.',
+        });
+      }
     }
 
     const user = await Personnel.findOne({ service_number: lookupServiceNo })

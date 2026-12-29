@@ -411,6 +411,23 @@ router.post(
         },
       });
 
+      if (status === 'ABSENT') {
+        await AuditLog.create({
+          actor_id: req.user.service_number,
+          actor_role: req.user.role,
+          action: 'FLAG_REPLACEMENT_NEEDED',
+          target_collection: 'attendances',
+          target_id: String(record.attendance_id),
+          reason: `ALERT: ${officer.service_number} (${officer.name || ''}) marked ABSENT on ${key} — Replacement needed (notified Head of Duty Roster & Superior).`,
+          changes: {
+            service_number: officer.service_number,
+            date_key: key,
+            status: 'ABSENT',
+            auto_triggered: true,
+          },
+        });
+      }
+
       res.json({ message: `Attendance ${isEdit ? 'updated' : 'marked'} as ${status}.`, record });
     } catch (err) {
       res.status(500).json({ error: err.message });

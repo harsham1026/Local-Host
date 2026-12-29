@@ -445,7 +445,36 @@ router.post('/check-in', authenticateToken, async (req, res) => {
       },
     });
 
-    res.status(201).json({ record, limitCheck });
+    // Automatically notify Head of Duty Roster & superior hierarchy when check-in is outside station limit
+    let autoEscalationAlert = null;
+    if (limitCheck && limitCheck.withinLimit === false) {
+      const rank = req.user.rank || req.user.role || 'PC';
+      const chain = ['PC', 'WPC'].includes(rank)
+        ? 'HC-1, SI-1 (Head of Duty Roster), CPI-1'
+        : rank === 'HC'
+          ? 'ASI-1, SI-1 (Head of Duty Roster), CPI-1'
+          : rank === 'ASI'
+            ? 'SI-1 (Head of Duty Roster), CPI-1'
+            : 'CPI-1, HRMS (SP)';
+      autoEscalationAlert = await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'DUTY_POST_ESCALATION',
+        target_collection: 'duty_assignments',
+        target_id: req.user.service_number,
+        reason: `ALERT: ${req.user.service_number} (${req.user.name || ''}) checked in OUTSIDE working area (${limitCheck.distanceMeters}m from station, limit ${limitCheck.limitMeters || 5000}m) at ${location || 'assigned post'}. Escalated to: ${chain}.`,
+        changes: {
+          service_number: req.user.service_number,
+          assigned_place: location || 'Assigned Post',
+          presence_status: 'OUTSIDE_ASSIGNED_PLACE',
+          distance_meters: limitCheck.distanceMeters,
+          notified_hierarchy: chain,
+          auto_triggered: true,
+        },
+      });
+    }
+
+    res.status(201).json({ record, limitCheck, autoEscalationAlert });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

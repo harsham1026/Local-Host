@@ -173,8 +173,21 @@ async function apiFetch(url, options = {}) {
   return data;
 }
 
-// ---------------- PWA REGISTRATION, INSTALL & QR MODAL ----------------
+// ---------------- PWA REGISTRATION, MOBILE-ONLY ENFORCEMENT, INSTALL & ALERT SOUND ----------------
 let deferredPwaPrompt = null;
+let alertAudioCtx = null;
+let alertPollTimer = null;
+
+function isMobilePhoneDevice() {
+  const ua = navigator.userAgent || '';
+  const minScreen = Math.min(window.screen.width || 0, window.screen.height || 0);
+  const isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isTablet = isIPad || /Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua));
+  const isPhoneUA =
+    /iPhone|iPod|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(ua) ||
+    (/Android/i.test(ua) && /Mobile/i.test(ua));
+  return Boolean(isPhoneUA && !isTablet && minScreen > 0 && minScreen < 768);
+}
 
 function isPwaMode() {
   const params = new URLSearchParams(window.location.search);
@@ -184,6 +197,116 @@ function isPwaMode() {
     window.navigator.standalone === true
   );
 }
+
+function unlockAlertAudio() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!alertAudioCtx) alertAudioCtx = new AudioCtx();
+    if (alertAudioCtx.state === 'suspended') {
+      alertAudioCtx.resume().catch(() => {});
+    }
+  } catch {}
+}
+
+window.addEventListener('pointerdown', unlockAlertAudio, { once: true });
+window.addEventListener('keydown', unlockAlertAudio, { once: true });
+
+function playPoliceAlertSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!alertAudioCtx) alertAudioCtx = new AudioCtx();
+    if (alertAudioCtx.state === 'suspended') {
+      alertAudioCtx.resume().catch(() => {});
+    }
+    const now = alertAudioCtx.currentTime;
+    // Two-tone urgent dispatch alert chime (3 pulses)
+    [0, 0.28, 0.56].forEach((offset) => {
+      const osc = alertAudioCtx.createOscillator();
+      const gain = alertAudioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(880, now + offset);
+      osc.frequency.setValueAtTime(660, now + offset + 0.11);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.28, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.23);
+      osc.connect(gain);
+      gain.connect(alertAudioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.24);
+    });
+  } catch {}
+}
+
+function showLiveAlertBanner(alertObj) {
+  const banner = document.getElementById('liveAlertBanner');
+  const textEl = document.getElementById('liveAlertText');
+  const timeEl = document.getElementById('liveAlertTime');
+  if (!banner || !textEl) return;
+  textEl.textContent = alertObj.reason || 'Duty post / attendance alert triggered.';
+  if (timeEl) {
+    timeEl.textContent = alertObj.createdAt
+      ? `Logged at ${new Date(alertObj.createdAt).toLocaleTimeString()}`
+      : 'Just now';
+  }
+  banner.dataset.alertId = String(alertObj._id || '');
+  banner.classList.remove('hidden');
+  playPoliceAlertSound();
+
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification('POLICE360 Duty Alert', {
+        body: alertObj.reason || 'Officer outside working area or absent.',
+        icon: '/icons/icon-192.png',
+      });
+    } catch {}
+  }
+}
+
+async function pollSupervisorAlerts() {
+  if (!state.token || !state.user) return;
+  const SUPERVISOR_ROLES = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
+  if (!SUPERVISOR_ROLES.includes(state.user.role)) return;
+  try {
+    const data = await apiFetch('/api/geo/alerts');
+    const latest = (data.alerts || [])[0];
+    if (!latest || !latest._id) return;
+    const seenId = localStorage.getItem('police360_last_alert_id');
+    if (seenId !== String(latest._id)) {
+      localStorage.setItem('police360_last_alert_id', String(latest._id));
+      // Play sound & show banner for newly arrived alerts (or recent alerts within last 5 mins)
+      const ageMs = Date.now() - new Date(latest.createdAt || Date.now()).getTime();
+      if (seenId !== null || ageMs < 5 * 60 * 1000) {
+        showLiveAlertBanner(latest);
+      }
+    }
+  } catch {}
+}
+
+function startAlertPolling() {
+  if (alertPollTimer) clearInterval(alertPollTimer);
+  const SUPERVISOR_ROLES = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
+  if (!state.user || !SUPERVISOR_ROLES.includes(state.user.role)) return;
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+  pollSupervisorAlerts();
+  alertPollTimer = setInterval(pollSupervisorAlerts, 12000);
+}
+
+document.getElementById('dismissLiveAlertBtn')?.addEventListener('click', () => {
+  document.getElementById('liveAlertBanner')?.classList.add('hidden');
+});
+document.getElementById('ackLiveAlertBtn')?.addEventListener('click', () => {
+  document.getElementById('liveAlertBanner')?.classList.add('hidden');
+});
+document.getElementById('testAlertSoundBtn')?.addEventListener('click', () => {
+  playPoliceAlertSound();
+});
+document.getElementById('pwaSwitchToWebsiteBtn')?.addEventListener('click', () => {
+  window.location.href = '/';
+});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -197,6 +320,12 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 async function triggerPwaInstall() {
+  if (!isMobilePhoneDevice()) {
+    if (typeof showToast === 'function') {
+      showToast('Mobile App (PWA) can only be installed on smartphones. Scan the QR code with your phone.', true);
+    }
+    return;
+  }
   const noteEl = document.getElementById('pwaInstallStatusNote');
   if (deferredPwaPrompt) {
     deferredPwaPrompt.prompt();
@@ -207,10 +336,10 @@ async function triggerPwaInstall() {
     }
     return;
   }
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isIOS = /iPhone|iPod/.test(navigator.userAgent);
   const msg = isIOS
-    ? 'On iPhone/iPad Safari: tap the Share icon (↑) at the bottom, then tap "Add to Home Screen".'
-    : 'In your browser menu (⋮), tap "Install App" or "Add to Home Screen" to download POLICE360.';
+    ? 'On iPhone Safari: tap the Share icon (↑) at the bottom, then tap "Add to Home Screen".'
+    : 'In your phone browser menu (⋮), tap "Install App" or "Add to Home Screen" to download POLICE360.';
   if (noteEl) noteEl.innerHTML = msg;
   if (typeof showToast === 'function') showToast(msg);
 }
@@ -218,9 +347,20 @@ async function triggerPwaInstall() {
 function openPwaDownloadModal() {
   const modal = document.getElementById('pwaDownloadModal');
   const qrImg = document.getElementById('pwaQrImage');
+  const directBtn = document.getElementById('pwaDirectInstallBtn');
+  const noteEl = document.getElementById('pwaInstallStatusNote');
   const pwaUrl = `${window.location.origin}/?mode=pwa`;
   if (qrImg) {
     qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(pwaUrl)}`;
+  }
+  if (!isMobilePhoneDevice()) {
+    if (directBtn) directBtn.classList.add('hidden');
+    if (noteEl) {
+      noteEl.innerHTML =
+        '<strong>Laptop / Tablet detected:</strong> Use the Web Portal on this device. Scan the QR code above with your <strong>smartphone</strong> to download the Mobile App.';
+    }
+  } else {
+    if (directBtn) directBtn.classList.remove('hidden');
   }
   modal?.classList.remove('hidden');
 }
@@ -241,6 +381,10 @@ document.getElementById('pwaCopyLinkBtn')?.addEventListener('click', async () =>
 
 window.addEventListener('DOMContentLoaded', () => {
   if (isPwaMode()) {
+    if (!isMobilePhoneDevice()) {
+      document.getElementById('pwaDeviceBlockModal')?.classList.remove('hidden');
+      return;
+    }
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const banner = document.getElementById('pwaInstallBanner');
@@ -853,6 +997,11 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 });
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
+  if (alertPollTimer) {
+    clearInterval(alertPollTimer);
+    alertPollTimer = null;
+  }
+  document.getElementById('liveAlertBanner')?.classList.add('hidden');
   state.token = null;
   state.user = null;
   state.personnel = [];
@@ -961,6 +1110,7 @@ function enterWorkspace() {
   if (!isStationLogin) {
     refreshTopbarProfileAvatar();
   }
+  startAlertPolling();
 }
 
 function renderAvatarHtml(photo, name, cls = 'personnel-avatar-sm') {

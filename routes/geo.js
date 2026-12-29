@@ -214,6 +214,26 @@ router.post(
   }
 );
 
+// Lightweight real-time alert feed for supervisor notification banner & sound
+router.get(
+  '/alerts',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'),
+  async (req, res) => {
+    try {
+      const alerts = await AuditLog.find({
+        action: { $in: ['DUTY_POST_ESCALATION', 'FLAG_REPLACEMENT_NEEDED'] },
+      })
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .lean();
+      res.json({ alerts });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
 // Live police worker location feed for HRMS Smart Duty Roster map
 router.get(
   '/live-locations',

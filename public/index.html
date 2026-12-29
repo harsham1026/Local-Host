@@ -253,6 +253,42 @@
     </footer>
   </section>
 
+  <!-- LIVE SUPERVISOR ALERT BANNER (Outside Working Area / Absentee Escalation) -->
+  <div id="liveAlertBanner" class="hidden" role="alert" style="position:fixed;top:14px;right:14px;z-index:9999;max-width:440px;background:#991b1b;color:#fff;border:2px solid #fca5a5;border-radius:10px;padding:14px 16px;box-shadow:0 10px 28px rgba(0,0,0,0.32);">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+      <div>
+        <div style="font-weight:800;font-size:13px;letter-spacing:0.3px;color:#fef08a;">
+          &#9888; DUTY ALERT NOTIFICATION
+        </div>
+        <div id="liveAlertText" style="font-size:13px;line-height:1.4;margin-top:4px;"></div>
+        <div id="liveAlertTime" style="font-size:11px;opacity:0.85;margin-top:4px;"></div>
+      </div>
+      <button type="button" id="dismissLiveAlertBtn" aria-label="Dismiss alert" style="background:rgba(255,255,255,0.16);color:#fff;border:none;border-radius:6px;padding:4px 9px;cursor:pointer;font-weight:700;">&times;</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button type="button" id="ackLiveAlertBtn" style="background:#ffd54f;color:#111827;border:none;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;">
+        Acknowledge
+      </button>
+      <button type="button" id="testAlertSoundBtn" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
+        Replay Alert Sound
+      </button>
+    </div>
+  </div>
+
+  <!-- PWA MOBILE-ONLY DEVICE RESTRICTION MODAL (Blocks Laptop/Desktop/Tablet from PWA) -->
+  <div id="pwaDeviceBlockModal" class="modal-backdrop hidden" style="z-index:10000;">
+    <div class="modal dp-login-card" style="max-width:440px;padding:24px;text-align:center;">
+      <h2 style="margin:0 0 8px;color:#991b1b;">Smartphones Only (PWA)</h2>
+      <p style="font-size:14px;color:#334155;line-height:1.5;margin:0 0 16px;">
+        The <strong>POLICE360 Mobile App (PWA)</strong> is restricted to <strong>mobile phones only</strong>.
+        On laptops, desktops, and tablets, please use the standard <strong>POLICE360 Web Portal</strong>.
+      </p>
+      <button type="button" id="pwaSwitchToWebsiteBtn" class="dp-signin-btn" style="width:100%;">
+        Open POLICE360 Web Portal
+      </button>
+    </div>
+  </div>
+
   <!-- PWA DOWNLOAD / QR CODE MODAL -->
   <div id="pwaDownloadModal" class="modal-backdrop hidden">
     <div class="modal dp-login-card" style="max-width:460px;padding:24px;">
