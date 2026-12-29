@@ -9,6 +9,7 @@ const {
   AuditLog,
 } = require('../models');
 const { generateSmartRoster } = require('../services/rosterEngine');
+const { getMinimumThresholdCheck } = require('../services/strengthService');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { getStationGeo, checkWithinStationLimit } = require('../data/stations');
 
@@ -35,7 +36,10 @@ router.get('/', authenticateToken, async (req, res) => {
       .sort({ assignment_id: 1 })
       .lean();
 
-    res.json({ roster, assignments });
+    const station = await PoliceStation.findOne({ station_id: 1 }).lean();
+    const minimumThresholdCheck = station ? await getMinimumThresholdCheck(station._id, new Date()) : null;
+
+    res.json({ roster, assignments, minimumThresholdCheck });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -64,7 +68,8 @@ router.post(
         .sort({ assignment_id: 1 })
         .lean();
 
-      res.status(201).json({ roster, assignments });
+      const minimumThresholdCheck = await getMinimumThresholdCheck(roster.station_id, dutyDate || new Date());
+      res.status(201).json({ roster, assignments, minimumThresholdCheck });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

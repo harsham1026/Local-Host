@@ -1153,6 +1153,25 @@ async function loadHrmsOverview() {
       `
       )
       .join('');
+
+    const distBody = document.getElementById('spDistrictStationsBody');
+    if (distBody && data.districtStations) {
+      distBody.innerHTML = data.districtStations
+        .map(
+          (s) => `
+          <tr>
+            <td><strong>${s.stationCode}</strong></td>
+            <td>${s.name}</td>
+            <td>${s.circleName}</td>
+            <td>${s.inChargeRank}</td>
+            <td>${s.sanctioned}</td>
+            <td>${s.available}</td>
+            <td><span class="pill ${s.status === 'LIVE DB' ? 'pill-green' : 'pill-slate'}">${s.status}</span></td>
+          </tr>
+        `
+        )
+        .join('');
+    }
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1891,7 +1910,10 @@ async function renderKannadaDutySheet(containerId) {
           <h3>Official Station Daily Duty Register (Kannada Format)</h3>
           <p>${stationName} (${stationCode}) &bull; Date: ${todayStr}</p>
         </div>
-        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Print Official Duty Sheet</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" onclick="exportDutyCsv()" class="btn btn-secondary btn-sm">Download CSV</button>
+          <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Print Official Duty Sheet</button>
+        </div>
       </div>
 
       <div class="ks-reg-sheet tabular">
@@ -2424,11 +2446,37 @@ async function loadRoster() {
     const data = await apiFetch('/api/roster');
     state.currentRoster = data.roster;
     state.assignments = data.assignments;
+    state.minimumThresholdCheck = data.minimumThresholdCheck || null;
     renderRoster();
   } catch (err) {
     showToast(err.message, true);
   }
 }
+
+window.exportDutyCsv = () => {
+  const rows = [['Shift', 'Duty', 'Rank', 'Officer', 'Location', 'Status', 'Reason']];
+  (state.assignments || []).forEach((a) => {
+    rows.push([
+      a.shift || '',
+      a.duty_role_id?.duty_name || '',
+      a.duty_role_id?.required_rank || '',
+      a.personnel_id ? `${a.personnel_id.service_number} (${a.personnel_id.name})` : 'UNFILLED',
+      a.assigned_location || '',
+      a.assignment_status || '',
+      (a.allocation_reason || '').replace(/"/g, '""'),
+    ]);
+  });
+  const csv = rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `duty-roster-${formatDate(new Date())}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+document.getElementById('exportRosterCsvBtn')?.addEventListener('click', window.exportDutyCsv);
 
 document.querySelectorAll('#rosterFilterTabs .filter-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2453,9 +2501,27 @@ function renderRoster() {
   pill.textContent = `Roster #${state.currentRoster.roster_id} · ${state.currentRoster.roster_status}`;
   pill.className = `pill ${getPillClass(state.currentRoster.roster_status)}`;
 
+  const bannerEl = document.getElementById('rosterThresholdBanner');
+  if (bannerEl && state.minimumThresholdCheck) {
+    const t = state.minimumThresholdCheck;
+    bannerEl.classList.remove('hidden');
+    if (t.shortfalls && t.shortfalls.length > 0) {
+      bannerEl.style.background = '#fef2f2';
+      bannerEl.style.border = '1px solid #fecaca';
+      bannerEl.style.color = '#991b1b';
+      bannerEl.textContent = `Minimum Available ("Bunda Beku" 4 HC, 6 PC, 3 WPC) Alert: ${t.shortfalls.join(', ')} — Current: ${t.availHC} HC, ${t.availPC} PC, ${t.availWPC} WPC`;
+    } else {
+      bannerEl.style.background = '#f0fdf4';
+      bannerEl.style.border = '1px solid #bbf7d0';
+      bannerEl.style.color = '#166534';
+      bannerEl.textContent = `Minimum Available ("Bunda Beku" 4 HC, 6 PC, 3 WPC) Satisfied: ${t.availHC} HC, ${t.availPC} PC, ${t.availWPC} WPC available.`;
+    }
+  }
+
+  const periodLabel = document.getElementById('rosterPeriodSelect')?.value || 'WEEKLY';
   const sampleDate = state.assignments[0]?.duty_date ? formatDate(state.assignments[0].duty_date) : formatDate(new Date());
   document.getElementById('printRosterMeta').textContent =
-    `Roster #${state.currentRoster.roster_id} | Duty Date: ${sampleDate} | Status: ${state.currentRoster.roster_status}`;
+    `Roster #${state.currentRoster.roster_id} (${periodLabel}) | Duty Date: ${sampleDate} | Status: ${state.currentRoster.roster_status}`;
 
   const filtered = state.assignments.filter((a) => {
     if (state.rosterFilter === 'DAY') return a.shift === 'DAY';

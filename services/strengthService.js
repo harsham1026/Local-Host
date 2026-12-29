@@ -57,7 +57,45 @@ async function recalculateStationStrengths(stationId, targetDate = new Date()) {
   return updated;
 }
 
+async function getMinimumThresholdCheck(stationId, targetDate = new Date()) {
+  const dayStart = new Date(targetDate);
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(targetDate);
+  dayEnd.setHours(23, 59, 59, 999);
+
+  const [activePersonnel, unavailableRecords] = await Promise.all([
+    Personnel.find({ station_id: stationId, employment_status: 'ACTIVE' }).populate('rank_id', 'abbreviation'),
+    Availability.find({
+      availability_type: { $in: UNAVAILABLE_TYPES },
+      start_date: { $lte: dayEnd },
+      end_date: { $gte: dayStart },
+    }),
+  ]);
+
+  const unavailableSet = new Set(unavailableRecords.map((r) => r.personnel_id.toString()));
+  const availHC = activePersonnel.filter(
+    (p) => p.rank_id?.abbreviation === 'HC' && !unavailableSet.has(p._id.toString())
+  ).length;
+  const availPC = activePersonnel.filter(
+    (p) => p.rank_id?.abbreviation === 'PC' && p.gender !== 'Female' && !unavailableSet.has(p._id.toString())
+  ).length;
+  const availWPC = activePersonnel.filter(
+    (p) =>
+      (p.rank_id?.abbreviation === 'WPC' || (p.rank_id?.abbreviation === 'PC' && p.gender === 'Female')) &&
+      !unavailableSet.has(p._id.toString())
+  ).length;
+
+  const thresholds = { HC: 4, PC: 6, WPC: 3 };
+  const shortfalls = [];
+  if (availHC < thresholds.HC) shortfalls.push(`HC ${availHC}/${thresholds.HC}`);
+  if (availPC < thresholds.PC) shortfalls.push(`PC ${availPC}/${thresholds.PC}`);
+  if (availWPC < thresholds.WPC) shortfalls.push(`WPC ${availWPC}/${thresholds.WPC}`);
+
+  return { availHC, availPC, availWPC, thresholds, shortfalls };
+}
+
 module.exports = {
   UNAVAILABLE_TYPES,
   recalculateStationStrengths,
+  getMinimumThresholdCheck,
 };

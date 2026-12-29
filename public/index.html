@@ -442,6 +442,28 @@
               </div>
             </div>
           </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div class="card-title">District-Wide Station Overview (33 Stations &middot; 10 Circles)</div>
+            </div>
+            <div class="table-wrap" style="max-height:320px; overflow-y:auto;">
+              <table class="tabular">
+                <thead>
+                  <tr>
+                    <th>Station ID</th>
+                    <th>Station Name</th>
+                    <th>Circle</th>
+                    <th>In-Charge</th>
+                    <th>Sanctioned</th>
+                    <th>Available</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="spDistrictStationsBody"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- 1.2 Personnel Management & Service Register -->
@@ -931,15 +953,23 @@
                 </div>
               </div>
               <div class="toolbar">
+                <select id="rosterPeriodSelect" style="width:auto; padding:5px 8px; font-size:12px;">
+                  <option value="DAILY">Daily</option>
+                  <option value="WEEKLY" selected>Weekly (Sun–Sat)</option>
+                  <option value="MONTHLY">Monthly</option>
+                </select>
                 <input type="date" id="rosterDateInput" class="toolbar-date" />
                 <button id="openHeadAssignBtn" type="button" class="btn btn-primary btn-sm">+ Assign Duty</button>
                 <button id="generateRosterBtn" class="btn btn-secondary btn-sm">Generate Roster</button>
                 <button id="submitCpiRosterBtn" class="btn btn-secondary btn-sm hidden">Submit to CPI-1</button>
                 <button id="approveRosterBtn" class="btn btn-secondary btn-sm">Approve</button>
                 <button id="publishRosterBtn" class="btn btn-secondary btn-sm hidden">Publish</button>
+                <button id="exportRosterCsvBtn" type="button" class="btn btn-secondary btn-sm">Export CSV</button>
                 <button id="printRosterBtn" class="btn btn-secondary btn-sm">Print</button>
               </div>
             </div>
+
+            <div id="rosterThresholdBanner" class="hidden" style="margin:0 0 12px; padding:10px 14px; border-radius:2px; font-size:12.5px; font-weight:600;"></div>
 
             <div class="table-wrap">
               <table class="tabular">
