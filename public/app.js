@@ -99,7 +99,7 @@ const ROLE_NAV_CONFIG = {
       { id: 'hc-squad', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'payroll-admin', label: 'Payroll Review', icon: 'fileBar' },
-      { id: 'hc-attendance', label: 'Leave & Approvals', icon: 'calendarOff' },
+      { id: 'team-leaves', label: 'Leave & Approvals', icon: 'calendarOff' },
       { id: 'hc-reports', label: 'Reports & Audit Log', icon: 'file' },
       { id: 'my-salary', label: 'My Salary', icon: 'chart' },
       { id: 'my-transfers', label: 'My Postings', icon: 'pin' },
@@ -1006,6 +1006,12 @@ function renderPendingApprovalRows(requests, refreshFnName) {
       const name = r.personnel_id?.name || svc;
       const rank = r.applicant_rank || r.personnel_id?.rank_id?.abbreviation || '-';
       const days = r.num_days || 1;
+      const actorRank = state.user?.role === 'CSI' ? 'CPI' : state.user?.role === 'SP' ? 'HRMS' : state.user?.role;
+      const expectedRank = r.approval_status === 'FORWARDED_TO_CPI' ? 'CPI' : r.assigned_approver_rank;
+      const canAct =
+        ['PENDING', 'FORWARDED_TO_CPI'].includes(r.approval_status) &&
+        expectedRank === actorRank &&
+        r.personnel_id?._id !== state.user?.id;
       return `
         <tr>
           <td>#${r.leave_id}</td>
@@ -1014,12 +1020,16 @@ function renderPendingApprovalRows(requests, refreshFnName) {
           <td>${r.leave_type}</td>
           <td>${formatDate(r.start_date)} to ${formatDate(r.end_date)}</td>
           <td>${days}d</td>
-          <td><span class="pill ${getPillClass(r.approval_status)}">${formatLeaveStatus(r.approval_status)}</span></td>
+          <td><span class="pill ${getPillClass(r.approval_status)}">${formatLeaveStatus(r.approval_status)}</span> <span style="font-size:11px; color:var(--text-muted);">(${expectedRank || '-'})</span></td>
           <td>
             <div class="toolbar">
               <button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveDetails('${r._id}')">Details</button>
-              <button type="button" class="btn btn-primary btn-xs" onclick="approveLeaveHierarchical('${r._id}', '${refreshFnName}')">Approve</button>
-              <button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveReject('${r._id}', '${refreshFnName}')">Reject</button>
+              ${
+                canAct
+                  ? `<button type="button" class="btn btn-primary btn-xs" onclick="approveLeaveHierarchical('${r._id}', '${refreshFnName}')">Approve</button>
+                     <button type="button" class="btn btn-secondary btn-xs" onclick="openLeaveReject('${r._id}', '${refreshFnName}')">Reject</button>`
+                  : ''
+              }
             </div>
           </td>
         </tr>
