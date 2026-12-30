@@ -280,12 +280,36 @@ function playPoliceAlertSound(durationMs = 1200) {
 function showLiveAlertBanner(alertObj) {
   const banner = document.getElementById('liveAlertBanner');
   const textEl = document.getElementById('liveAlertText');
+  const locEl = document.getElementById('liveAlertLocation');
   const photoEl = document.getElementById('liveAlertPhoto');
   const timeEl = document.getElementById('liveAlertTime');
+  const dispatchBtn = document.getElementById('dispatchBackupBtn');
   if (!banner || !textEl) return;
   banner.style.background = '#991b1b';
   banner.style.borderColor = '#fca5a5';
   textEl.textContent = alertObj.reason || 'Duty post / attendance alert triggered.';
+  const c = alertObj.changes || {};
+  if (locEl) {
+    if (c.lat && c.lng) {
+      const mapsUrl = `https://www.google.com/maps?q=${Number(c.lat)},${Number(c.lng)}`;
+      locEl.innerHTML = `<strong>Live GPS:</strong> ${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)} &middot; <a href="${mapsUrl}" target="_blank" rel="noopener" style="color:#fde047;text-decoration:underline;font-weight:700;">Open Live Location Map &rarr;</a>`;
+      locEl.classList.remove('hidden');
+    } else {
+      locEl.innerHTML = '';
+      locEl.classList.add('hidden');
+    }
+  }
+  if (dispatchBtn) {
+    const targetSvc = alertObj.target_id || c.service_number || alertObj.actor_id || '';
+    if (targetSvc) {
+      dispatchBtn.dataset.targetSvc = targetSvc;
+      dispatchBtn.dataset.lat = c.lat || '';
+      dispatchBtn.dataset.lng = c.lng || '';
+      dispatchBtn.classList.remove('hidden');
+    } else {
+      dispatchBtn.classList.add('hidden');
+    }
+  }
   if (photoEl) {
     const photoSrc = alertObj.changes?.photo_data;
     if (photoSrc) {
@@ -368,6 +392,27 @@ document.getElementById('ackLiveAlertBtn')?.addEventListener('click', () => {
 });
 document.getElementById('testAlertSoundBtn')?.addEventListener('click', () => {
   playPoliceAlertSound(20000);
+});
+document.getElementById('dispatchBackupBtn')?.addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const targetServiceNumber = btn.dataset.targetSvc;
+  if (!targetServiceNumber) return;
+  try {
+    const res = await apiFetch('/api/operations/dispatch-backup', {
+      method: 'POST',
+      body: JSON.stringify({
+        targetServiceNumber,
+        lat: btn.dataset.lat || null,
+        lng: btn.dataset.lng || null,
+        note: 'Additional force & safety unit dispatched.',
+      }),
+    });
+    stopPoliceAlertSound();
+    document.getElementById('liveAlertBanner')?.classList.add('hidden');
+    showToast(res.message || `Additional force dispatched to ${targetServiceNumber}!`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
 });
 document.getElementById('pwaSwitchToWebsiteBtn')?.addEventListener('click', () => {
   window.location.href = '/';
@@ -4861,7 +4906,7 @@ document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e)
     navigator.geolocation.getCurrentPosition(
       (pos) => submitQuickReport(pos.coords.latitude, pos.coords.longitude),
       () => submitQuickReport(null, null),
-      { timeout: 4000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
     );
   } else {
     submitQuickReport(null, null);
@@ -4892,7 +4937,7 @@ document.getElementById('pcSosBtn')?.addEventListener('click', () => {
     navigator.geolocation.getCurrentPosition(
       (pos) => sendSos(pos.coords.latitude, pos.coords.longitude),
       () => sendSos(null, null),
-      { timeout: 4000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
     );
   } else {
     sendSos(null, null);
@@ -5326,6 +5371,26 @@ function renderGeoMap(data, filteredAssignments) {
         `<strong style="color:#dc2626;">SOS EMERGENCY: ${sos.actor_id}</strong><br/>${c.location || 'Field Location'}<br/>${c.message || 'Immediate Backup Needed'}<br/><small>${new Date(sos.createdAt).toLocaleTimeString()}</small>`
       );
       state.geoLayerGroup.addLayer(sosMarker);
+    }
+  });
+
+  // Active Geotagged Patrol Report Markers (Last 2 Hours)
+  (data.activePatrolReports || []).forEach((rep) => {
+    const c = rep.changes || {};
+    if (c.lat && c.lng) {
+      const imgHtml = c.photo_data
+        ? `<br/><img src="${c.photo_data}" alt="Patrol" style="width:140px;max-height:90px;object-fit:cover;border-radius:4px;margin-top:4px;" />`
+        : '';
+      const patMarker = window.L.circleMarker([Number(c.lat), Number(c.lng)], {
+        radius: 9,
+        color: '#b45309',
+        fillColor: '#f59e0b',
+        fillOpacity: 0.9,
+        weight: 2,
+      }).bindPopup(
+        `<strong style="color:#b45309;">PATROL ALERT: ${rep.actor_id}</strong><br/><strong>${c.title || ''}</strong><br/>${c.notes || ''}<br/><small>${new Date(rep.createdAt).toLocaleTimeString()}</small>${imgHtml}`
+      );
+      state.geoLayerGroup.addLayer(patMarker);
     }
   });
 

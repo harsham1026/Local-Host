@@ -628,6 +628,38 @@ router.post('/sos', authenticateToken, async (req, res) => {
   }
 });
 
+// Supervisor dispatches additional force / backup to officer's live SOS or Patrol location
+router.post(
+  '/dispatch-backup',
+  authenticateToken,
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'),
+  async (req, res) => {
+    try {
+      const { targetServiceNumber, lat, lng, note } = req.body;
+      if (!targetServiceNumber) {
+        return res.status(400).json({ error: 'Target officer service number is required.' });
+      }
+      const log = await AuditLog.create({
+        actor_id: req.user.service_number,
+        actor_role: req.user.role,
+        action: 'BACKUP_DISPATCHED',
+        target_collection: 'duty_assignments',
+        target_id: String(targetServiceNumber).trim(),
+        reason: `ADDITIONAL FORCE DISPATCHED by ${req.user.service_number} (${req.user.role}) to assist ${targetServiceNumber}${lat && lng ? ` at GPS ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : ''}. ${note || ''}`.trim(),
+        changes: {
+          dispatched_by: req.user.service_number,
+          target_service_number: String(targetServiceNumber).trim(),
+          lat: lat ? Number(lat) : null,
+          lng: lng ? Number(lng) : null,
+        },
+      });
+      res.status(201).json({ message: `Additional force dispatched to ${targetServiceNumber}!`, log });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
 // Shift Handover & Beat Diary Note
 router.post('/handover', authenticateToken, async (req, res) => {
   try {

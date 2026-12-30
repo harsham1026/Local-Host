@@ -142,13 +142,22 @@ router.get('/overview', authenticateToken, async (req, res) => {
     });
 
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    const activeSosAlerts = await AuditLog.find({
-      action: 'SOS_EMERGENCY_ALERT',
-      createdAt: { $gte: twoHoursAgo },
-    })
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .lean();
+    const [activeSosAlerts, activePatrolReports] = await Promise.all([
+      AuditLog.find({
+        action: 'SOS_EMERGENCY_ALERT',
+        createdAt: { $gte: twoHoursAgo },
+      })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+      AuditLog.find({
+        action: 'FIELD_PATROL_REPORT',
+        createdAt: { $gte: twoHoursAgo },
+      })
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .lean(),
+    ]);
 
     res.json({
       station: {
@@ -171,6 +180,7 @@ router.get('/overview', authenticateToken, async (req, res) => {
       rosterPresence,
       escalationAlerts,
       activeSosAlerts,
+      activePatrolReports,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
