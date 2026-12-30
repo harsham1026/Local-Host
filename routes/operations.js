@@ -10,8 +10,9 @@ const {
   LeaveRequest,
   AuditLog,
 } = require('../models');
-const { authenticateToken, authorizeRoles } = require('../middleware/auth');
-const { emitSupervisorAlert } = require('../services/alertBus');
+const { authenticateToken, authorizeRoles, JWT_SECRET } = require('../middleware/auth');
+const jwt = require('jsonwebtoken');
+const { alertBus, emitSupervisorAlert, emitOfficerNotify } = require('../services/alertBus');
 const { checkWithinStationLimit } = require('../data/stations');
 
 const router = express.Router();
@@ -655,6 +656,12 @@ router.post(
           lng: lng ? Number(lng) : null,
         },
       });
+      emitOfficerNotify({
+        serviceNumber: String(targetServiceNumber).trim(),
+        type: 'BACKUP_DISPATCHED',
+        title: 'Additional Force Dispatched',
+        detail: `${req.user.service_number} (${req.user.role}) dispatched backup to your location. ${note || ''}`.trim(),
+      });
       res.status(201).json({ message: `Additional force dispatched to ${targetServiceNumber}!`, log });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -1016,5 +1023,48 @@ router.get(
     }
   }
 );
+
+// Instant SSE stream for assigned officer notifications (new duty, roster edit, backup dispatched)
+router.get('/notifications/stream', (req, res) => {
+  const token = String(req.query.token || '');
+  if (!token) return res.status(401).end();
+  let decoded;
+  try {
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch {
+    return res.status(403).end();
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+  res.write(': connected\n\n');
+
+  const onNotify = (ev) => {
+    try {
+      const matchId = ev.personnelId && String(ev.personnelId) === String(decoded.id);
+      const matchSvc =
+        ev.serviceNumber &&
+        String(ev.serviceNumber).toUpperCase() === String(decoded.service_number).toUpperCase();
+      if (matchId || matchSvc || ev.broadcast) {
+        res.write(`data: ${JSON.stringify(ev)}\n\n`);
+      }
+    } catch {}
+  };
+  alertBus.on('officer-notify', onNotify);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {}
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    alertBus.off('officer-notify', onNotify);
+  });
+});
 
 module.exports = router;

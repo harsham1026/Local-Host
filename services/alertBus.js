@@ -8,4 +8,13 @@ function emitSupervisorAlert(alertDoc) {
   alertBus.emit('alert', alertDoc);
 }
 
-module.exports = { alertBus, emitSupervisorAlert };
+function emitOfficerNotify(payload) {
+  if (!payload) return;
+  alertBus.emit('officer-notify', {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: new Date().toISOString(),
+    ...payload,
+  });
+}
+
+module.exports = { alertBus, emitSupervisorAlert, emitOfficerNotify };

@@ -351,6 +351,52 @@ function showLiveAlertBanner(alertObj) {
 }
 
 let alertEventSource = null;
+let officerEventSource = null;
+
+function startOfficerNotificationStream() {
+  if (officerEventSource) {
+    officerEventSource.close();
+    officerEventSource = null;
+  }
+  if (!state.token || !state.user || !('EventSource' in window)) return;
+  try {
+    officerEventSource = new EventSource(`/api/operations/notifications/stream?token=${encodeURIComponent(state.token)}`);
+    officerEventSource.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        playSingleAlertPulse();
+        const banner = document.getElementById('liveAlertBanner');
+        const textEl = document.getElementById('liveAlertText');
+        const timeEl = document.getElementById('liveAlertTime');
+        const photoEl = document.getElementById('liveAlertPhoto');
+        const locEl = document.getElementById('liveAlertLocation');
+        const dispatchBtn = document.getElementById('dispatchBackupBtn');
+        if (banner && textEl) {
+          banner.style.background = '#002b5c';
+          banner.style.borderColor = '#ffd54f';
+          textEl.innerHTML = `<strong>${msg.title || 'New Duty Assigned'}</strong><br/>${msg.detail || ''}`;
+          if (photoEl) photoEl.classList.add('hidden');
+          if (locEl) locEl.classList.add('hidden');
+          if (dispatchBtn) dispatchBtn.classList.add('hidden');
+          if (timeEl) timeEl.textContent = `Received at ${new Date(msg.timestamp || Date.now()).toLocaleTimeString()}`;
+          banner.classList.remove('hidden');
+        }
+        showToast(`${msg.title || 'Duty Assigned'}: ${msg.detail || ''}`);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(msg.title || 'POLICE360 Duty Assigned', {
+              body: msg.detail || 'Check your duty roster.',
+              icon: '/icons/icon-192.png',
+            });
+          } catch {}
+        }
+        if (typeof loadMyPortal === 'function' && state.myPortalData) {
+          loadMyPortal();
+        }
+      } catch {}
+    };
+  } catch {}
+}
 
 function handleIncomingAlert(latest) {
   if (!latest || !latest._id || !state.user) return;
@@ -381,6 +427,10 @@ function startAlertPolling() {
   if (alertEventSource) {
     alertEventSource.close();
     alertEventSource = null;
+  }
+  if (officerEventSource) {
+    officerEventSource.close();
+    officerEventSource = null;
   }
   const SUPERVISOR_ROLES = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
   if (!state.user || !SUPERVISOR_ROLES.includes(state.user.role)) return;
@@ -1385,6 +1435,10 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
     alertEventSource.close();
     alertEventSource = null;
   }
+  if (officerEventSource) {
+    officerEventSource.close();
+    officerEventSource = null;
+  }
   document.getElementById('liveAlertBanner')?.classList.add('hidden');
   state.token = null;
   state.user = null;
@@ -1507,6 +1561,7 @@ function enterWorkspace() {
     refreshTopbarProfileAvatar();
   }
   startAlertPolling();
+  startOfficerNotificationStream();
 
   const quickBar = document.getElementById('fieldOpsQuickBar');
   const isFieldUser = !isStationLogin && ['PC', 'WPC', 'HC', 'ASI', 'SI'].includes(String(state.user?.role || '').toUpperCase());

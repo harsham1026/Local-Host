@@ -14,6 +14,7 @@ const {
 const { generateSmartRoster, getEligibleRanksForRole } = require('../services/rosterEngine');
 const { UNAVAILABLE_TYPES, getMinimumThresholdCheck } = require('../services/strengthService');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { emitOfficerNotify } = require('../services/alertBus');
 const { getStationGeo, checkWithinStationLimit } = require('../data/stations');
 
 const router = express.Router();
@@ -462,6 +463,14 @@ router.put(
         })
         .lean();
 
+      emitOfficerNotify({
+        personnelId: newOfficer._id.toString(),
+        serviceNumber: newOfficer.service_number,
+        type: 'DUTY_ASSIGNED',
+        title: `Duty Updated: ${role.duty_name}`,
+        detail: `Assigned for ${dayStart.toISOString().slice(0, 10)} (${assignment.shift} Shift) at ${assignment.duty_location || 'Station Post'} by ${req.user.service_number}.`,
+      });
+
       res.json({
         message: isPublished
           ? 'Published assignment updated and affected personnel notified.'
@@ -644,7 +653,7 @@ router.post(
       }
       await roster.save();
 
-      const assignments = await DutyAssignment.find({ roster_id: roster._id });
+      const assignments = await DutyAssignment.find({ roster_id: roster._id }).populate('duty_role_id', 'duty_name');
       for (const a of assignments) {
         if (['PROPOSED', 'APPROVED'].includes(a.assignment_status)) {
           a.assignment_status = 'ASSIGNED';
@@ -653,6 +662,12 @@ router.post(
         if (a.personnel_id && a.assignment_status !== 'UNFILLED' && a.assignment_status !== 'REJECTED') {
           const inc = a.shift === 'NIGHT' ? { total_duties: 1, night_duties: 1 } : { total_duties: 1 };
           await Personnel.findByIdAndUpdate(a.personnel_id, { $inc: inc });
+          emitOfficerNotify({
+            personnelId: a.personnel_id.toString(),
+            type: 'ROSTER_PUBLISHED',
+            title: `Roster #${roster.roster_id} Published: ${a.duty_role_id?.duty_name || 'Duty'}`,
+            detail: `${new Date(a.duty_date).toISOString().slice(0, 10)} (${a.shift} Shift) · ${a.duty_location || 'Station Post'}`,
+          });
         }
       }
 
@@ -836,6 +851,14 @@ router.post(
         assigned_lat: parsedLat,
         assigned_lng: parsedLng,
         allocation_reason: `HEAD ASSIGNMENT by ${req.user.service_number} (${req.user.role}): ${officer.service_number} (${officer.name}) assigned to ${role.duty_name} (${finalShift}) at ${finalLocation}. ${finalReason}`,
+      });
+
+      emitOfficerNotify({
+        personnelId: officer._id.toString(),
+        serviceNumber: officer.service_number,
+        type: 'DUTY_ASSIGNED',
+        title: `New Duty Assigned: ${role.duty_name}`,
+        detail: `${targetDate.toISOString().slice(0, 10)} (${finalShift} Shift) at ${finalLocation} · Assigned by ${req.user.service_number}.`,
       });
 
       await AuditLog.create({

@@ -13,7 +13,7 @@ const {
 const { UNAVAILABLE_TYPES } = require('../services/strengthService');
 const { authenticateToken, authorizeRoles, JWT_SECRET } = require('../middleware/auth');
 const jwt = require('jsonwebtoken');
-const { alertBus, emitSupervisorAlert } = require('../services/alertBus');
+const { alertBus, emitSupervisorAlert, emitOfficerNotify } = require('../services/alertBus');
 
 const router = express.Router();
 
@@ -716,6 +716,13 @@ router.post(
         changes: { service_number: officer.service_number, designation: rankAbbr, shift, published: isPublished },
       });
 
+      emitOfficerNotify({
+        personnelId: officer._id.toString(),
+        serviceNumber: officer.service_number,
+        type: 'DUTY_ASSIGNED',
+        title: `Beat Duty Assigned: ${duty_type}`,
+        detail: `${specific_location} (${shift} Shift) · Assigned by ${req.user.service_number}.`,
+      });
       res.status(201).json(assignment);
     } catch (err) {
       res.status(500).json({ error: err.message });
