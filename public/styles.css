@@ -3374,6 +3374,27 @@ body.pwa-mobile-nav .mobile-nav-bar {
   }
 }
 
+.mobile-pwa-logo {
+  display: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #ffffff;
+  padding: 1px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .mobile-pwa-logo {
+    display: inline-block;
+  }
+}
+
+body.pwa-mobile-nav .mobile-pwa-logo {
+  display: inline-block;
+}
+
 body.pwa-mobile-nav #appPortalWrap #appUtilLeftText,
 body.pwa-mobile-nav #appPortalWrap #appHeaderDate,
 body.pwa-mobile-nav #appPortalWrap .gov-a11y-group,

@@ -76,10 +76,13 @@
     <!-- PWA Mobile Install Banner (shown in ?mode=pwa on mobile browsers) -->
     <div id="pwaInstallBanner" class="hidden" style="background:linear-gradient(90deg,#002b5c,#0b3d75);color:#fff;padding:12px 16px;border-bottom:2px solid #d4a017;">
       <div class="gov-container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <div>
-          <strong style="font-size:14px;color:#ffd54f;">POLICE360 Field Officer Mobile App</strong>
-          <div id="pwaBannerDesc" style="font-size:12px;opacity:0.92;margin-top:2px;">
-            Install on your phone for one-tap GPS Check-In &amp; Duty Roster access. Login allowed only for CPI, SI, ASI, HC, PC &amp; WPC.
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="/images/ksp-logo.png" onerror="this.src='/images/police-badge.jpg'" alt="KSP Logo" style="width:30px;height:30px;object-fit:contain;border-radius:6px;background:#fff;padding:2px;flex-shrink:0;" />
+          <div>
+            <strong style="font-size:14px;color:#ffd54f;">POLICE360 Field Officer Mobile App</strong>
+            <div id="pwaBannerDesc" style="font-size:12px;opacity:0.92;margin-top:2px;">
+              Install on your phone for one-tap GPS Check-In &amp; Duty Roster access. Login allowed only for CPI, SI, ASI, HC, PC &amp; WPC.
+            </div>
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -407,6 +410,7 @@
           </div>
           <span class="gov-util-sep">|</span>
           <div class="gov-util-account">
+            <img src="/images/ksp-logo.png" onerror="this.src='/images/police-badge.jpg'" alt="KSP" class="mobile-pwa-logo" />
             <span id="topbarUserAvatar" class="topbar-avatar" title="Profile Photo">P</span>
             <span class="gov-util-user" id="topbarUserPill" style="color:#fcd34d; font-weight:600;">-</span>
             <button type="button" id="topbarProfileBtn" class="gov-util-btn" title="My Profile">My Profile</button>
