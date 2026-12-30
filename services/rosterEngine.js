@@ -261,6 +261,7 @@ async function generateSmartRoster({
 
   const dutyLoad = new Map();
   const consecutiveShiftCount = new Map();
+  const thisWeekNightCohort = new Set();
   for (const p of personnelList) {
     dutyLoad.set(p._id.toString(), {
       total: p.total_duties || 0,
@@ -311,7 +312,17 @@ async function generateSmartRoster({
     const assignedNightBeatToday = new Set();
     const weekNum = getIsoWeekNumber(dayStart);
 
-    for (const role of dutyRoles) {
+    // Process NIGHT roles before DAY roles in WEEKLY mode so Week-1 Night officers
+    // are kept free for DAY shift instead of being forced back onto NIGHT
+    const orderedDutyRoles =
+      normalizedType === 'WEEKLY'
+        ? [...dutyRoles].sort((a, b) => {
+            const rankShift = (s) => (s === 'NIGHT' ? 0 : s === 'GENERAL' ? 1 : 2);
+            return rankShift(a.default_shift) - rankShift(b.default_shift);
+          })
+        : dutyRoles;
+
+    for (const role of orderedDutyRoles) {
       const dn = String(role.duty_name || '').toLowerCase();
       const eligibleRanks = getEligibleRanksForRole(role);
       const requiresFemaleRole = role.requires_female || dn.includes('akka');
@@ -447,7 +458,11 @@ async function generateSmartRoster({
           const pidA = a._id.toString();
           const pidB = b._id.toString();
 
-          if (allocRules.avoidConsecutiveNight) {
+          if (normalizedType === 'WEEKLY' && role.default_shift === 'NIGHT') {
+            const inCohortA = thisWeekNightCohort.has(pidA) ? 0 : 1;
+            const inCohortB = thisWeekNightCohort.has(pidB) ? 0 : 1;
+            if (inCohortA !== inCohortB) return inCohortA - inCohortB;
+          } else if (allocRules.avoidConsecutiveNight) {
             const lastNightA = lastNightDutyByPersonnel.get(pidA);
             const lastNightB = lastNightDutyByPersonnel.get(pidB);
             const hadNightYestA = lastNightA && startOfDay(lastNightA).getTime() === yesterday.getTime() ? 1 : 0;
@@ -583,6 +598,7 @@ async function generateSmartRoster({
         if (role.default_shift === 'NIGHT') {
           chosenLoad.night += 1;
           lastNightDutyByPersonnel.set(chosenId, dayStart);
+          thisWeekNightCohort.add(chosenId);
         }
       }
     }
