@@ -4123,6 +4123,34 @@ window.loadHcPortal = async function loadHcPortal() {
           )
           .join('')
       : '<div class="empty-state">No new notifications.</div>';
+
+    const handoverEl = document.getElementById('pcHandoverList');
+    if (handoverEl) {
+      const hoList = data.recentHandovers || [];
+      handoverEl.innerHTML = hoList.length
+        ? hoList
+            .map(
+              (h) => `<div style="padding:6px 8px;border-left:3px solid #002b5c;background:#f8fafc;margin-bottom:6px;border-radius:4px;">
+                <strong>${h.actor_id}</strong> (${h.changes?.shift || 'DAY'} · ${h.changes?.location || 'Post'}): ${h.changes?.note || h.reason}
+              </div>`
+            )
+            .join('')
+        : '<div class="empty-state">No handover notes yet.</div>';
+    }
+
+    const patrolEl = document.getElementById('pcPatrolReportList');
+    if (patrolEl) {
+      const prList = data.myPatrolReports || [];
+      patrolEl.innerHTML = prList.length
+        ? prList
+            .map(
+              (r) => `<div style="padding:6px 8px;border-left:3px solid #d4a017;background:#fffbeb;margin-bottom:6px;border-radius:4px;">
+                <strong>${r.changes?.title || 'Patrol Report'}</strong> — ${r.changes?.notes || r.reason}
+              </div>`
+            )
+            .join('')
+        : '<div class="empty-state">No patrol reports submitted yet.</div>';
+    }
   } catch (err) {
     showToast(err.message, true);
   }
@@ -4360,6 +4388,34 @@ async function loadMyPortal() {
           )
           .join('')
       : '<div class="empty-state">No new notifications.</div>';
+
+    const handoverEl = document.getElementById('pcHandoverList');
+    if (handoverEl) {
+      const hoList = data.recentHandovers || [];
+      handoverEl.innerHTML = hoList.length
+        ? hoList
+            .map(
+              (h) => `<div style="padding:6px 8px;border-left:3px solid #002b5c;background:#f8fafc;margin-bottom:6px;border-radius:4px;">
+                <strong>${h.actor_id}</strong> (${h.changes?.shift || 'DAY'} · ${h.changes?.location || 'Post'}): ${h.changes?.note || h.reason}
+              </div>`
+            )
+            .join('')
+        : '<div class="empty-state">No handover notes yet.</div>';
+    }
+
+    const patrolEl = document.getElementById('pcPatrolReportList');
+    if (patrolEl) {
+      const prList = data.myPatrolReports || [];
+      patrolEl.innerHTML = prList.length
+        ? prList
+            .map(
+              (r) => `<div style="padding:6px 8px;border-left:3px solid #d4a017;background:#fffbeb;margin-bottom:6px;border-radius:4px;">
+                <strong>${r.changes?.title || 'Patrol Report'}</strong> — ${r.changes?.notes || r.reason}
+              </div>`
+            )
+            .join('')
+        : '<div class="empty-state">No patrol reports submitted yet.</div>';
+    }
   } catch (err) {
     showToast(err.message, true);
   }
@@ -4454,6 +4510,162 @@ document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
   }
 });
 
+// One-Tap SOS / Need Backup
+document.getElementById('pcSosBtn')?.addEventListener('click', () => {
+  const active = state.myPortalData?.myDuties[0];
+  const sendSos = async (lat = null, lng = null) => {
+    try {
+      const res = await apiFetch('/api/operations/sos', {
+        method: 'POST',
+        body: JSON.stringify({
+          lat,
+          lng,
+          location: active ? active.location : state.user?.station_name || 'Field Patrol',
+          message: 'Immediate Backup Requested',
+        }),
+      });
+      playPoliceAlertSound();
+      showToast(res.message || 'SOS Emergency Alert sent!');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => sendSos(pos.coords.latitude, pos.coords.longitude),
+      () => sendSos(null, null),
+      { timeout: 4000 }
+    );
+  } else {
+    sendSos(null, null);
+  }
+});
+
+// Check-In via Beat QR
+document.getElementById('pcQrCheckInBtn')?.addEventListener('click', () => {
+  const input = document.getElementById('scanBeatQrInput');
+  if (input) input.value = '';
+  document.getElementById('scanBeatQrModal')?.classList.remove('hidden');
+});
+
+document.getElementById('scanBeatQrForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const qrVal = document.getElementById('scanBeatQrInput')?.value.trim();
+  if (!qrVal) return;
+  const active = state.myPortalData?.myDuties[0];
+  const submitQr = async (lat = null, lng = null) => {
+    try {
+      const res = await apiFetch('/api/operations/check-in', {
+        method: 'POST',
+        body: JSON.stringify({
+          shift: active ? active.shift : 'DAY',
+          location: active ? active.location : state.user?.station_name || 'Beat Checkpoint',
+          lat,
+          lng,
+          beatQrCode: qrVal,
+        }),
+      });
+      document.getElementById('scanBeatQrModal')?.classList.add('hidden');
+      if (res.warningIssued) {
+        showOfficerWarningGrace(res.warningMessage, res.graceSeconds || 120);
+      } else {
+        showToast('Beat QR Verified & Checked In!');
+      }
+      await loadMyPortal();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => submitQr(pos.coords.latitude, pos.coords.longitude),
+      () => submitQr(null, null),
+      { timeout: 4000 }
+    );
+  } else {
+    submitQr(null, null);
+  }
+});
+
+// Shift Handover & Beat Diary Form
+document.getElementById('pcHandoverForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const noteEl = document.getElementById('pcHandoverNote');
+  const note = noteEl?.value.trim();
+  if (!note) return;
+  const active = state.myPortalData?.myDuties[0];
+  try {
+    await apiFetch('/api/operations/handover', {
+      method: 'POST',
+      body: JSON.stringify({
+        shift: active ? active.shift : 'DAY',
+        location: active ? active.location : state.user?.station_name || 'Station Post',
+        note,
+      }),
+    });
+    if (noteEl) noteEl.value = '';
+    showToast('Shift handover note saved.');
+    await loadMyPortal();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+// Geotagged Field Patrol Report Form
+document.getElementById('pcPatrolReportForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const titleEl = document.getElementById('pcPatrolTitle');
+  const notesEl = document.getElementById('pcPatrolNotes');
+  const photoEl = document.getElementById('pcPatrolPhoto');
+  const title = titleEl?.value.trim();
+  const notes = notesEl?.value.trim();
+  if (!title || !notes) return;
+
+  const readPhoto = () =>
+    new Promise((resolve) => {
+      const file = photoEl?.files?.[0];
+      if (!file) return resolve(null);
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+
+  const photo_data = await readPhoto();
+  const active = state.myPortalData?.myDuties[0];
+  const submitReport = async (lat = null, lng = null) => {
+    try {
+      await apiFetch('/api/operations/patrol-report', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          notes,
+          photo_data,
+          lat,
+          lng,
+          location: active ? active.location : 'Patrol Beat',
+        }),
+      });
+      if (titleEl) titleEl.value = '';
+      if (notesEl) notesEl.value = '';
+      if (photoEl) photoEl.value = '';
+      showToast('Geotagged field patrol report submitted!');
+      await loadMyPortal();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => submitReport(pos.coords.latitude, pos.coords.longitude),
+      () => submitReport(null, null),
+      { timeout: 4000 }
+    );
+  } else {
+    submitReport(null, null);
+  }
+});
+
 document.getElementById('myLeaveForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
@@ -4518,10 +4730,56 @@ async function loadGeoPortal() {
     beatSel.value = prevBeat;
 
     applyGeoFiltersAndRender();
+    loadSupervisorPatrolFeed();
   } catch (err) {
     showToast(err.message, true);
   }
 }
+
+async function loadSupervisorPatrolFeed() {
+  const feed = document.getElementById('supervisorPatrolFeed');
+  if (!feed) return;
+  try {
+    const data = await apiFetch('/api/operations/patrol-reports');
+    const list = data.reports || [];
+    feed.innerHTML = list.length
+      ? list
+          .map((r) => {
+            const c = r.changes || {};
+            const gps = c.lat && c.lng ? `${Number(c.lat).toFixed(4)}, ${Number(c.lng).toFixed(4)}` : 'GPS N/A';
+            const imgHtml = c.photo_data
+              ? `<img src="${c.photo_data}" alt="Patrol photo" style="width:100%;max-height:150px;object-fit:cover;border-radius:6px;margin-top:8px;" />`
+              : '';
+            return `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;background:#f8fafc;">
+              <div style="display:flex;justify-content:space-between;gap:6px;font-size:12px;color:#475569;">
+                <strong>${r.actor_id} (${c.officer_name || ''})</strong>
+                <span>${new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+              <div style="font-weight:700;color:#002b5c;margin-top:4px;">${c.title || 'Patrol Report'}</div>
+              <div style="font-size:12.5px;color:#1e293b;margin-top:3px;">${c.notes || r.reason}</div>
+              <div style="font-size:11px;color:#64748b;margin-top:4px;">Location: ${c.location || '-'} · ${gps}</div>
+              ${imgHtml}
+            </div>`;
+          })
+          .join('')
+      : '<div class="empty-state">No field patrol reports submitted yet.</div>';
+  } catch {}
+}
+
+document.getElementById('refreshPatrolFeedBtn')?.addEventListener('click', loadSupervisorPatrolFeed);
+
+window.openBeatQrModal = (code, name) => {
+  const titleEl = document.getElementById('beatQrTitle');
+  const subEl = document.getElementById('beatQrSubtitle');
+  const imgEl = document.getElementById('beatQrImg');
+  const payload = `BEAT:${code}:${name}`;
+  if (titleEl) titleEl.textContent = `Beat Checkpoint QR — ${code}`;
+  if (subEl) subEl.textContent = `${name} · Scan with Field Officer App to verify check-in`;
+  if (imgEl) {
+    imgEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(payload)}`;
+  }
+  document.getElementById('beatQrModal')?.classList.remove('hidden');
+};
 
 function getFilteredGeoAssignments() {
   if (!state.geoData) return [];
@@ -4746,7 +5004,8 @@ function renderGeoTables(data, filteredAssignments) {
         .map((b) => {
           const editBtn = isAdmin
             ? `<button type="button" class="btn btn-secondary btn-xs" onclick="openEditBeatModal('${b._id}')">Edit</button>`
-            : '&mdash;';
+            : '';
+          const qrBtn = `<button type="button" class="btn btn-gold btn-xs" onclick="openBeatQrModal('${b.beat_code}', '${String(b.beat_name || '').replace(/'/g, '')}')">Beat QR</button>`;
           return `
             <tr>
               <td><strong>${b.beat_code}</strong></td>
@@ -4754,7 +5013,7 @@ function renderGeoTables(data, filteredAssignments) {
               <td>${b.duty_category}</td>
               <td>${b.latitude.toFixed(4)}, ${b.longitude.toFixed(4)}</td>
               <td><span class="pill ${getPillClass(b.status)}">${b.status}</span></td>
-              <td>${editBtn}</td>
+              <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${qrBtn}${editBtn}</div></td>
             </tr>
           `;
         })

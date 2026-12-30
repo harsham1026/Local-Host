@@ -368,6 +368,14 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
     const totalDuties = officerDoc ? officerDoc.total_duties || 0 : 0;
     const nightDuties = officerDoc ? officerDoc.night_duties || 0 : 0;
 
+    const [recentHandovers, myPatrolReports] = await Promise.all([
+      AuditLog.find({ action: 'SHIFT_HANDOVER_NOTE' }).sort({ createdAt: -1 }).limit(6).lean(),
+      AuditLog.find({ action: 'FIELD_PATROL_REPORT', actor_id: req.user.service_number })
+        .sort({ createdAt: -1 })
+        .limit(6)
+        .lean(),
+    ]);
+
     res.json({
       myDuties,
       myLeaves,
@@ -378,6 +386,8 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
         night_duties: nightDuties,
       },
       notifications: notifications.slice(0, 15),
+      recentHandovers,
+      myPatrolReports,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -386,7 +396,16 @@ router.get('/my-portal', authenticateToken, async (req, res) => {
 
 router.post('/check-in', authenticateToken, async (req, res) => {
   try {
-    const { shift, location, lat, lng, assignmentId } = req.body;
+    const { shift, location, lat, lng, assignmentId, beatQrCode } = req.body;
+    let verifiedBeatCode = null;
+    if (beatQrCode) {
+      const cleanCode = String(beatQrCode).trim().replace(/^BEAT:/i, '').split(':')[0].trim().toUpperCase();
+      const beatDoc = await require('../models').GeoBeat.findOne({ beat_code: cleanCode }).lean();
+      if (!beatDoc) {
+        return res.status(400).json({ error: `Invalid Beat QR Code "${cleanCode}". Scan an official Beat Checkpoint QR.` });
+      }
+      verifiedBeatCode = beatDoc.beat_code;
+    }
     const lastAtt = await Attendance.findOne().sort({ attendance_id: -1 });
     const nextId = lastAtt ? lastAtt.attendance_id + 1 : 1;
 
@@ -417,9 +436,10 @@ router.post('/check-in', authenticateToken, async (req, res) => {
     const gpsNote = limitCheck
       ? ` [GPS: ${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)} · ${limitCheck.distanceMeters}m · ${limitCheck.withinLimit ? 'WITHIN STATION LIMIT' : 'OUTSIDE STATION LIMIT'}]`
       : '';
+    const qrNote = verifiedBeatCode ? ` [BEAT QR VERIFIED: ${verifiedBeatCode}]` : '';
 
     const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const remarksText = (location ? `Checked in at ${location}` : 'Self check-in to post') + gpsNote;
+    const remarksText = (location ? `Checked in at ${location}` : 'Self check-in to post') + gpsNote + qrNote;
     let record = await Attendance.findOne({
       personnel_id: req.user.id,
       $or: [{ date_key: dateKey }, { duty_date: today }],
@@ -550,6 +570,115 @@ router.post('/escalate-warning', authenticateToken, async (req, res) => {
     });
 
     res.status(201).json({ escalated: true, alert });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// One-Tap SOS / Backup Alert from Field Officer
+router.post('/sos', authenticateToken, async (req, res) => {
+  try {
+    const { lat, lng, location, message } = req.body;
+    const parsedLat = lat !== undefined && lat !== null && lat !== '' ? Number(lat) : null;
+    const parsedLng = lng !== undefined && lng !== null && lng !== '' ? Number(lng) : null;
+    const gpsText =
+      parsedLat !== null && parsedLng !== null && !Number.isNaN(parsedLat) && !Number.isNaN(parsedLng)
+        ? `GPS: ${parsedLat.toFixed(5)}, ${parsedLng.toFixed(5)}`
+        : 'GPS unavailable';
+
+    const alert = await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'SOS_EMERGENCY_ALERT',
+      target_collection: 'duty_assignments',
+      target_id: req.user.service_number,
+      reason: `SOS EMERGENCY: ${req.user.service_number} (${req.user.name || req.user.role}) requested immediate backup at ${location || 'current field location'} (${gpsText}). ${message ? 'Note: ' + String(message).trim() : ''}`.trim(),
+      changes: {
+        service_number: req.user.service_number,
+        officer_name: req.user.name || '',
+        rank: req.user.rank || req.user.role,
+        location: location || 'Field Location',
+        lat: parsedLat,
+        lng: parsedLng,
+        message: message ? String(message).trim() : 'Immediate Backup Needed',
+      },
+    });
+
+    res.status(201).json({ message: 'SOS Emergency Alert sent to Station Command & Supervisors!', alert });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Shift Handover & Beat Diary Note
+router.post('/handover', authenticateToken, async (req, res) => {
+  try {
+    const { shift, location, note } = req.body;
+    if (!note || !String(note).trim()) {
+      return res.status(400).json({ error: 'Handover note cannot be empty.' });
+    }
+    const entry = await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'SHIFT_HANDOVER_NOTE',
+      target_collection: 'duty_reports',
+      target_id: req.user.service_number,
+      reason: `[${shift || 'DAY'} HANDOVER @ ${location || 'Post'}] ${req.user.service_number}: ${String(note).trim()}`,
+      changes: {
+        service_number: req.user.service_number,
+        officer_name: req.user.name || '',
+        shift: shift || 'DAY',
+        location: location || 'Station Post',
+        note: String(note).trim(),
+      },
+    });
+    res.status(201).json({ message: 'Shift handover note saved.', entry });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Geotagged Field Patrol Report (Photo + Note + GPS)
+router.post('/patrol-report', authenticateToken, async (req, res) => {
+  try {
+    const { title, notes, photo_data, lat, lng, location } = req.body;
+    if (!title || !String(title).trim() || !notes || !String(notes).trim()) {
+      return res.status(400).json({ error: 'Report title and field notes are required.' });
+    }
+    const parsedLat = lat !== undefined && lat !== null && lat !== '' ? Number(lat) : null;
+    const parsedLng = lng !== undefined && lng !== null && lng !== '' ? Number(lng) : null;
+    const report = await AuditLog.create({
+      actor_id: req.user.service_number,
+      actor_role: req.user.role,
+      action: 'FIELD_PATROL_REPORT',
+      target_collection: 'duty_reports',
+      target_id: req.user.service_number,
+      reason: `[PATROL REPORT] ${req.user.service_number}: ${String(title).trim()} — ${String(notes).trim()}`,
+      changes: {
+        service_number: req.user.service_number,
+        officer_name: req.user.name || '',
+        title: String(title).trim(),
+        notes: String(notes).trim(),
+        location: location || 'Patrol Beat',
+        lat: parsedLat,
+        lng: parsedLng,
+        photo_data: photo_data ? String(photo_data).slice(0, 2000000) : null,
+      },
+    });
+    res.status(201).json({ message: 'Field patrol report submitted.', report });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/patrol-reports', authenticateToken, async (req, res) => {
+  try {
+    const isSup = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'].includes(req.user.role);
+    const query = isSup
+      ? { action: 'FIELD_PATROL_REPORT' }
+      : { action: 'FIELD_PATROL_REPORT', actor_id: req.user.service_number };
+    const reports = await AuditLog.find(query).sort({ createdAt: -1 }).limit(20).lean();
+    res.json({ reports });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

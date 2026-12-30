@@ -273,7 +273,7 @@ router.get(
       }
 
       const alerts = await AuditLog.find({
-        action: { $in: ['DUTY_POST_ESCALATION', 'FLAG_REPLACEMENT_NEEDED'] },
+        action: { $in: ['DUTY_POST_ESCALATION', 'FLAG_REPLACEMENT_NEEDED', 'SOS_EMERGENCY_ALERT'] },
       })
         .sort({ createdAt: -1 })
         .limit(15)

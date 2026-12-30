@@ -1877,14 +1877,18 @@
 
         <section id="tab-my-location" class="tab-panel hidden">
           <div class="card" style="margin-bottom:16px;">
-            <div class="card-header-row">
+            <div class="card-header-row" style="flex-wrap:wrap;gap:8px;">
               <div class="card-title">Active Post &amp; Check-In</div>
-              <button type="button" id="pcCheckInBtn" class="btn btn-primary btn-sm">Check In to Post</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="pcCheckInBtn" class="btn btn-primary btn-sm">Check In to Post</button>
+                <button type="button" id="pcQrCheckInBtn" class="btn btn-secondary btn-sm">Check-In via Beat QR</button>
+                <button type="button" id="pcSosBtn" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;font-weight:700;">SOS / Need Backup</button>
+              </div>
             </div>
             <div id="pcPostDetails" class="tabular" style="font-size:13.5px; color:var(--text-secondary);"></div>
           </div>
 
-          <div class="card">
+          <div class="card" style="margin-bottom:16px;">
             <div class="card-header-row">
               <div class="card-title">Duty Location &amp; Shift Timings</div>
             </div>
@@ -1902,6 +1906,41 @@
                 </thead>
                 <tbody id="myLocationBody"></tbody>
               </table>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:16px;">
+            <div class="card">
+              <div class="card-title" style="margin-bottom:10px;">Shift Handover &amp; Beat Diary</div>
+              <form id="pcHandoverForm" style="margin-bottom:12px;">
+                <div class="form-group">
+                  <label for="pcHandoverNote">Outgoing Shift Handover Note</label>
+                  <textarea id="pcHandoverNote" rows="2" placeholder="E.g. Market area calm, barricades intact, handed over to next shift..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Save Handover Note</button>
+              </form>
+              <div class="card-title" style="font-size:13px;margin-bottom:6px;">Latest Station Handover Notes</div>
+              <div id="pcHandoverList" style="font-size:12.5px;color:var(--text-secondary);"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom:10px;">Geotagged Field Patrol Report</div>
+              <form id="pcPatrolReportForm" style="margin-bottom:12px;">
+                <div class="form-group">
+                  <label for="pcPatrolTitle">Incident / Observation Title</label>
+                  <input type="text" id="pcPatrolTitle" placeholder="E.g. Traffic block / Crowd / Suspicious vehicle" required />
+                </div>
+                <div class="form-group">
+                  <label for="pcPatrolNotes">Field Notes</label>
+                  <textarea id="pcPatrolNotes" rows="2" placeholder="Describe field observation..." required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="pcPatrolPhoto">Attach Photo (Optional)</label>
+                  <input type="file" id="pcPatrolPhoto" accept="image/*" />
+                </div>
+                <button type="submit" class="btn btn-gold btn-sm">Submit Geotagged Report</button>
+              </form>
+              <div id="pcPatrolReportList" style="font-size:12.5px;color:var(--text-secondary);"></div>
             </div>
           </div>
         </section>
@@ -2133,6 +2172,14 @@
                 <tbody id="geoBeatsBody"></tbody>
               </table>
             </div>
+          </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header-row">
+              <div class="card-title">Field Patrol Reports (Geotagged Photos &amp; Notes)</div>
+              <button type="button" id="refreshPatrolFeedBtn" class="btn btn-secondary btn-xs">Refresh</button>
+            </div>
+            <div id="supervisorPatrolFeed" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;"></div>
           </div>
         </section>
 
@@ -2544,6 +2591,43 @@
         <button type="button" class="btn btn-primary btn-sm" data-close="govFooterInfoModal">Close</button>
       </div>
     </div>
+  </div>
+
+  <!-- BEAT CHECKPOINT QR CODE MODAL (Printable for Supervisors) -->
+  <div id="beatQrModal" class="modal-backdrop hidden">
+    <div class="modal dp-login-card" style="max-width:400px;padding:24px;text-align:center;">
+      <button type="button" class="dp-login-close" data-close="beatQrModal" aria-label="Close">&times;</button>
+      <h3 id="beatQrTitle" style="margin:0 0 6px;color:#002b5c;">Beat Checkpoint QR</h3>
+      <p id="beatQrSubtitle" style="font-size:12.5px;color:#475569;margin:0 0 14px;"></p>
+      <img id="beatQrImg" src="" alt="Beat Checkpoint QR" width="210" height="210" style="border:4px solid #fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);" />
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:16px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print QR</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-close="beatQrModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OFFICER SCAN / ENTER BEAT QR CHECK-IN MODAL -->
+  <div id="scanBeatQrModal" class="modal-backdrop hidden">
+    <form id="scanBeatQrForm" class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h3>Check-In via Beat QR</h3>
+        <button type="button" class="btn-icon" data-close="scanBeatQrModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+          Enter or scan the Beat Checkpoint QR Code (e.g., <strong>VNB-B1</strong> or <strong>BEAT:VNB-B1</strong>) at your assigned post.
+        </p>
+        <div class="form-group">
+          <label for="scanBeatQrInput">Beat QR Code</label>
+          <input type="text" id="scanBeatQrInput" placeholder="VNB-B1" required />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="scanBeatQrModal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Verify QR &amp; Check In</button>
+      </div>
+    </form>
   </div>
   </div>
 
