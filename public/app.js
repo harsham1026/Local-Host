@@ -225,7 +225,18 @@ function unlockAlertAudio() {
 window.addEventListener('pointerdown', unlockAlertAudio, { once: true });
 window.addEventListener('keydown', unlockAlertAudio, { once: true });
 
-function playPoliceAlertSound() {
+let alertSoundLoopTimer = null;
+let alertSoundEndAt = 0;
+
+function stopPoliceAlertSound() {
+  if (alertSoundLoopTimer) {
+    clearInterval(alertSoundLoopTimer);
+    alertSoundLoopTimer = null;
+  }
+  alertSoundEndAt = 0;
+}
+
+function playSingleAlertPulse() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -234,7 +245,6 @@ function playPoliceAlertSound() {
       alertAudioCtx.resume().catch(() => {});
     }
     const now = alertAudioCtx.currentTime;
-    // Two-tone urgent dispatch alert chime (3 pulses)
     [0, 0.28, 0.56].forEach((offset) => {
       const osc = alertAudioCtx.createOscillator();
       const gain = alertAudioCtx.createGain();
@@ -252,14 +262,40 @@ function playPoliceAlertSound() {
   } catch {}
 }
 
+function playPoliceAlertSound(durationMs = 1200) {
+  stopPoliceAlertSound();
+  playSingleAlertPulse();
+  if (durationMs > 1500) {
+    alertSoundEndAt = Date.now() + durationMs;
+    alertSoundLoopTimer = setInterval(() => {
+      if (Date.now() >= alertSoundEndAt) {
+        stopPoliceAlertSound();
+        return;
+      }
+      playSingleAlertPulse();
+    }, 1150);
+  }
+}
+
 function showLiveAlertBanner(alertObj) {
   const banner = document.getElementById('liveAlertBanner');
   const textEl = document.getElementById('liveAlertText');
+  const photoEl = document.getElementById('liveAlertPhoto');
   const timeEl = document.getElementById('liveAlertTime');
   if (!banner || !textEl) return;
   banner.style.background = '#991b1b';
   banner.style.borderColor = '#fca5a5';
   textEl.textContent = alertObj.reason || 'Duty post / attendance alert triggered.';
+  if (photoEl) {
+    const photoSrc = alertObj.changes?.photo_data;
+    if (photoSrc) {
+      photoEl.src = photoSrc;
+      photoEl.classList.remove('hidden');
+    } else {
+      photoEl.src = '';
+      photoEl.classList.add('hidden');
+    }
+  }
   if (timeEl) {
     timeEl.textContent = alertObj.createdAt
       ? `Logged at ${new Date(alertObj.createdAt).toLocaleTimeString()}`
@@ -267,7 +303,8 @@ function showLiveAlertBanner(alertObj) {
   }
   banner.dataset.alertId = String(alertObj._id || '');
   banner.classList.remove('hidden');
-  playPoliceAlertSound();
+  const is20SecAlert = ['FIELD_PATROL_REPORT', 'SOS_EMERGENCY_ALERT'].includes(alertObj.action);
+  playPoliceAlertSound(is20SecAlert ? 20000 : 1200);
 
   if ('Notification' in window && Notification.permission === 'granted') {
     const title = alertObj.action === 'SOS_EMERGENCY_ALERT' ? '🚨 POLICE360 SOS EMERGENCY' : 'POLICE360 Duty Alert';
@@ -321,13 +358,15 @@ function startAlertPolling() {
 }
 
 document.getElementById('dismissLiveAlertBtn')?.addEventListener('click', () => {
+  stopPoliceAlertSound();
   document.getElementById('liveAlertBanner')?.classList.add('hidden');
 });
 document.getElementById('ackLiveAlertBtn')?.addEventListener('click', () => {
+  stopPoliceAlertSound();
   document.getElementById('liveAlertBanner')?.classList.add('hidden');
 });
 document.getElementById('testAlertSoundBtn')?.addEventListener('click', () => {
-  playPoliceAlertSound();
+  playPoliceAlertSound(20000);
 });
 document.getElementById('pwaSwitchToWebsiteBtn')?.addEventListener('click', () => {
   window.location.href = '/';
@@ -4669,8 +4708,81 @@ document.getElementById('quickHandoverBtn')?.addEventListener('click', () => {
   refreshQuickHandoverBanner();
   document.getElementById('handoverModal')?.classList.remove('hidden');
 });
+let patrolCamStream = null;
+let capturedPatrolPhotoData = null;
+
+function stopPatrolCamera() {
+  if (patrolCamStream) {
+    patrolCamStream.getTracks().forEach((t) => t.stop());
+    patrolCamStream = null;
+  }
+  const vid = document.getElementById('patrolCamVideo');
+  if (vid) {
+    vid.srcObject = null;
+    vid.classList.add('hidden');
+  }
+  document.getElementById('capturePatrolCamBtn')?.classList.add('hidden');
+}
+
 document.getElementById('quickPatrolBtn')?.addEventListener('click', () => {
+  capturedPatrolPhotoData = null;
+  const prev = document.getElementById('patrolPhotoPreview');
+  if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+  document.getElementById('clearPatrolCamBtn')?.classList.add('hidden');
+  stopPatrolCamera();
   document.getElementById('patrolReportModal')?.classList.remove('hidden');
+});
+
+document.getElementById('openPatrolCamBtn')?.addEventListener('click', async () => {
+  const vid = document.getElementById('patrolCamVideo');
+  const capBtn = document.getElementById('capturePatrolCamBtn');
+  if (!vid || !navigator.mediaDevices?.getUserMedia) {
+    showToast('Camera unavailable in this browser. Use file upload below.', true);
+    return;
+  }
+  try {
+    stopPatrolCamera();
+    patrolCamStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+    vid.srcObject = patrolCamStream;
+    vid.classList.remove('hidden');
+    capBtn?.classList.remove('hidden');
+    await vid.play();
+  } catch {
+    showToast('Camera permission denied. Use file upload below.', true);
+  }
+});
+
+document.getElementById('capturePatrolCamBtn')?.addEventListener('click', () => {
+  const vid = document.getElementById('patrolCamVideo');
+  const canvas = document.getElementById('patrolCamCanvas');
+  const prev = document.getElementById('patrolPhotoPreview');
+  if (!vid || !canvas || vid.videoWidth === 0) return;
+  canvas.width = vid.videoWidth;
+  canvas.height = vid.videoHeight;
+  canvas.getContext('2d').drawImage(vid, 0, 0, canvas.width, canvas.height);
+  capturedPatrolPhotoData = canvas.toDataURL('image/jpeg', 0.8);
+  if (prev) {
+    prev.src = capturedPatrolPhotoData;
+    prev.classList.remove('hidden');
+  }
+  document.getElementById('clearPatrolCamBtn')?.classList.remove('hidden');
+  stopPatrolCamera();
+});
+
+document.getElementById('clearPatrolCamBtn')?.addEventListener('click', () => {
+  capturedPatrolPhotoData = null;
+  const prev = document.getElementById('patrolPhotoPreview');
+  if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+  const fileEl = document.getElementById('quickPatrolPhoto');
+  if (fileEl) fileEl.value = '';
+  document.getElementById('clearPatrolCamBtn')?.classList.add('hidden');
+});
+
+document.querySelectorAll('[data-close="patrolReportModal"]').forEach((btn) => {
+  btn.addEventListener('click', stopPatrolCamera);
 });
 
 document.getElementById('quickHandoverForm')?.addEventListener('submit', async (e) => {
@@ -4694,6 +4806,7 @@ document.getElementById('quickHandoverForm')?.addEventListener('submit', async (
 
 document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  stopPatrolCamera();
   const titleEl = document.getElementById('quickPatrolTitle');
   const notesEl = document.getElementById('quickPatrolNotes');
   const photoEl = document.getElementById('quickPatrolPhoto');
@@ -4701,14 +4814,16 @@ document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e)
   const notes = notesEl?.value.trim();
   if (!title || !notes) return;
 
-  const photo_data = await new Promise((resolve) => {
-    const f = photoEl?.files?.[0];
-    if (!f) return resolve(null);
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => resolve(null);
-    reader.readAsDataURL(f);
-  });
+  const photo_data =
+    capturedPatrolPhotoData ||
+    (await new Promise((resolve) => {
+      const f = photoEl?.files?.[0];
+      if (!f) return resolve(null);
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(f);
+    }));
 
   const submitQuickReport = async (lat = null, lng = null) => {
     try {
@@ -4719,8 +4834,9 @@ document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e)
       if (titleEl) titleEl.value = '';
       if (notesEl) notesEl.value = '';
       if (photoEl) photoEl.value = '';
+      capturedPatrolPhotoData = null;
       document.getElementById('patrolReportModal')?.classList.add('hidden');
-      showToast('Geotagged field patrol report submitted!');
+      showToast('Patrol report sent — Head of Duty Roster & High Authorities alerted!');
     } catch (err) {
       showToast(err.message, true);
     }

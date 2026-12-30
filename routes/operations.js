@@ -671,7 +671,7 @@ router.post('/patrol-report', authenticateToken, async (req, res) => {
       action: 'FIELD_PATROL_REPORT',
       target_collection: 'duty_reports',
       target_id: req.user.service_number,
-      reason: `[PATROL REPORT] ${req.user.service_number}: ${String(title).trim()} — ${String(notes).trim()}`,
+      reason: `[PATROL REPORT ALERT → Head of Duty Roster & High Authorities] ${req.user.service_number}: ${String(title).trim()} — ${String(notes).trim()}`,
       changes: {
         service_number: req.user.service_number,
         officer_name: req.user.name || '',
@@ -681,9 +681,12 @@ router.post('/patrol-report', authenticateToken, async (req, res) => {
         lat: parsedLat,
         lng: parsedLng,
         photo_data: photo_data ? String(photo_data).slice(0, 2000000) : null,
+        notified_hierarchy: 'SI-1 (Head of Duty Roster), CPI-1, HRMS (SP)',
+        alert_sound_seconds: 20,
       },
     });
-    res.status(201).json({ message: 'Field patrol report submitted.', report });
+    dispatchExternalAlertWebhook(report);
+    res.status(201).json({ message: 'Field patrol report submitted & Head of Duty Roster / High Authorities alerted!', report });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
