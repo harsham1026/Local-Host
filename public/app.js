@@ -52,6 +52,8 @@ const ROLE_NAV_CONFIG = {
       { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'sho-leave', label: 'Leave & Approvals', icon: 'calendarOff' },
+      { id: 'my-salary', label: 'My Salary', icon: 'fileBar' },
+      { id: 'my-transfers', label: 'My Transfers', icon: 'pin' },
       { id: 'sho-audit', label: 'Reports & Audit Log', icon: 'file' },
       { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
@@ -65,6 +67,8 @@ const ROLE_NAV_CONFIG = {
       { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'sho-leave', label: 'Leave & Approvals', icon: 'calendarOff' },
+      { id: 'my-salary', label: 'My Salary', icon: 'fileBar' },
+      { id: 'my-transfers', label: 'My Transfers', icon: 'pin' },
       { id: 'sho-audit', label: 'Reports & Audit Log', icon: 'file' },
       { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
@@ -77,6 +81,8 @@ const ROLE_NAV_CONFIG = {
       { id: 'team-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'team-leaves', label: 'Leave & Approvals', icon: 'calendarOff' },
+      { id: 'my-salary', label: 'My Salary', icon: 'fileBar' },
+      { id: 'my-transfers', label: 'My Transfers', icon: 'pin' },
       { id: 'team-reports', label: 'Reports & Audit Log', icon: 'file' },
       { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
@@ -90,6 +96,8 @@ const ROLE_NAV_CONFIG = {
       { id: 'hc-squad', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'team-leaves', label: 'Leave & Approvals', icon: 'calendarOff' },
+      { id: 'my-salary', label: 'My Salary', icon: 'fileBar' },
+      { id: 'my-transfers', label: 'My Transfers', icon: 'pin' },
       { id: 'hc-reports', label: 'Reports & Audit Log', icon: 'file' },
       { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
@@ -99,9 +107,11 @@ const ROLE_NAV_CONFIG = {
     tabs: [
       { id: 'my-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'my-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
-      { id: 'my-location', label: 'Personnel Register', icon: 'users' },
+      { id: 'my-location', label: 'My Duty & Location', icon: 'pin' },
       { id: 'my-leave', label: 'Leave & Attendance', icon: 'calendarOff' },
       { id: 'my-attendance', label: 'My Attendance History', icon: 'check' },
+      { id: 'my-salary', label: 'My Salary', icon: 'fileBar' },
+      { id: 'my-transfers', label: 'My Transfers', icon: 'pin' },
       { id: 'my-profile', label: 'My Profile', icon: 'user' },
     ],
   },
@@ -953,17 +963,22 @@ const KN_PHRASES = {
   'History': 'ಇತಿಹಾಸ',
   'Scroll Zoom: OFF (Click to Zoom)': 'ಸ್ಕ್ರಾಲ್ ಜೂಮ್: ಆಫ್ (ಜೂಮ್ ಮಾಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ)',
   'Scroll Zoom: ON (Scroll to Zoom)': 'ಸ್ಕ್ರಾಲ್ ಜೂಮ್: ಆನ್ (ಜೂಮ್ ಮಾಡಲು ಸ್ಕ್ರಾಲ್ ಮಾಡಿ)',
+  'My Salary': 'ನನ್ನ ವೇತನ',
+  'My Transfers': 'ನನ್ನ ವರ್ಗಾವಣೆಗಳು',
+  'My Duty & Location': 'ನನ್ನ ಕರ್ತವ್ಯ ಮತ್ತು ಸ್ಥಳ',
 };
 
+const KN_PHRASES_LOWER = new Map(Object.entries(KN_PHRASES).map(([k, v]) => [k.toLowerCase(), v]));
 const ORIGINAL_EN_TEXT = new WeakMap();
 const ORIGINAL_EN_ATTRS = new WeakMap();
 let isTranslatingDOM = false;
+let domTranslateTimer = null;
 
 function toKannadaDynamic(str) {
-  if (!str) return str;
+  if (!str) return null;
   if (KN_PHRASES[str]) return KN_PHRASES[str];
-  const lowerMatch = Object.keys(KN_PHRASES).find((k) => k.toLowerCase() === str.toLowerCase());
-  if (lowerMatch) return KN_PHRASES[lowerMatch];
+  const lowerMatch = KN_PHRASES_LOWER.get(str.toLowerCase());
+  if (lowerMatch) return lowerMatch;
   if (str.startsWith('Service No: ')) return str.replace('Service No: ', 'ಸೇವಾ ಸಂಖ್ಯೆ: ');
   if (str.startsWith('Roster #')) return str.replace('Roster #', 'ರೋಸ್ಟರ್ #').replace('GENERATED', 'ರಚಿಸಲಾಗಿದೆ').replace('APPROVED', 'ಅನುಮೋದಿಸಲಾಗಿದೆ').replace('PUBLISHED', 'ಪ್ರಕಟಿಸಲಾಗಿದೆ');
   if (str.startsWith('Watching ')) return str.replace('Watching ', 'ವೀಕ್ಷಿಸಲಾಗುತ್ತಿದೆ: ').replace('Assigned Post Coordinates (Awaiting Officer GPS Check-In)', 'ನಿಯೋಜಿತ ಸ್ಥಳದ ನಿರ್ದೇಶಾಂಕಗಳು (ಅಧಿಕಾರಿ GPS ಚೆಕ್-ಇನ್ ನಿರೀಕ್ಷಿಸಲಾಗುತ್ತಿದೆ)');
@@ -1033,7 +1048,10 @@ function translateDOM(root, lang) {
 
 const domTranslateObserver = new MutationObserver(() => {
   if (currentLang === 'kn' && !isTranslatingDOM) {
-    translateDOM(document.body, 'kn');
+    if (domTranslateTimer) clearTimeout(domTranslateTimer);
+    domTranslateTimer = setTimeout(() => {
+      translateDOM(document.body, 'kn');
+    }, 60);
   }
 });
 domTranslateObserver.observe(document.body, { childList: true, subtree: true });
@@ -1202,18 +1220,12 @@ function enterWorkspace() {
   nav.innerHTML = tabsToShow
     .map(
       (t, idx) =>
-        `<button class="gov-role-tab ${idx === 0 ? 'active' : ''}" data-tab="${t.id}">
+        `<button type="button" class="gov-role-tab ${idx === 0 ? 'active' : ''}" data-tab="${t.id}" data-label="${t.label}">
           ${ICONS[t.icon] || ''}
           <span>${t.label}</span>
         </button>`
     )
     .join('');
-
-  nav.querySelectorAll('.gov-role-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      switchTab(btn.getAttribute('data-tab'), btn.textContent.trim());
-    });
-  });
 
   switchTab(tabsToShow[0].id, tabsToShow[0].label);
   if (!isStationLogin) {
@@ -1261,6 +1273,15 @@ async function refreshTopbarProfileAvatar() {
 document.getElementById('topbarProfileBtn')?.addEventListener('click', () => {
   if (getRoleGroup(state.user?.role) === 'HRMS') return;
   switchTab('my-profile', 'My Profile');
+});
+
+// Event delegation on #sidebarNav so role tab clicks always work regardless of re-renders or translation
+document.getElementById('sidebarNav')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.gov-role-tab');
+  if (!btn) return;
+  const tabId = btn.getAttribute('data-tab');
+  const label = btn.getAttribute('data-label') || btn.textContent.trim();
+  if (tabId) switchTab(tabId, label);
 });
 
 function switchTab(tabId, labelText) {
