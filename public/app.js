@@ -966,6 +966,13 @@ const KN_PHRASES = {
   'My Salary': 'ನನ್ನ ವೇತನ',
   'My Transfers': 'ನನ್ನ ವರ್ಗಾವಣೆಗಳು',
   'My Duty & Location': 'ನನ್ನ ಕರ್ತವ್ಯ ಮತ್ತು ಸ್ಥಳ',
+  'About Department': 'ಇಲಾಖೆಯ ಬಗ್ಗೆ',
+  'Important Links': 'ಪ್ರಮುಖ ಲಿಂಕ್‌ಗಳು',
+  'Help and Support': 'ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ',
+  'Privacy Policy': 'ಗೌಪ್ಯತಾ ನೀತಿ',
+  'Terms and Conditions': 'ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು',
+  'Accessibility': 'ಪ್ರವೇಶಿಸುವಿಕೆ',
+  'Department Information': 'ಇಲಾಖೆಯ ಮಾಹಿತಿ',
 };
 
 const KN_PHRASES_LOWER = new Map(Object.entries(KN_PHRASES).map(([k, v]) => [k.toLowerCase(), v]));
@@ -1068,6 +1075,84 @@ domTranslateObserver.observe(document.body, { childList: true, subtree: true });
 
 // Language initialization (runs after KN_PHRASES & translateDOM are defined)
 applyLanguage(currentLang);
+
+const FOOTER_MODAL_CONTENT = {
+  about: {
+    en: {
+      title: 'About Department',
+      body: '<p><strong>POLICE360 — Shivamogga District Police HRMS</strong> is the official manpower, smart duty roster, GIS beat monitoring, attendance, payroll, and transfer management portal for Vinobhanagara Police Station, Karnataka State Police.</p>',
+    },
+    kn: {
+      title: 'ಇಲಾಖೆಯ ಬಗ್ಗೆ',
+      body: '<p><strong>POLICE360 — ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲಾ ಪೊಲೀಸ್ HRMS</strong> ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್, ವಿನೋಬನಗರ ಪೊಲೀಸ್ ಠಾಣೆಯ ಅಧಿಕೃತ ಮಾನವಶಕ್ತಿ, ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್, GIS ಬೀಟ್ ಮೇಲ್ವಿಚಾರಣೆ, ಹಾಜರಾತಿ, ವೇತನ ಮತ್ತು ವರ್ಗಾವಣೆ ನಿರ್ವಹಣಾ ಪೋರ್ಟಲ್ ಆಗಿದೆ.</p>',
+    },
+  },
+  links: {
+    en: {
+      title: 'Important Links',
+      body: '<ul><li>Karnataka State Police Official Portal: <strong>ksp.karnataka.gov.in</strong></li><li>ERSS Emergency Helpline: <strong>112</strong></li><li>District Control Room (Shivamogga): <strong>08182-261413</strong></li></ul>',
+    },
+    kn: {
+      title: 'ಪ್ರಮುಖ ಲಿಂಕ್‌ಗಳು',
+      body: '<ul><li>ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ ಅಧಿಕೃತ ಪೋರ್ಟಲ್: <strong>ksp.karnataka.gov.in</strong></li><li>ERSS ತುರ್ತು ಸಹಾಯವಾಣಿ: <strong>112</strong></li><li>ಜಿಲ್ಲಾ ನಿಯಂತ್ರಣ ಕೊಠಡಿ (ಶಿವಮೊಗ್ಗ): <strong>08182-261413</strong></li></ul>',
+    },
+  },
+  support: {
+    en: {
+      title: 'Help and Support',
+      body: '<p>For login, password reset, duty roster, or GPS check-in support, contact your Station House Officer (CSI/SI) or District HRMS Administrator at <strong>08182-261413</strong>.</p>',
+    },
+    kn: {
+      title: 'ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ',
+      body: '<p>ಲಾಗಿನ್, ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ, ಕರ್ತವ್ಯ ರೋಸ್ಟರ್ ಅಥವಾ GPS ಚೆಕ್-ಇನ್ ಸಹಾಯಕ್ಕಾಗಿ ನಿಮ್ಮ ಠಾಣಾಧಿಕಾರಿ (CSI/SI) ಅಥವಾ ಜಿಲ್ಲಾ HRMS ನಿರ್ವಾಹಕರನ್ನು <strong>08182-261413</strong> ನಲ್ಲಿ ಸಂಪರ್ಕಿಸಿ.</p>',
+    },
+  },
+  privacy: {
+    en: {
+      title: 'Privacy Policy',
+      body: '<p>All personnel records, salary details, attendance logs, and duty GPS coordinates are strictly restricted to authorized Karnataka State Police personnel under role-based access control and audit logging.</p>',
+    },
+    kn: {
+      title: 'ಗೌಪ್ಯತಾ ನೀತಿ',
+      body: '<p>ಎಲ್ಲಾ ಸಿಬ್ಬಂದಿ ದಾಖಲೆಗಳು, ವೇತನ ವಿವರಗಳು, ಹಾಜರಾತಿ ಲಾಗ್‌ಗಳು ಮತ್ತು ಕರ್ತವ್ಯ GPS ನಿರ್ದೇಶಾಂಕಗಳು ಪಾತ್ರ-ಆಧಾರಿತ ಪ್ರವೇಶ ನಿಯಂತ್ರಣ ಮತ್ತು ಆಡಿಟ್ ಲಾಗಿಂಗ್ ಅಡಿಯಲ್ಲಿ ಅಧಿಕೃತ ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ ಸಿಬ್ಬಂದಿಗೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿವೆ.</p>',
+    },
+  },
+  terms: {
+    en: {
+      title: 'Terms and Conditions',
+      body: '<p>Authorized police personnel must use their individual Service Number credentials. Unauthorized access, sharing of credentials, or tampering with duty/attendance records is subject to departmental action.</p>',
+    },
+    kn: {
+      title: 'ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು',
+      body: '<p>ಅಧಿಕೃತ ಪೊಲೀಸ್ ಸಿಬ್ಬಂದಿ ತಮ್ಮ ವೈಯಕ್ತಿಕ ಸೇವಾ ಸಂಖ್ಯೆ ರುಜುವಾತುಗಳನ್ನು ಮಾತ್ರ ಬಳಸಬೇಕು. ಅನಧಿಕೃತ ಪ್ರವೇಶ ಅಥವಾ ಕರ್ತವ್ಯ/ಹಾಜರಾತಿ ದಾಖಲೆಗಳಲ್ಲಿ ಹಸ್ತಕ್ಷೇಪ ಇಲಾಖಾ ಕ್ರಮಕ್ಕೆ ಒಳಪಡುತ್ತದೆ.</p>',
+    },
+  },
+  accessibility: {
+    en: {
+      title: 'Accessibility',
+      body: '<p>Use the <strong>A- / A / A+</strong> font controls and <strong>English / ಕನ್ನಡ</strong> language toggle in the top bar for comfortable reading. Press <strong>Ctrl+K</strong> inside the portal for Quick Jump navigation.</p>',
+    },
+    kn: {
+      title: 'ಪ್ರವೇಶಿಸುವಿಕೆ',
+      body: '<p>ಸುಲಭ ಓದುವಿಕೆಗಾಗಿ ಮೇಲ್ಭಾಗದ ಪಟ್ಟಿಯಲ್ಲಿರುವ <strong>A- / A / A+</strong> ಅಕ್ಷರ ಗಾತ್ರ ನಿಯಂತ್ರಣಗಳು ಮತ್ತು <strong>English / ಕನ್ನಡ</strong> ಭಾಷಾ ಆಯ್ಕೆಯನ್ನು ಬಳಸಿ. ತ್ವರಿತ ನ್ಯಾವಿಗೇಷನ್‌ಗಾಗಿ ಪೋರ್ಟಲ್ ಒಳಗೆ <strong>Ctrl+K</strong> ಒತ್ತಿರಿ.</p>',
+    },
+  },
+};
+
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('.gov-footer-modal-link');
+  if (!link) return;
+  e.preventDefault();
+  const key = link.getAttribute('data-footer-key');
+  const lang = currentLang === 'kn' ? 'kn' : 'en';
+  const entry = FOOTER_MODAL_CONTENT[key]?.[lang] || FOOTER_MODAL_CONTENT[key]?.en;
+  if (!entry) return;
+  const titleEl = document.getElementById('govFooterModalTitle');
+  const bodyEl = document.getElementById('govFooterModalBody');
+  if (titleEl) titleEl.textContent = entry.title;
+  if (bodyEl) bodyEl.innerHTML = entry.body;
+  document.getElementById('govFooterInfoModal')?.classList.remove('hidden');
+});
 
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();

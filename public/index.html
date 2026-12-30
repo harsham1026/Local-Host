@@ -2514,23 +2514,37 @@
   <footer class="gov-footer no-print">
     <div class="gov-container gov-footer-inner">
       <div class="gov-footer-links">
-        <a href="#about" onclick="return false;">About Department</a>
+        <a href="#about" class="gov-footer-modal-link" data-footer-key="about">About Department</a>
         <span>|</span>
-        <a href="#links" onclick="return false;">Important Links</a>
+        <a href="#links" class="gov-footer-modal-link" data-footer-key="links">Important Links</a>
         <span>|</span>
-        <a href="#support" onclick="return false;">Help and Support</a>
+        <a href="#support" class="gov-footer-modal-link" data-footer-key="support">Help and Support</a>
         <span>|</span>
-        <a href="#privacy" onclick="return false;">Privacy Policy</a>
+        <a href="#privacy" class="gov-footer-modal-link" data-footer-key="privacy">Privacy Policy</a>
         <span>|</span>
-        <a href="#terms" onclick="return false;">Terms and Conditions</a>
+        <a href="#terms" class="gov-footer-modal-link" data-footer-key="terms">Terms and Conditions</a>
         <span>|</span>
-        <a href="#accessibility" onclick="return false;">Accessibility</a>
+        <a href="#accessibility" class="gov-footer-modal-link" data-footer-key="accessibility">Accessibility</a>
       </div>
       <div class="gov-copyright">
         &copy; 2026 Shivamogga District Police &ndash; Karnataka State Police (Vinobhanagara Police Station). All Rights Reserved.
       </div>
     </div>
   </footer>
+
+  <!-- FOOTER INFO MODAL -->
+  <div id="govFooterInfoModal" class="modal-backdrop hidden">
+    <div class="modal dp-login-card" style="max-width:520px;padding:24px;">
+      <button type="button" class="dp-login-close" data-close="govFooterInfoModal" aria-label="Close">&times;</button>
+      <div class="dp-login-top" style="margin-bottom:12px;">
+        <h2 id="govFooterModalTitle" style="margin:0;color:#002b5c;">Department Information</h2>
+      </div>
+      <div id="govFooterModalBody" style="font-size:14px;line-height:1.6;color:#334155;"></div>
+      <div style="margin-top:16px;text-align:right;">
+        <button type="button" class="btn btn-primary btn-sm" data-close="govFooterInfoModal">Close</button>
+      </div>
+    </div>
+  </div>
   </div>
 
   <!-- SLIDE-OVER EXPLAINABILITY DRAWER ("Why?") -->
