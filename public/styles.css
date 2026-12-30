@@ -3302,3 +3302,85 @@ body.pwa-mobile-nav .mobile-nav-bar {
   display: flex;
 }
 
+/* ---------------- COMPACT MOBILE / PWA APP HEADER ---------------- */
+@media (max-width: 768px) {
+  #appPortalWrap .gov-utility-bar {
+    padding: 6px 0;
+  }
+  #appPortalWrap .gov-utility-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  #appPortalWrap #appUtilLeftText,
+  #appPortalWrap #appHeaderDate,
+  #appPortalWrap .gov-a11y-group,
+  #appPortalWrap .gov-util-sep,
+  #appPortalWrap #topbarProfileBtn,
+  #appPortalWrap .gov-header {
+    display: none !important;
+  }
+  #appPortalWrap .gov-utility-controls {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  #appPortalWrap .gov-util-account {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  #appPortalWrap #topbarUserPill {
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #appPortalWrap .gov-lang-group {
+    order: 2;
+    flex-shrink: 0;
+  }
+  #appPortalWrap .gov-lang-group .gov-util-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  #appPortalWrap #notifBellBtn {
+    margin-left: auto;
+    padding: 5px 7px;
+  }
+  #appPortalWrap #logoutBtn {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  #appPortalWrap .gov-role-strip {
+    border-bottom: 2px solid #d4a017;
+  }
+  #appPortalWrap .gov-page-header {
+    padding: 10px 0 6px;
+  }
+  #appPortalWrap .gov-breadcrumb {
+    display: none;
+  }
+  #appPortalWrap #pageTitle {
+    font-size: 18px;
+    margin: 0;
+  }
+}
+
+body.pwa-mobile-nav #appPortalWrap #appUtilLeftText,
+body.pwa-mobile-nav #appPortalWrap #appHeaderDate,
+body.pwa-mobile-nav #appPortalWrap .gov-a11y-group,
+body.pwa-mobile-nav #appPortalWrap .gov-util-sep,
+body.pwa-mobile-nav #appPortalWrap #topbarProfileBtn,
+body.pwa-mobile-nav #appPortalWrap .gov-header,
+body.pwa-mobile-nav #appPortalWrap .gov-breadcrumb {
+  display: none !important;
+}
+
