@@ -388,8 +388,8 @@ router.post(
 
       await record.save();
 
-      if (officer.station_id) {
-        await recalculateStationStrengths(officer.station_id, start);
+      if (record.personnel_id?.station_id) {
+        await recalculateStationStrengths(record.personnel_id.station_id, record.duty_date);
       }
 
       await AuditLog.create({
@@ -448,7 +448,7 @@ router.post(
     try {
       const record = await Attendance.findById(req.params.id).populate({
         path: 'personnel_id',
-        select: 'service_number name rank_id',
+        select: 'service_number name rank_id station_id',
         populate: { path: 'rank_id', select: 'abbreviation' },
       });
       if (!record) {
@@ -498,8 +498,8 @@ router.post(
       });
       await record.save();
 
-      if (officer.station_id) {
-        await recalculateStationStrengths(officer.station_id, start);
+      if (record.personnel_id?.station_id) {
+        await recalculateStationStrengths(record.personnel_id.station_id, record.duty_date);
       }
 
       await AuditLog.create({
