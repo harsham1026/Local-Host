@@ -4551,15 +4551,110 @@ document.getElementById('pcSosBtn')?.addEventListener('click', () => {
   }
 });
 
-// Check-In via Beat QR
+// Check-In via Beat QR (Live Camera Scanner + Manual Fallback)
+let beatQrStream = null;
+let beatQrScanRaf = null;
+
+function stopBeatQrScanner() {
+  if (beatQrScanRaf) {
+    cancelAnimationFrame(beatQrScanRaf);
+    beatQrScanRaf = null;
+  }
+  if (beatQrStream) {
+    beatQrStream.getTracks().forEach((t) => t.stop());
+    beatQrStream = null;
+  }
+  const video = document.getElementById('beatQrVideo');
+  if (video) video.srcObject = null;
+}
+
+async function startBeatQrScanner() {
+  stopBeatQrScanner();
+  const video = document.getElementById('beatQrVideo');
+  const canvas = document.getElementById('beatQrCanvas');
+  const statusEl = document.getElementById('beatQrScanStatus');
+  const inputEl = document.getElementById('scanBeatQrInput');
+  if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (statusEl) statusEl.textContent = 'Camera unavailable in this browser. Enter Beat QR Code manually below.';
+    return;
+  }
+  try {
+    if (statusEl) statusEl.textContent = 'Starting rear camera...';
+    beatQrStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+    video.srcObject = beatQrStream;
+    await video.play();
+    if (statusEl) statusEl.textContent = 'Point camera at Beat Checkpoint QR...';
+
+    const detector =
+      'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    const ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
+    let scanning = true;
+
+    const handleDetected = (rawValue) => {
+      if (!rawValue || !scanning) return;
+      scanning = false;
+      const cleaned = String(rawValue).trim();
+      if (inputEl) inputEl.value = cleaned;
+      if (statusEl) statusEl.textContent = `Scanned: ${cleaned} — Verifying...`;
+      stopBeatQrScanner();
+      document.getElementById('scanBeatQrForm')?.requestSubmit();
+    };
+
+    const tick = async () => {
+      if (!beatQrStream || !scanning) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        if (detector) {
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              return handleDetected(codes[0].rawValue);
+            }
+          } catch {}
+        }
+        if (typeof window.jsQR === 'function' && canvas && ctx && video.videoWidth > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = window.jsQR(imgData.data, imgData.width, imgData.height, {
+            inversionAttempts: 'dontInvert',
+          });
+          if (code && code.data) {
+            return handleDetected(code.data);
+          }
+        }
+      }
+      beatQrScanRaf = requestAnimationFrame(tick);
+    };
+    beatQrScanRaf = requestAnimationFrame(tick);
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = 'Camera permission denied or unavailable. Enter Beat QR Code manually below.';
+    }
+  }
+}
+
 document.getElementById('pcQrCheckInBtn')?.addEventListener('click', () => {
   const input = document.getElementById('scanBeatQrInput');
   if (input) input.value = '';
   document.getElementById('scanBeatQrModal')?.classList.remove('hidden');
+  startBeatQrScanner();
+});
+
+document.getElementById('beatQrToggleCamBtn')?.addEventListener('click', () => {
+  startBeatQrScanner();
+});
+
+document.querySelectorAll('[data-close="scanBeatQrModal"]').forEach((btn) => {
+  btn.addEventListener('click', stopBeatQrScanner);
 });
 
 document.getElementById('scanBeatQrForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  stopBeatQrScanner();
   const qrVal = document.getElementById('scanBeatQrInput')?.value.trim();
   if (!qrVal) return;
   const active = state.myPortalData?.myDuties[0];

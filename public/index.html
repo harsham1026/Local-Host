@@ -2609,17 +2609,23 @@
 
   <!-- OFFICER SCAN / ENTER BEAT QR CHECK-IN MODAL -->
   <div id="scanBeatQrModal" class="modal-backdrop hidden">
-    <form id="scanBeatQrForm" class="modal" style="max-width:420px;">
+    <form id="scanBeatQrForm" class="modal" style="max-width:440px;">
       <div class="modal-header">
-        <h3>Check-In via Beat QR</h3>
+        <h3>Scan Beat Checkpoint QR</h3>
         <button type="button" class="btn-icon" data-close="scanBeatQrModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
-          Enter or scan the Beat Checkpoint QR Code (e.g., <strong>VNB-B1</strong> or <strong>BEAT:VNB-B1</strong>) at your assigned post.
-        </p>
+        <div id="beatQrScannerWrap" style="position:relative;background:#0f172a;border-radius:8px;overflow:hidden;margin-bottom:10px;border:2px solid #002b5c;">
+          <video id="beatQrVideo" autoplay playsinline muted style="width:100%;max-height:240px;object-fit:cover;display:block;"></video>
+          <div style="position:absolute;inset:18% 22%;border:2px solid #ffd54f;border-radius:8px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,0.28);"></div>
+          <canvas id="beatQrCanvas" class="hidden"></canvas>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+          <span id="beatQrScanStatus" style="font-size:12px;color:#334155;">Point camera at Beat Checkpoint QR...</span>
+          <button type="button" id="beatQrToggleCamBtn" class="btn btn-secondary btn-xs">Restart Camera</button>
+        </div>
         <div class="form-group">
-          <label for="scanBeatQrInput">Beat QR Code</label>
+          <label for="scanBeatQrInput">Beat QR Code (Auto-filled on scan, or enter manually)</label>
           <input type="text" id="scanBeatQrInput" placeholder="VNB-B1" required />
         </div>
       </div>
@@ -3723,6 +3729,7 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="/app.js"></script>
   <script src="/specialEvents.js"></script>
 </body>
