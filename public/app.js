@@ -334,12 +334,13 @@ async function pollSupervisorAlerts() {
     const data = await apiFetch('/api/geo/alerts');
     const latest = (data.alerts || [])[0];
     if (!latest || !latest._id) return;
-    const seenId = localStorage.getItem('police360_last_alert_id');
+    const seenKey = `police360_last_alert_id_${state.user.service_number || state.user.role}`;
+    const seenId = localStorage.getItem(seenKey);
     if (seenId !== String(latest._id)) {
-      localStorage.setItem('police360_last_alert_id', String(latest._id));
-      // Play sound & show banner for newly arrived alerts (or recent alerts within last 5 mins)
+      localStorage.setItem(seenKey, String(latest._id));
+      // Play sound & show banner for newly arrived alerts (or recent alerts within last 10 mins)
       const ageMs = Date.now() - new Date(latest.createdAt || Date.now()).getTime();
-      if (seenId !== null || ageMs < 5 * 60 * 1000) {
+      if (seenId !== null || ageMs < 10 * 60 * 1000) {
         showLiveAlertBanner(latest);
       }
     }
@@ -354,7 +355,7 @@ function startAlertPolling() {
     Notification.requestPermission().catch(() => {});
   }
   pollSupervisorAlerts();
-  alertPollTimer = setInterval(pollSupervisorAlerts, 12000);
+  alertPollTimer = setInterval(pollSupervisorAlerts, 5000);
 }
 
 document.getElementById('dismissLiveAlertBtn')?.addEventListener('click', () => {
@@ -1438,7 +1439,7 @@ function enterWorkspace() {
   startAlertPolling();
 
   const quickBar = document.getElementById('fieldOpsQuickBar');
-  const isFieldUser = ['PC', 'WPC', 'HC', 'ASI', 'SI', 'CPI', 'CSI'].includes(String(state.user?.role || '').toUpperCase());
+  const isFieldUser = !isStationLogin && ['PC', 'WPC', 'HC', 'ASI', 'SI'].includes(String(state.user?.role || '').toUpperCase());
   if (quickBar) {
     quickBar.classList.toggle('hidden', !isFieldUser);
     if (isFieldUser) {
@@ -4804,6 +4805,29 @@ document.getElementById('quickHandoverForm')?.addEventListener('submit', async (
   }
 });
 
+function compressPatrolImage(file) {
+  return new Promise((resolve) => {
+    if (!file) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 800;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = () => resolve(reader.result);
+      img.src = reader.result;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
 document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   stopPatrolCamera();
@@ -4815,15 +4839,7 @@ document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e)
   if (!title || !notes) return;
 
   const photo_data =
-    capturedPatrolPhotoData ||
-    (await new Promise((resolve) => {
-      const f = photoEl?.files?.[0];
-      if (!f) return resolve(null);
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(f);
-    }));
+    capturedPatrolPhotoData || (await compressPatrolImage(photoEl?.files?.[0]));
 
   const submitQuickReport = async (lat = null, lng = null) => {
     try {
