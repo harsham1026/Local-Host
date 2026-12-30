@@ -352,50 +352,81 @@ function showLiveAlertBanner(alertObj) {
 
 let alertEventSource = null;
 let officerEventSource = null;
+let officerFallbackTimer = null;
 
 function startOfficerNotificationStream() {
   if (officerEventSource) {
     officerEventSource.close();
     officerEventSource = null;
   }
+  if (officerFallbackTimer) {
+    clearInterval(officerFallbackTimer);
+    officerFallbackTimer = null;
+  }
+  if (officerFallbackTimer) {
+    clearInterval(officerFallbackTimer);
+    officerFallbackTimer = null;
+  }
   if (!state.token || !state.user || !('EventSource' in window)) return;
-  try {
-    officerEventSource = new EventSource(`/api/operations/notifications/stream?token=${encodeURIComponent(state.token)}`);
-    officerEventSource.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        playSingleAlertPulse();
-        const banner = document.getElementById('liveAlertBanner');
-        const textEl = document.getElementById('liveAlertText');
-        const timeEl = document.getElementById('liveAlertTime');
-        const photoEl = document.getElementById('liveAlertPhoto');
-        const locEl = document.getElementById('liveAlertLocation');
-        const dispatchBtn = document.getElementById('dispatchBackupBtn');
-        if (banner && textEl) {
-          banner.style.background = '#002b5c';
-          banner.style.borderColor = '#ffd54f';
-          textEl.innerHTML = `<strong>${msg.title || 'New Duty Assigned'}</strong><br/>${msg.detail || ''}`;
-          if (photoEl) photoEl.classList.add('hidden');
-          if (locEl) locEl.classList.add('hidden');
-          if (dispatchBtn) dispatchBtn.classList.add('hidden');
-          if (timeEl) timeEl.textContent = `Received at ${new Date(msg.timestamp || Date.now()).toLocaleTimeString()}`;
-          banner.classList.remove('hidden');
+
+  const connectOfficerSSE = () => {
+    if (!state.token || !state.user) return;
+    try {
+      officerEventSource = new EventSource(`/api/operations/notifications/stream?token=${encodeURIComponent(state.token)}`);
+      officerEventSource.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          playSingleAlertPulse();
+          const banner = document.getElementById('liveAlertBanner');
+          const textEl = document.getElementById('liveAlertText');
+          const timeEl = document.getElementById('liveAlertTime');
+          const photoEl = document.getElementById('liveAlertPhoto');
+          const locEl = document.getElementById('liveAlertLocation');
+          const dispatchBtn = document.getElementById('dispatchBackupBtn');
+          if (banner && textEl) {
+            banner.style.background = '#002b5c';
+            banner.style.borderColor = '#ffd54f';
+            textEl.innerHTML = `<strong>${msg.title || 'New Duty Assigned'}</strong><br/>${msg.detail || ''}`;
+            if (photoEl) photoEl.classList.add('hidden');
+            if (locEl) locEl.classList.add('hidden');
+            if (dispatchBtn) dispatchBtn.classList.add('hidden');
+            if (timeEl) timeEl.textContent = `Received at ${new Date(msg.timestamp || Date.now()).toLocaleTimeString()}`;
+            banner.classList.remove('hidden');
+          }
+          showToast(`${msg.title || 'Duty Assigned'}: ${msg.detail || ''}`);
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification(msg.title || 'POLICE360 Duty Assigned', {
+                body: msg.detail || 'Check your duty roster.',
+                icon: '/icons/icon-192.png',
+              });
+            } catch {}
+          }
+          if (typeof loadMyPortal === 'function') {
+            loadMyPortal().catch(() => {});
+          }
+        } catch {}
+      };
+      officerEventSource.onerror = () => {
+        if (officerEventSource) {
+          officerEventSource.close();
+          officerEventSource = null;
         }
-        showToast(`${msg.title || 'Duty Assigned'}: ${msg.detail || ''}`);
-        if ('Notification' in window && Notification.permission === 'granted') {
-          try {
-            new Notification(msg.title || 'POLICE360 Duty Assigned', {
-              body: msg.detail || 'Check your duty roster.',
-              icon: '/icons/icon-192.png',
-            });
-          } catch {}
-        }
-        if (typeof loadMyPortal === 'function' && state.myPortalData) {
-          loadMyPortal();
-        }
-      } catch {}
-    };
-  } catch {}
+        setTimeout(() => {
+          if (state.token && !officerEventSource) connectOfficerSSE();
+        }, 1500);
+      };
+    } catch {}
+  };
+
+  connectOfficerSSE();
+  // Fast 4s fallback refresh only when SSE is not actively open
+  officerFallbackTimer = setInterval(() => {
+    if (!state.token) return;
+    if (!officerEventSource || officerEventSource.readyState !== 1) {
+      if (typeof loadMyPortal === 'function' && state.myPortalData) loadMyPortal().catch(() => {});
+    }
+  }, 4000);
 }
 
 function handleIncomingAlert(latest) {
@@ -432,13 +463,18 @@ function startAlertPolling() {
     officerEventSource.close();
     officerEventSource = null;
   }
+  if (officerFallbackTimer) {
+    clearInterval(officerFallbackTimer);
+    officerFallbackTimer = null;
+  }
   const SUPERVISOR_ROLES = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
   if (!state.user || !SUPERVISOR_ROLES.includes(state.user.role)) return;
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission().catch(() => {});
   }
-  // Instant Server-Sent Events (SSE) push stream
-  if ('EventSource' in window && state.token) {
+  // Instant Server-Sent Events (SSE) push stream with 1.5s auto-reconnect
+  const connectSupervisorSSE = () => {
+    if (!state.token || !state.user) return;
     try {
       alertEventSource = new EventSource(`/api/geo/alerts/stream?token=${encodeURIComponent(state.token)}`);
       alertEventSource.onmessage = (ev) => {
@@ -447,10 +483,26 @@ function startAlertPolling() {
           handleIncomingAlert(alertObj);
         } catch {}
       };
+      alertEventSource.onerror = () => {
+        if (alertEventSource) {
+          alertEventSource.close();
+          alertEventSource = null;
+        }
+        setTimeout(() => {
+          if (state.token && !alertEventSource) connectSupervisorSSE();
+        }, 1500);
+      };
     } catch {}
+  };
+  if ('EventSource' in window && state.token) {
+    connectSupervisorSSE();
   }
   pollSupervisorAlerts();
-  alertPollTimer = setInterval(pollSupervisorAlerts, 15000);
+  alertPollTimer = setInterval(() => {
+    if (!alertEventSource || alertEventSource.readyState !== 1) {
+      pollSupervisorAlerts();
+    }
+  }, 4000);
 }
 
 document.getElementById('dismissLiveAlertBtn')?.addEventListener('click', () => {
@@ -1438,6 +1490,10 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
   if (officerEventSource) {
     officerEventSource.close();
     officerEventSource = null;
+  }
+  if (officerFallbackTimer) {
+    clearInterval(officerFallbackTimer);
+    officerFallbackTimer = null;
   }
   document.getElementById('liveAlertBanner')?.classList.add('hidden');
   state.token = null;
