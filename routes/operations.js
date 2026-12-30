@@ -595,6 +595,111 @@ router.post('/escalate-warning', authenticateToken, async (req, res) => {
   }
 });
 
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+async function findNearbyAvailableOfficers(targetLat, targetLng, excludeServiceNumber) {
+  const refLat = targetLat !== null && !Number.isNaN(targetLat) ? Number(targetLat) : 13.9299;
+  const refLng = targetLng !== null && !Number.isNaN(targetLng) ? Number(targetLng) : 75.5681;
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(todayStart);
+  todayEnd.setHours(23, 59, 59, 999);
+
+  const [officers, unavailAtts, todayAssigns, activeGeo] = await Promise.all([
+    Personnel.find({
+      employment_status: 'ACTIVE',
+      account_status: { $ne: 'INACTIVE' },
+      service_number: { $ne: excludeServiceNumber },
+    })
+      .populate('rank_id', 'abbreviation')
+      .lean(),
+    Attendance.find({
+      duty_date: { $gte: todayStart, $lte: todayEnd },
+      status: { $in: ['ABSENT', 'ON_LEAVE', 'WEEKLY_OFF', 'TRAINING'] },
+    }).lean(),
+    DutyAssignment.find({ duty_date: { $gte: todayStart, $lte: todayEnd }, personnel_id: { $ne: null } })
+      .sort({ assignment_id: -1 })
+      .lean(),
+    GeoAssignment.find({ status: { $in: ['ACTIVE', 'PUBLISHED'] }, personnel_id: { $ne: null } })
+      .sort({ geo_assignment_id: -1 })
+      .lean(),
+  ]);
+
+  const unavailSet = new Set(unavailAtts.map((a) => a.personnel_id.toString()));
+  const assignByPid = new Map();
+  for (const a of todayAssigns) {
+    const k = a.personnel_id.toString();
+    if (!assignByPid.has(k)) assignByPid.set(k, a);
+  }
+  const geoByPid = new Map();
+  for (const g of activeGeo) {
+    const k = g.personnel_id.toString();
+    if (!geoByPid.has(k)) geoByPid.set(k, g);
+  }
+
+  const candidates = [];
+  for (const off of officers) {
+    const rank = off.rank_id?.abbreviation || '';
+    if (!['PC', 'WPC', 'HC', 'ASI', 'SI'].includes(rank)) continue;
+    const pid = off._id.toString();
+    if (unavailSet.has(pid)) continue;
+
+    const asg = assignByPid.get(pid);
+    const geo = geoByPid.get(pid);
+    let oLat = 13.9299;
+    let oLng = 75.5681;
+    let locLabel = 'Station Standby';
+    let source = 'STANDBY';
+
+    if (asg?.check_in_lat && asg?.check_in_lng) {
+      oLat = asg.check_in_lat;
+      oLng = asg.check_in_lng;
+      locLabel = asg.duty_location || asg.assigned_location || 'Checked-In Post';
+      source = 'LIVE_GPS';
+    } else if (asg?.assigned_lat && asg?.assigned_lng) {
+      oLat = asg.assigned_lat;
+      oLng = asg.assigned_lng;
+      locLabel = asg.duty_location || asg.assigned_location || 'Assigned Post';
+      source = 'ROSTER_POST';
+    } else if (geo?.latitude && geo?.longitude) {
+      oLat = geo.latitude;
+      oLng = geo.longitude;
+      locLabel = geo.specific_location || 'Beat Post';
+      source = 'GEO_BEAT';
+    }
+
+    const distance_meters = haversineMeters(refLat, refLng, oLat, oLng);
+    candidates.push({
+      personnel_id: pid,
+      service_number: off.service_number,
+      name: off.name,
+      rank,
+      distance_meters,
+      location_label: locLabel,
+      source,
+      lat: oLat,
+      lng: oLng,
+      total_duties: off.total_duties || 0,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (a.distance_meters !== b.distance_meters) return a.distance_meters - b.distance_meters;
+    return a.total_duties - b.total_duties;
+  });
+
+  return candidates.slice(0, 5);
+}
+
 // One-Tap SOS / Backup Alert from Field Officer
 router.post('/sos', authenticateToken, async (req, res) => {
   try {
@@ -605,6 +710,8 @@ router.post('/sos', authenticateToken, async (req, res) => {
       parsedLat !== null && parsedLng !== null && !Number.isNaN(parsedLat) && !Number.isNaN(parsedLng)
         ? `GPS: ${parsedLat.toFixed(5)}, ${parsedLng.toFixed(5)}`
         : 'GPS unavailable';
+
+    const recommendedOfficers = await findNearbyAvailableOfficers(parsedLat, parsedLng, req.user.service_number);
 
     const alert = await AuditLog.create({
       actor_id: req.user.service_number,
@@ -621,11 +728,16 @@ router.post('/sos', authenticateToken, async (req, res) => {
         lat: parsedLat,
         lng: parsedLng,
         message: message ? String(message).trim() : 'Immediate Backup Needed',
+        recommended_officers: recommendedOfficers,
       },
     });
 
     dispatchExternalAlertWebhook(alert);
-    res.status(201).json({ message: 'SOS Emergency Alert sent to Station Command & Supervisors!', alert });
+    res.status(201).json({
+      message: 'SOS Emergency Alert sent to Station Command & Supervisors!',
+      alert,
+      recommendedOfficers,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -638,20 +750,22 @@ router.post(
   authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'),
   async (req, res) => {
     try {
-      const { targetServiceNumber, lat, lng, note } = req.body;
+      const { targetServiceNumber, assignedOfficerServiceNumber, lat, lng, note } = req.body;
       if (!targetServiceNumber) {
         return res.status(400).json({ error: 'Target officer service number is required.' });
       }
+      const assignedSvc = assignedOfficerServiceNumber ? String(assignedOfficerServiceNumber).trim() : '';
       const log = await AuditLog.create({
         actor_id: req.user.service_number,
         actor_role: req.user.role,
         action: 'BACKUP_DISPATCHED',
         target_collection: 'duty_assignments',
         target_id: String(targetServiceNumber).trim(),
-        reason: `ADDITIONAL FORCE DISPATCHED by ${req.user.service_number} (${req.user.role}) to assist ${targetServiceNumber}${lat && lng ? ` at GPS ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : ''}. ${note || ''}`.trim(),
+        reason: `ADDITIONAL FORCE DISPATCHED by ${req.user.service_number} (${req.user.role})${assignedSvc ? ` — Assigned nearby officer ${assignedSvc}` : ''} to assist ${targetServiceNumber}${lat && lng ? ` at GPS ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : ''}. ${note || ''}`.trim(),
         changes: {
           dispatched_by: req.user.service_number,
           target_service_number: String(targetServiceNumber).trim(),
+          assigned_officer_service_number: assignedSvc || null,
           lat: lat ? Number(lat) : null,
           lng: lng ? Number(lng) : null,
         },
@@ -660,9 +774,22 @@ router.post(
         serviceNumber: String(targetServiceNumber).trim(),
         type: 'BACKUP_DISPATCHED',
         title: 'Additional Force Dispatched',
-        detail: `${req.user.service_number} (${req.user.role}) dispatched backup to your location. ${note || ''}`.trim(),
+        detail: `${req.user.service_number} (${req.user.role}) dispatched ${assignedSvc || 'backup'} to your location. ${note || ''}`.trim(),
       });
-      res.status(201).json({ message: `Additional force dispatched to ${targetServiceNumber}!`, log });
+      if (assignedSvc) {
+        emitOfficerNotify({
+          serviceNumber: assignedSvc,
+          type: 'EMERGENCY_ASSIGNMENT',
+          title: `URGENT DISPATCH: Assist ${targetServiceNumber}`,
+          detail: `Assigned by ${req.user.service_number} (${req.user.role}) as nearest available officer${lat && lng ? ` to GPS ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : ''}.`,
+        });
+      }
+      res.status(201).json({
+        message: assignedSvc
+          ? `Assigned & dispatched nearby officer ${assignedSvc} to assist ${targetServiceNumber}!`
+          : `Additional force dispatched to ${targetServiceNumber}!`,
+        log,
+      });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -706,6 +833,7 @@ router.post('/patrol-report', authenticateToken, async (req, res) => {
     }
     const parsedLat = lat !== undefined && lat !== null && lat !== '' ? Number(lat) : null;
     const parsedLng = lng !== undefined && lng !== null && lng !== '' ? Number(lng) : null;
+    const recommendedOfficers = await findNearbyAvailableOfficers(parsedLat, parsedLng, req.user.service_number);
     const report = await AuditLog.create({
       actor_id: req.user.service_number,
       actor_role: req.user.role,
@@ -724,10 +852,15 @@ router.post('/patrol-report', authenticateToken, async (req, res) => {
         photo_data: photo_data ? String(photo_data).slice(0, 2000000) : null,
         notified_hierarchy: 'SI-1 (Head of Duty Roster), CPI-1, HRMS (SP)',
         alert_sound_seconds: 20,
+        recommended_officers: recommendedOfficers,
       },
     });
     dispatchExternalAlertWebhook(report);
-    res.status(201).json({ message: 'Field patrol report submitted & Head of Duty Roster / High Authorities alerted!', report });
+    res.status(201).json({
+      message: 'Field patrol report submitted & Head of Duty Roster / High Authorities alerted!',
+      report,
+      recommendedOfficers,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
