@@ -202,12 +202,15 @@ async function generateSmartRoster({
       ? personnelList.reduce((acc, p) => acc + (p.total_duties || 0), 0) / personnelList.length
       : 0;
 
+  const prev7DaysStart = new Date(baseStart);
+  prev7DaysStart.setDate(baseStart.getDate() - 7);
+
   for (const ra of recentAssignments) {
     const pid = ra.personnel_id.toString();
     const dn = String(ra.duty_role_id?.duty_name || '').toLowerCase();
     const rDate = startOfDay(ra.duty_date);
 
-    if (rDate >= prevWeekStart && rDate < weekStart) {
+    if ((rDate >= prevWeekStart && rDate < weekStart) || (rDate >= prev7DaysStart && rDate < baseStart)) {
       if (ra.shift === 'NIGHT') prevWeekNightShiftSet.add(pid);
       if (dn.includes('erss')) prevWeekErssSet.add(pid);
       if (dn.includes('night sho')) prevWeekNightShoSet.add(pid);
@@ -387,6 +390,16 @@ async function generateSmartRoster({
           }
 
           eligible.push(candidate);
+        }
+
+        // Strictly prevent Week-1 Night Shift officers from getting Night Shift again in Week 2
+        // (whenever at least one non-night-week officer is available; Week-1 night officers are rotated to DAY)
+        if (role.default_shift === 'NIGHT' && eligible.length > 0) {
+          const freshCandidates = eligible.filter((c) => !prevWeekNightShiftSet.has(c._id.toString()));
+          if (freshCandidates.length > 0) {
+            eligible.length = 0;
+            eligible.push(...freshCandidates);
+          }
         }
 
         if (eligible.length === 0) {
