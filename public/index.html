@@ -431,8 +431,16 @@
 
     <!-- Official KSP 5-Tab Navigation Bar (Matches dp) -->
     <div class="gov-role-strip no-print">
-      <div class="gov-container">
+      <div class="gov-container" style="position:relative;">
         <nav class="gov-role-tabs" id="sidebarNav" aria-label="Role modules"></nav>
+        <div id="mobileNavBar" class="mobile-nav-bar">
+          <div class="mobile-nav-active" id="mobileActiveTabLabel">Manpower Dashboard</div>
+          <button type="button" id="mobileMoreMenuBtn" class="mobile-more-btn" aria-label="Open navigation menu" aria-expanded="false">
+            <span class="mobile-dots">&#8942;</span>
+            <span>Menu</span>
+          </button>
+        </div>
+        <div id="mobileMoreDropdown" class="mobile-more-dropdown hidden" role="menu"></div>
       </div>
     </div>
 

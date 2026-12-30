@@ -1312,6 +1312,10 @@ function enterWorkspace() {
   document.getElementById('siLeaveEnd').value = todayStr;
 
   const nav = document.getElementById('sidebarNav');
+  if (isPwaMode() || isMobilePhoneDevice()) {
+    document.body.classList.add('pwa-mobile-nav');
+  }
+
   nav.innerHTML = tabsToShow
     .map(
       (t, idx) =>
@@ -1321,6 +1325,20 @@ function enterWorkspace() {
         </button>`
     )
     .join('');
+
+  const mobileDrop = document.getElementById('mobileMoreDropdown');
+  if (mobileDrop) {
+    mobileDrop.innerHTML = tabsToShow
+      .map(
+        (t, idx) =>
+          `<button type="button" class="mobile-more-tab ${idx === 0 ? 'active' : ''}" data-tab="${t.id}" data-label="${t.label}" role="menuitem">
+            ${ICONS[t.icon] || ''}
+            <span>${t.label}</span>
+          </button>`
+      )
+      .join('');
+    mobileDrop.classList.add('hidden');
+  }
 
   switchTab(tabsToShow[0].id, tabsToShow[0].label);
   if (!isStationLogin) {
@@ -1370,13 +1388,41 @@ document.getElementById('topbarProfileBtn')?.addEventListener('click', () => {
   switchTab('my-profile', 'My Profile');
 });
 
-// Event delegation on #sidebarNav so role tab clicks always work regardless of re-renders or translation
+// Event delegation on #sidebarNav and mobile 3-dots menu so role tab clicks always work
 document.getElementById('sidebarNav')?.addEventListener('click', (e) => {
   const btn = e.target.closest('.gov-role-tab');
   if (!btn) return;
   const tabId = btn.getAttribute('data-tab');
   const label = btn.getAttribute('data-label') || btn.textContent.trim();
   if (tabId) switchTab(tabId, label);
+});
+
+document.getElementById('mobileMoreMenuBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const drop = document.getElementById('mobileMoreDropdown');
+  const isOpen = drop && !drop.classList.contains('hidden');
+  if (drop) drop.classList.toggle('hidden', isOpen);
+  document.getElementById('mobileMoreMenuBtn')?.setAttribute('aria-expanded', String(!isOpen));
+});
+
+document.getElementById('mobileMoreDropdown')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.mobile-more-tab');
+  if (!btn) return;
+  const tabId = btn.getAttribute('data-tab');
+  const label = btn.getAttribute('data-label') || btn.textContent.trim();
+  document.getElementById('mobileMoreDropdown')?.classList.add('hidden');
+  document.getElementById('mobileMoreMenuBtn')?.setAttribute('aria-expanded', 'false');
+  if (tabId) switchTab(tabId, label);
+});
+
+document.addEventListener('click', (e) => {
+  const drop = document.getElementById('mobileMoreDropdown');
+  if (drop && !drop.classList.contains('hidden')) {
+    if (!e.target.closest('#mobileMoreDropdown') && !e.target.closest('#mobileMoreMenuBtn')) {
+      drop.classList.add('hidden');
+      document.getElementById('mobileMoreMenuBtn')?.setAttribute('aria-expanded', 'false');
+    }
+  }
 });
 
 function switchTab(tabId, labelText) {
@@ -1387,6 +1433,13 @@ function switchTab(tabId, labelText) {
       b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
   });
+  document.querySelectorAll('#mobileMoreDropdown .mobile-more-tab').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+  });
+  if (labelText) {
+    const mobLabel = document.getElementById('mobileActiveTabLabel');
+    if (mobLabel) mobLabel.textContent = labelText;
+  }
   document.querySelectorAll('.tab-panel').forEach((p) => {
     p.classList.toggle('hidden', p.id !== `tab-${tabId}`);
   });
