@@ -519,6 +519,22 @@ router.post('/check-in', authenticateToken, async (req, res) => {
   }
 });
 
+function dispatchExternalAlertWebhook(alertDoc) {
+  const url = process.env.ALERT_WEBHOOK_URL;
+  if (!url || !alertDoc) return;
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      event: alertDoc.action,
+      officer: alertDoc.target_id,
+      reason: alertDoc.reason,
+      changes: alertDoc.changes,
+      timestamp: alertDoc.createdAt || new Date().toISOString(),
+    }),
+  }).catch(() => {});
+}
+
 // Step 2: Escalate to high authority ONLY after the officer's warning grace period expires without returning to post
 router.post('/escalate-warning', authenticateToken, async (req, res) => {
   try {
@@ -569,6 +585,7 @@ router.post('/escalate-warning', authenticateToken, async (req, res) => {
       },
     });
 
+    dispatchExternalAlertWebhook(alert);
     res.status(201).json({ escalated: true, alert });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -604,6 +621,7 @@ router.post('/sos', authenticateToken, async (req, res) => {
       },
     });
 
+    dispatchExternalAlertWebhook(alert);
     res.status(201).json({ message: 'SOS Emergency Alert sent to Station Command & Supervisors!', alert });
   } catch (err) {
     res.status(500).json({ error: err.message });

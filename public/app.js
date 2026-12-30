@@ -270,12 +270,22 @@ function showLiveAlertBanner(alertObj) {
   playPoliceAlertSound();
 
   if ('Notification' in window && Notification.permission === 'granted') {
-    try {
-      new Notification('POLICE360 Duty Alert', {
-        body: alertObj.reason || 'Officer outside working area or absent.',
-        icon: '/icons/icon-192.png',
-      });
-    } catch {}
+    const title = alertObj.action === 'SOS_EMERGENCY_ALERT' ? '🚨 POLICE360 SOS EMERGENCY' : 'POLICE360 Duty Alert';
+    const opts = {
+      body: alertObj.reason || 'Officer outside working area or absent.',
+      icon: '/icons/icon-192.png',
+      tag: String(alertObj._id || 'police360-alert'),
+      renotify: true,
+    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.showNotification(title, opts))
+        .catch(() => {
+          try { new Notification(title, opts); } catch {}
+        });
+    } else {
+      try { new Notification(title, opts); } catch {}
+    }
   }
 }
 
