@@ -3,7 +3,7 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
-const { seedDatabase } = require('./seed');
+const { seedDatabase, ensureWeeklyDemoData } = require('./seed');
 
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
@@ -128,6 +128,11 @@ async function connectDatabase() {
     const seedResult = await seedDatabase(false);
     if (!seedResult.skipped) {
       console.log(`Seeded database with ${seedResult.count} personnel records.`);
+    }
+    try {
+      await ensureWeeklyDemoData();
+    } catch (wkErr) {
+      console.warn('Weekly demo seed skipped:', wkErr.message);
     }
   })();
 

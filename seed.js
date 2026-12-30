@@ -599,7 +599,112 @@ async function seedDatabase(force = true) {
     changes: { personnel_count: 40, ranks_count: 6, duty_roles_count: 10 },
   });
 
+  // Ensure 1-week demo roster, attendance history, and handover notes exist
+  await ensureWeeklyDemoData();
+
   return { skipped: false, count: insertedPersonnel.length };
+}
+
+async function ensureWeeklyDemoData() {
+  const { Roster, DutyAssignment, Attendance, Personnel, AuditLog } = require('./models');
+  const weeklyCount = await Roster.countDocuments({ roster_type: 'WEEKLY' });
+  if (weeklyCount > 0) return { skipped: true };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const lastWeekStart = new Date(today);
+  lastWeekStart.setDate(today.getDate() - 7);
+
+  // 1. Generate & publish Previous Week (7 days) so Night <-> Day rotation has real history
+  const prevRoster = await generateSmartRoster({
+    dutyDate: lastWeekStart,
+    startDate: lastWeekStart,
+    rosterType: 'WEEKLY',
+    actorId: 'SYSTEM_WEEK_DEMO',
+    actorRole: 'HRMS',
+  });
+  if (prevRoster?._id) {
+    await Roster.updateOne({ _id: prevRoster._id }, { $set: { roster_status: 'PUBLISHED' } });
+    await DutyAssignment.updateMany(
+      { roster_id: prevRoster._id, assignment_status: 'PROPOSED' },
+      { $set: { assignment_status: 'ASSIGNED' } }
+    );
+  }
+
+  // 2. Generate & publish Current Week (7 days)
+  const curRoster = await generateSmartRoster({
+    dutyDate: today,
+    startDate: today,
+    rosterType: 'WEEKLY',
+    actorId: 'SYSTEM_WEEK_DEMO',
+    actorRole: 'HRMS',
+  });
+  if (curRoster?._id) {
+    await Roster.updateOne({ _id: curRoster._id }, { $set: { roster_status: 'PUBLISHED' } });
+    await DutyAssignment.updateMany(
+      { roster_id: curRoster._id, assignment_status: 'PROPOSED' },
+      { $set: { assignment_status: 'ASSIGNED' } }
+    );
+  }
+
+  // 3. Populate 7 days of Attendance history (non-destructive, skip existing dates)
+  const officers = await Personnel.find({ employment_status: 'ACTIVE' }).limit(20).lean();
+  const lastAtt = await Attendance.findOne().sort({ attendance_id: -1 }).lean();
+  let nextAttId = (lastAtt?.attendance_id || 0) + 1;
+  const statuses = ['PRESENT', 'ON_DUTY', 'PRESENT', 'PRESENT', 'ON_POST', 'WEEKLY_OFF', 'PRESENT'];
+
+  for (let d = 1; d <= 6; d++) {
+    const dayDate = new Date(today);
+    dayDate.setDate(today.getDate() - d);
+    const dateKey = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, '0')}-${String(dayDate.getDate()).padStart(2, '0')}`;
+    for (let idx = 0; idx < officers.length; idx++) {
+      const off = officers[idx];
+      const exists = await Attendance.findOne({ personnel_id: off._id, date_key: dateKey }).lean();
+      if (exists) continue;
+      const st = statuses[(idx + d) % statuses.length];
+      await Attendance.create({
+        attendance_id: nextAttId++,
+        personnel_id: off._id,
+        duty_date: dayDate,
+        date_key: dateKey,
+        shift: (idx + d) % 3 === 0 ? 'NIGHT' : 'DAY',
+        status: st,
+        check_in_time: st === 'WEEKLY_OFF' ? '' : '08:05',
+        marked_by: 'HC-1',
+        verification_status: 'VERIFIED',
+        verified_by: 'ASI-1',
+        verified_at: dayDate,
+        remarks: 'Weekly demo attendance record',
+      }).catch(() => {});
+    }
+  }
+
+  // 4. Add realistic Shift Handover demo notes if none exist
+  const hoCount = await AuditLog.countDocuments({ action: 'SHIFT_HANDOVER_NOTE' });
+  if (hoCount === 0) {
+    await AuditLog.create([
+      {
+        actor_id: 'PC-1',
+        actor_role: 'PC',
+        action: 'SHIFT_HANDOVER_NOTE',
+        target_collection: 'duty_reports',
+        target_id: 'PC-1',
+        reason: '[DAY HANDOVER @ Court Duty] PC-1: Court premises peaceful, all barricades intact.',
+        changes: { service_number: 'PC-1', shift: 'DAY', location: 'Court Duty', note: 'Court premises peaceful, all barricades intact.' },
+      },
+      {
+        actor_id: 'HC-1',
+        actor_role: 'HC',
+        action: 'SHIFT_HANDOVER_NOTE',
+        target_collection: 'duty_reports',
+        target_id: 'HC-1',
+        reason: '[NIGHT HANDOVER @ Main Circle Beat] HC-1: Night patrol completed, handed over keys to Day SHO.',
+        changes: { service_number: 'HC-1', shift: 'NIGHT', location: 'Main Circle Beat', note: 'Night patrol completed, handed over keys to Day SHO.' },
+      },
+    ]);
+  }
+
+  return { skipped: false };
 }
 
 if (require.main === module) {
@@ -619,4 +724,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { seedDatabase };
+module.exports = { seedDatabase, ensureWeeklyDemoData };
