@@ -48,6 +48,7 @@ const ROLE_NAV_CONFIG = {
     tabs: [
       { id: 'si-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'sho-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'geo-map', label: 'Duty Map (GIS)', icon: 'pin' },
       { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'sho-leave', label: 'Leave & Approvals', icon: 'calendarOff' },
@@ -60,6 +61,7 @@ const ROLE_NAV_CONFIG = {
     tabs: [
       { id: 'si-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'sho-roster', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'geo-map', label: 'Duty Map (GIS)', icon: 'pin' },
       { id: 'sho-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'sho-leave', label: 'Leave & Approvals', icon: 'calendarOff' },
@@ -71,7 +73,7 @@ const ROLE_NAV_CONFIG = {
     subtitle: 'ASI Supervisory Portal',
     tabs: [
       { id: 'team-schedule', label: 'Manpower Dashboard', icon: 'grid' },
-      { id: 'geo-map', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'geo-map', label: 'Duty Map (GIS)', icon: 'pin' },
       { id: 'team-personnel', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'team-leaves', label: 'Leave & Approvals', icon: 'calendarOff' },
@@ -84,6 +86,7 @@ const ROLE_NAV_CONFIG = {
     tabs: [
       { id: 'hc-overview', label: 'Manpower Dashboard', icon: 'grid' },
       { id: 'hc-schedule', label: 'Smart Duty Roster', icon: 'calendarCheck' },
+      { id: 'geo-map', label: 'Duty Map (GIS)', icon: 'pin' },
       { id: 'hc-squad', label: 'Personnel Register', icon: 'users' },
       { id: 'daily-attendance', label: 'Daily Attendance', icon: 'check' },
       { id: 'team-leaves', label: 'Leave & Approvals', icon: 'calendarOff' },
@@ -882,10 +885,91 @@ const KN_PHRASES = {
   'Upcoming': 'ಮುಂಬರುವ',
   'Uploaded By': 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿದವರು',
   'Verified By': 'ಪರಿಶೀಲಿಸಿದವರು',
+  'Mobile App (PWA)': 'ಮೊಬೈಲ್ ಆ್ಯಪ್ (PWA)',
+  'Download Field Officer App (PWA)': 'ಫೀಲ್ಡ್ ಆಫೀಸರ್ ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (PWA)',
+  'Download / Install App': 'ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ / ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ',
+  'Install / Download App': 'ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್ / ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
+  'Copy Mobile Link': 'ಮೊಬೈಲ್ ಲಿಂಕ್ ನಕಲಿಸಿ',
+  'Officer Login': 'ಅಧಿಕಾರಿ ಲಾಗಿನ್',
+  'Smartphones Only (PWA)': 'ಸ್ಮಾರ್ಟ್‌ಫೋನ್‌ಗಳಿಗೆ ಮಾತ್ರ (PWA)',
+  'Open POLICE360 Web Portal': 'POLICE360 ವೆಬ್ ಪೋರ್ಟಲ್ ತೆರೆಯಿರಿ',
+  'Field Officer Mobile Login': 'ಫೀಲ್ಡ್ ಆಫೀಸರ್ ಮೊಬೈಲ್ ಲಾಗಿನ್',
+  'Acknowledge': 'ದೃಢೀಕರಿಸಿ',
+  'Replay Alert Sound': 'ಎಚ್ಚರಿಕೆ ಶಬ್ದವನ್ನು ಮತ್ತೆ ಕೇಳಿ',
+  'DUTY ALERT NOTIFICATION': 'ಕರ್ತವ್ಯ ಎಚ್ಚರಿಕೆ ಸೂಚನೆ',
+  'Manpower Dashboard': 'ಮಾನವಶಕ್ತಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+  'Smart Duty Roster': 'ಸ್ಮಾರ್ಟ್ ಕರ್ತವ್ಯ ರೋಸ್ಟರ್',
+  'Duty Map (GIS)': 'ಕರ್ತವ್ಯ ನಕ್ಷೆ (GIS)',
+  'Personnel Register': 'ಸಿಬ್ಬಂದಿ ನೋಂದಣಿ',
+  'Daily Attendance': 'ದೈನಂದಿನ ಹಾಜರಾತಿ',
+  'Salary & Payroll': 'ವೇತನ ಮತ್ತು ಪೇರೋಲ್',
+  'Transfers & Postings': 'ವರ್ಗಾವಣೆ ಮತ್ತು ನಿಯೋಜನೆ',
+  'Leave & Approvals': 'ರಜೆ ಮತ್ತು ಅನುಮೋದನೆಗಳು',
+  'Reports & Audit Log': 'ವರದಿಗಳು ಮತ್ತು ಆಡಿಟ್ ಲಾಗ್',
+  'My Profile': 'ನನ್ನ ಪ್ರೊಫೈಲ್',
+  'My Attendance History': 'ನನ್ನ ಹಾಜರಾತಿ ಇತಿಹಾಸ',
+  'Leave & Attendance': 'ರಜೆ ಮತ್ತು ಹಾಜರಾತಿ',
+  'Edit Profile': 'ಪ್ರೊಫೈಲ್ ತಿದ್ದುಪಡಿ',
+  'Change Password': 'ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ',
+  'Live Location': 'ಲೈವ್ ಸ್ಥಳ',
+  'Live Police Worker Location Map': 'ಪೊಲೀಸ್ ಸಿಬ್ಬಂದಿ ಲೈವ್ ಸ್ಥಳ ನಕ್ಷೆ',
+  'Refresh Locations': 'ಸ್ಥಳಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ',
+  'AUTO-WATCH LIVE (10S)': 'ಸ್ವಯಂ ಲೈವ್ ವೀಕ್ಷಣೆ (10 ಸೆ)',
+  'Generate Roster': 'ರೋಸ್ಟರ್ ರಚಿಸಿ',
+  '+ Assign Duty': '+ ಕರ್ತವ್ಯ ನಿಯೋಜಿಸಿ',
+  '+ Special Occasion': '+ ವಿಶೇಷ ಸಂದರ್ಭ',
+  'Approve': 'ಅನುಮೋದಿಸಿ',
+  'Export CSV': 'CSV ರಫ್ತು',
+  'Export Excel (CSV)': 'Excel (CSV) ರಫ್ತು',
+  'Print': 'ಮುದ್ರಿಸಿ',
+  'Print / PDF': 'ಮುದ್ರಣ / PDF',
+  'Refresh': 'ರಿಫ್ರೆಶ್',
+  'Daily': 'ದೈನಂದಿನ',
+  'Weekly (Sun–Sat)': 'ವಾರದ (ಭಾನು–ಶನಿ)',
+  'Monthly': 'ಮಾಸಿಕ',
+  'All': 'ಎಲ್ಲಾ',
+  'Day': 'ಹಗಲು',
+  'Night': 'ರಾತ್ರಿ',
+  'Why?': 'ಏಕೆ?',
+  'Edit': 'ತಿದ್ದುಪಡಿ',
+  'Assign': 'ನಿಯೋಜಿಸಿ',
+  'Fill Absentees': 'ಗೈರುಹಾಜರಾದವರನ್ನು ಭರ್ತಿ ಮಾಡಿ',
+  'Check-In to Post': 'ಕರ್ತವ್ಯ ಸ್ಥಳದಲ್ಲಿ ಚೆಕ್-ಇನ್ ಮಾಡಿ',
+  'Notify Roster Head & Superior': 'ರೋಸ್ಟರ್ ಮುಖ್ಯಸ್ಥರಿಗೆ ಮತ್ತು ಮೇಲಧಿಕಾರಿಗಳಿಗೆ ತಿಳಿಸಿ',
+  'Create Beat': 'ಬೀಟ್ ರಚಿಸಿ',
+  'Allocate Duty': 'ಕರ್ತವ್ಯ ಹಂಚಿಕೆ',
+  'Publish All': 'ಎಲ್ಲವನ್ನು ಪ್ರಕಟಿಸಿ',
+  'Generate Monthly Payroll': 'ಮಾಸಿಕ ವೇತನ ರಚಿಸಿ',
+  'Submit for Review': 'ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿ',
+  'Create Transfer Order': 'ವರ್ಗಾವಣೆ ಆದೇಶ ರಚಿಸಿ',
+  'Save Changes': 'ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ',
+  'Cancel': 'ರದ್ದುಮಾಡಿ',
+  'Close': 'ಮುಚ್ಚಿ',
+  'Search beat / location...': 'ಬೀಟ್ / ಸ್ಥಳ ಹುಡುಕಿ...',
+  'Officer / Service No.': 'ಅಧಿಕಾರಿ / ಸೇವಾ ಸಂಖ್ಯೆ',
+  'Duty Type': 'ಕರ್ತವ್ಯ ಪ್ರಕಾರ',
+  'All Beats': 'ಎಲ್ಲಾ ಬೀಟ್‌ಗಳು',
+  'All Shifts': 'ಎಲ್ಲಾ ಪಾಳಿಗಳು',
+  'History': 'ಇತಿಹಾಸ',
+  'Scroll Zoom: OFF (Click to Zoom)': 'ಸ್ಕ್ರಾಲ್ ಜೂಮ್: ಆಫ್ (ಜೂಮ್ ಮಾಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ)',
+  'Scroll Zoom: ON (Scroll to Zoom)': 'ಸ್ಕ್ರಾಲ್ ಜೂಮ್: ಆನ್ (ಜೂಮ್ ಮಾಡಲು ಸ್ಕ್ರಾಲ್ ಮಾಡಿ)',
 };
 
 const ORIGINAL_EN_TEXT = new WeakMap();
+const ORIGINAL_EN_ATTRS = new WeakMap();
 let isTranslatingDOM = false;
+
+function toKannadaDynamic(str) {
+  if (!str) return str;
+  if (KN_PHRASES[str]) return KN_PHRASES[str];
+  const lowerMatch = Object.keys(KN_PHRASES).find((k) => k.toLowerCase() === str.toLowerCase());
+  if (lowerMatch) return KN_PHRASES[lowerMatch];
+  if (str.startsWith('Service No: ')) return str.replace('Service No: ', 'ಸೇವಾ ಸಂಖ್ಯೆ: ');
+  if (str.startsWith('Roster #')) return str.replace('Roster #', 'ರೋಸ್ಟರ್ #').replace('GENERATED', 'ರಚಿಸಲಾಗಿದೆ').replace('APPROVED', 'ಅನುಮೋದಿಸಲಾಗಿದೆ').replace('PUBLISHED', 'ಪ್ರಕಟಿಸಲಾಗಿದೆ');
+  if (str.startsWith('Watching ')) return str.replace('Watching ', 'ವೀಕ್ಷಿಸಲಾಗುತ್ತಿದೆ: ').replace('Assigned Post Coordinates (Awaiting Officer GPS Check-In)', 'ನಿಯೋಜಿತ ಸ್ಥಳದ ನಿರ್ದೇಶಾಂಕಗಳು (ಅಧಿಕಾರಿ GPS ಚೆಕ್-ಇನ್ ನಿರೀಕ್ಷಿಸಲಾಗುತ್ತಿದೆ)');
+  if (str.includes('slot(s) need replacement')) return str.replace('slot(s) need replacement due to absentee / leave / unfilled duty', 'ಸ್ಥಾನಗಳಿಗೆ ಗೈರು / ರಜೆ ಕಾರಣ ಬದಲಿ ಅಗತ್ಯವಿದೆ');
+  return null;
+}
 
 function translateDOM(root, lang) {
   if (!root || isTranslatingDOM) return;
@@ -914,11 +998,34 @@ function translateDOM(root, lang) {
         if (node.nodeValue !== orig) node.nodeValue = orig;
       } else {
         const trimmed = orig.trim();
-        if (KN_PHRASES[trimmed]) {
-          node.nodeValue = orig.replace(trimmed, KN_PHRASES[trimmed]);
+        const translated = toKannadaDynamic(trimmed);
+        if (translated) {
+          node.nodeValue = orig.replace(trimmed, translated);
         }
       }
     }
+
+    // Also translate placeholder and title attributes across inputs/buttons
+    const attrEls = root.querySelectorAll('[placeholder], [title]');
+    attrEls.forEach((el) => {
+      if (!ORIGINAL_EN_ATTRS.has(el)) {
+        ORIGINAL_EN_ATTRS.set(el, {
+          placeholder: el.getAttribute('placeholder'),
+          title: el.getAttribute('title'),
+        });
+      }
+      const origAttrs = ORIGINAL_EN_ATTRS.get(el);
+      ['placeholder', 'title'].forEach((attr) => {
+        const val = origAttrs[attr];
+        if (!val) return;
+        if (lang === 'en') {
+          if (el.getAttribute(attr) !== val) el.setAttribute(attr, val);
+        } else {
+          const translated = toKannadaDynamic(val.trim());
+          if (translated) el.setAttribute(attr, translated);
+        }
+      });
+    });
   } finally {
     isTranslatingDOM = false;
   }

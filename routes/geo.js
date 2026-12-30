@@ -171,7 +171,7 @@ router.get('/overview', authenticateToken, async (req, res) => {
 router.post(
   '/notify-absent',
   authenticateToken,
-  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI'),
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'),
   async (req, res) => {
     try {
       const { service_number, name, rank, duty_name, assigned_place, presence_status } = req.body;
@@ -289,7 +289,7 @@ router.get(
 router.get(
   '/live-locations',
   authenticateToken,
-  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI'),
+  authorizeRoles('HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'),
   async (req, res) => {
     try {
       const [station, beats, latestRoster, geoAssigns] = await Promise.all([
