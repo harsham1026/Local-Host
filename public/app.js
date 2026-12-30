@@ -1164,6 +1164,58 @@ document.addEventListener('click', (e) => {
   document.getElementById('govFooterInfoModal')?.classList.remove('hidden');
 });
 
+const HOMEPAGE_NOTICE_DETAILS = {
+  'ann-1': {
+    title: 'District Police – Training Programme Schedule (29 DEC)',
+    body: '<p><strong>Issued by:</strong> Shivamogga Police Training Cell</p><p>All nominated PC, WPC, HC, and ASI personnel must report to the District Training Centre at 08:30 hrs. Officers marked under <em>TRAINING</em> in HRMS are automatically excluded from conflicting beat duties.</p>',
+  },
+  'ann-2': {
+    title: 'Weekly Duty Roster & Fair Night-Shift Rotation (27 DEC)',
+    body: '<p><strong>Issued by:</strong> Station Command · Vinobhanagara Police Station</p><p>Weekly rosters now enforce automatic night-shift rotation and workload balancing via POLICE360 Smart Roster. Officers completing consecutive night shifts are prioritized for day-shift rotation in the next cycle.</p>',
+  },
+  'ann-3': {
+    title: 'Leave, Weekly-Off & OOD Reporting Guidelines (24 DEC)',
+    body: '<p><strong>Issued by:</strong> District HRMS Cell · Shivamogga</p><p>All leave and weekly-off requests must be submitted in POLICE360 for hierarchical approval (PC/WPC → HC → ASI → SI → CPI → HRMS). Approved leaves automatically sync with roster availability.</p>',
+  },
+  'cir-1': {
+    title: 'Station Roll-Call & Shift Handover Protocol',
+    body: '<p><strong>Circular:</strong> All Ranks</p><p>Outgoing shift personnel must submit a Shift Handover Note in the POLICE360 Field App / Web Portal before sign-off so the incoming shift receives live beat status updates.</p>',
+  },
+  'cir-2': {
+    title: 'Bandobast & VIP Escort Deployment Instructions',
+    body: '<p><strong>Circular:</strong> District Control Room</p><p>Special Occasion and Bandobast duties are allocated via Smart Duty Roster with conflict checks against approved leave and training. Officers must check in at their assigned reporting point.</p>',
+  },
+  'cir-3': {
+    title: 'Beat Patrol & Night Check-In Compliance',
+    body: '<p><strong>Circular:</strong> Vinobhanagara PS</p><p>Field officers must check in via GPS or Beat Checkpoint QR Scanner on the POLICE360 Mobile PWA. Outside-area check-ins trigger a 120-second return warning before escalating to supervisors.</p>',
+  },
+  'cir-4': {
+    title: 'Monthly Manpower & Attendance Audit Guidelines',
+    body: '<p><strong>Circular:</strong> SP Office HRMS</p><p>Supervisors must verify daily attendance under maker-checker rules. Monthly payroll and audit reports are generated directly from verified station attendance and roster records.</p>',
+  },
+  announcements: {
+    title: 'All Department Announcements',
+    body: '<ul><li><strong>29 DEC:</strong> District Police – Training Programme Schedule (Training Cell)</li><li><strong>27 DEC:</strong> Weekly Duty Roster &amp; Fair Night-Shift Rotation (Vinobhanagara PS)</li><li><strong>24 DEC:</strong> Leave, Weekly-Off &amp; OOD Reporting Guidelines (District HRMS Cell)</li></ul>',
+  },
+  circulars: {
+    title: 'All Department Circulars',
+    body: '<ul><li>Station Roll-Call &amp; Shift Handover Protocol (All Ranks)</li><li>Bandobast &amp; VIP Escort Deployment Instructions (District Control Room)</li><li>Beat Patrol &amp; Night Check-In Compliance (Vinobhanagara PS)</li><li>Monthly Manpower &amp; Attendance Audit Guidelines (SP Office HRMS)</li></ul>',
+  },
+};
+
+document.addEventListener('click', (e) => {
+  const viewAll = e.target.closest('.notices-view-all');
+  const itemRow = e.target.closest('[data-notice-item]');
+  const key = viewAll?.getAttribute('data-notice-view') || itemRow?.getAttribute('data-notice-item');
+  if (!key || !HOMEPAGE_NOTICE_DETAILS[key]) return;
+  if (viewAll) e.preventDefault();
+  const titleEl = document.getElementById('govFooterModalTitle');
+  const bodyEl = document.getElementById('govFooterModalBody');
+  if (titleEl) titleEl.textContent = HOMEPAGE_NOTICE_DETAILS[key].title;
+  if (bodyEl) bodyEl.innerHTML = HOMEPAGE_NOTICE_DETAILS[key].body;
+  document.getElementById('govFooterInfoModal')?.classList.remove('hidden');
+});
+
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   loginError.textContent = '';
