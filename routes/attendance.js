@@ -233,6 +233,10 @@ router.post(
         return res.status(400).json({ error: `Invalid attendance status: ${status}` });
       }
 
+      const mongoose = require('mongoose');
+      if (!mongoose.Types.ObjectId.isValid(personnelId)) {
+        return res.status(400).json({ error: 'Invalid personnelId.' });
+      }
       const officer = await Personnel.findById(personnelId).populate('rank_id', 'abbreviation');
       if (!officer) {
         return res.status(404).json({ error: 'Personnel record not found.' });
@@ -523,6 +527,10 @@ router.post(
 router.get('/history/:personnelId', authenticateToken, async (req, res) => {
   try {
     const targetId = req.params.personnelId === 'me' ? req.user.id : req.params.personnelId;
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ error: 'Invalid personnelId.' });
+    }
     const isOwn = String(targetId) === String(req.user.id);
     const isSupervisor = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'].includes(req.user.role);
 
