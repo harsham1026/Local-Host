@@ -11,6 +11,7 @@ const {
   AuditLog,
 } = require('../models');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { emitSupervisorAlert } = require('../services/alertBus');
 const { checkWithinStationLimit } = require('../data/stations');
 
 const router = express.Router();
@@ -520,6 +521,7 @@ router.post('/check-in', authenticateToken, async (req, res) => {
 });
 
 function dispatchExternalAlertWebhook(alertDoc) {
+  emitSupervisorAlert(alertDoc);
   const url = process.env.ALERT_WEBHOOK_URL;
   if (!url || !alertDoc) return;
   fetch(url, {

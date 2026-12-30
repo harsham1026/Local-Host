@@ -350,6 +350,21 @@ function showLiveAlertBanner(alertObj) {
   }
 }
 
+let alertEventSource = null;
+
+function handleIncomingAlert(latest) {
+  if (!latest || !latest._id || !state.user) return;
+  const seenKey = `police360_last_alert_id_${state.user.service_number || state.user.role}`;
+  const seenId = localStorage.getItem(seenKey);
+  if (seenId !== String(latest._id)) {
+    localStorage.setItem(seenKey, String(latest._id));
+    const ageMs = Date.now() - new Date(latest.createdAt || Date.now()).getTime();
+    if (seenId !== null || ageMs < 10 * 60 * 1000) {
+      showLiveAlertBanner(latest);
+    }
+  }
+}
+
 async function pollSupervisorAlerts() {
   if (!state.token || !state.user) return;
   const SUPERVISOR_ROLES = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
@@ -357,29 +372,35 @@ async function pollSupervisorAlerts() {
   try {
     const data = await apiFetch('/api/geo/alerts');
     const latest = (data.alerts || [])[0];
-    if (!latest || !latest._id) return;
-    const seenKey = `police360_last_alert_id_${state.user.service_number || state.user.role}`;
-    const seenId = localStorage.getItem(seenKey);
-    if (seenId !== String(latest._id)) {
-      localStorage.setItem(seenKey, String(latest._id));
-      // Play sound & show banner for newly arrived alerts (or recent alerts within last 10 mins)
-      const ageMs = Date.now() - new Date(latest.createdAt || Date.now()).getTime();
-      if (seenId !== null || ageMs < 10 * 60 * 1000) {
-        showLiveAlertBanner(latest);
-      }
-    }
+    if (latest) handleIncomingAlert(latest);
   } catch {}
 }
 
 function startAlertPolling() {
   if (alertPollTimer) clearInterval(alertPollTimer);
+  if (alertEventSource) {
+    alertEventSource.close();
+    alertEventSource = null;
+  }
   const SUPERVISOR_ROLES = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
   if (!state.user || !SUPERVISOR_ROLES.includes(state.user.role)) return;
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission().catch(() => {});
   }
+  // Instant Server-Sent Events (SSE) push stream
+  if ('EventSource' in window && state.token) {
+    try {
+      alertEventSource = new EventSource(`/api/geo/alerts/stream?token=${encodeURIComponent(state.token)}`);
+      alertEventSource.onmessage = (ev) => {
+        try {
+          const alertObj = JSON.parse(ev.data);
+          handleIncomingAlert(alertObj);
+        } catch {}
+      };
+    } catch {}
+  }
   pollSupervisorAlerts();
-  alertPollTimer = setInterval(pollSupervisorAlerts, 5000);
+  alertPollTimer = setInterval(pollSupervisorAlerts, 15000);
 }
 
 document.getElementById('dismissLiveAlertBtn')?.addEventListener('click', () => {
@@ -1359,6 +1380,10 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
   if (alertPollTimer) {
     clearInterval(alertPollTimer);
     alertPollTimer = null;
+  }
+  if (alertEventSource) {
+    alertEventSource.close();
+    alertEventSource = null;
   }
   document.getElementById('liveAlertBanner')?.classList.add('hidden');
   state.token = null;

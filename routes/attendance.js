@@ -8,6 +8,7 @@ const {
   AuditLog,
 } = require('../models');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { emitSupervisorAlert } = require('../services/alertBus');
 const { UNAVAILABLE_TYPES, recalculateStationStrengths } = require('../services/strengthService');
 
 const router = express.Router();
@@ -416,7 +417,7 @@ router.post(
       });
 
       if (status === 'ABSENT') {
-        await AuditLog.create({
+        const absAlert = await AuditLog.create({
           actor_id: req.user.service_number,
           actor_role: req.user.role,
           action: 'FLAG_REPLACEMENT_NEEDED',
@@ -430,6 +431,7 @@ router.post(
             auto_triggered: true,
           },
         });
+        emitSupervisorAlert(absAlert);
       }
 
       res.json({ message: `Attendance ${isEdit ? 'updated' : 'marked'} as ${status}.`, record });

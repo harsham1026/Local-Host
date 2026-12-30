@@ -11,7 +11,9 @@ const {
   AuditLog,
 } = require('../models');
 const { UNAVAILABLE_TYPES } = require('../services/strengthService');
-const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { authenticateToken, authorizeRoles, JWT_SECRET } = require('../middleware/auth');
+const jwt = require('jsonwebtoken');
+const { alertBus, emitSupervisorAlert } = require('../services/alertBus');
 
 const router = express.Router();
 
@@ -224,6 +226,7 @@ router.post(
         },
       });
 
+      emitSupervisorAlert(alert);
       res.status(201).json({
         message: `Notified Head of Duty Roster & superior hierarchy (${chain}).`,
         alert,
@@ -304,6 +307,48 @@ router.get(
     }
   }
 );
+
+// Instant Server-Sent Events (SSE) stream for real-time supervisor alerts (zero polling lag)
+router.get('/alerts/stream', (req, res) => {
+  const token = String(req.query.token || '');
+  if (!token) return res.status(401).end();
+  let decoded;
+  try {
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch {
+    return res.status(403).end();
+  }
+  const ALLOWED = ['HRMS', 'SP', 'CPI', 'CSI', 'SI', 'ASI', 'HC'];
+  if (!ALLOWED.includes(decoded.role)) {
+    return res.status(403).end();
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  res.write(': connected\n\n');
+
+  const onAlert = (alertDoc) => {
+    try {
+      res.write(`data: ${JSON.stringify(alertDoc)}\n\n`);
+    } catch {}
+  };
+  alertBus.on('alert', onAlert);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {}
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    alertBus.off('alert', onAlert);
+  });
+});
 
 // Live police worker location feed for HRMS Smart Duty Roster map
 router.get(
