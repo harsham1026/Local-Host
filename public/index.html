@@ -458,6 +458,20 @@
           <h2 class="gov-page-title" id="pageTitle">Executive Overview</h2>
           <p class="gov-page-subtitle" id="pageSubtitle">Personnel Strength, Availability and Station Readiness Overview.</p>
         </div>
+
+        <!-- FIELD QUICK ACTIONS BAR (Visible to PC, WPC, HC, ASI, SI, CPI in PWA & Web) -->
+        <div id="fieldOpsQuickBar" class="card no-print hidden" style="margin-bottom:14px;padding:12px 14px;border-left:4px solid #002b5c;background:#ffffff;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="quickSosBtn" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;font-weight:700;">SOS / Need Backup</button>
+              <button type="button" id="quickCheckInBtn" class="btn btn-primary btn-sm">Check-In (GPS)</button>
+              <button type="button" id="quickQrBtn" class="btn btn-gold btn-sm">Scan Beat QR</button>
+              <button type="button" id="quickHandoverBtn" class="btn btn-secondary btn-sm">Shift Handover</button>
+              <button type="button" id="quickPatrolBtn" class="btn btn-secondary btn-sm">Patrol Report</button>
+            </div>
+          </div>
+          <div id="quickLatestHandover" style="font-size:12px;color:#475569;margin-top:8px;"></div>
+        </div>
         <!-- ==================== 1. FULL HRMS DASHBOARD (HRMS / SP) ==================== -->
         <!-- 1.1 Executive Overview -->
         <section id="tab-hrms-overview" class="tab-panel hidden">
@@ -2640,6 +2654,55 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-close="scanBeatQrModal">Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm">Verify QR &amp; Check In</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- QUICK SHIFT HANDOVER MODAL (All Field Roles) -->
+  <div id="handoverModal" class="modal-backdrop hidden">
+    <form id="quickHandoverForm" class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>Shift Handover &amp; Beat Diary</h3>
+        <button type="button" class="btn-icon" data-close="handoverModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="quickHandoverNote">Outgoing Shift Handover Note</label>
+          <textarea id="quickHandoverNote" rows="3" placeholder="E.g. Barricade intact, market area normal, handed over to next shift..." required></textarea>
+        </div>
+        <div id="quickHandoverHistory" style="font-size:12px;color:#475569;max-height:140px;overflow-y:auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="handoverModal">Close</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Handover Note</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- QUICK GEOTAGGED PATROL REPORT MODAL (All Field Roles) -->
+  <div id="patrolReportModal" class="modal-backdrop hidden">
+    <form id="quickPatrolForm" class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h3>Geotagged Field Patrol Report</h3>
+        <button type="button" class="btn-icon" data-close="patrolReportModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="quickPatrolTitle">Incident / Observation Title</label>
+          <input type="text" id="quickPatrolTitle" placeholder="E.g. Traffic block / Crowd / Public assistance" required />
+        </div>
+        <div class="form-group">
+          <label for="quickPatrolNotes">Field Notes</label>
+          <textarea id="quickPatrolNotes" rows="3" placeholder="Describe field observation..." required></textarea>
+        </div>
+        <div class="form-group">
+          <label for="quickPatrolPhoto">Attach Photo (Optional)</label>
+          <input type="file" id="quickPatrolPhoto" accept="image/*" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="patrolReportModal">Cancel</button>
+        <button type="submit" class="btn btn-gold btn-sm">Submit Geotagged Report</button>
       </div>
     </form>
   </div>

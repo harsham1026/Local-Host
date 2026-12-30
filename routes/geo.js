@@ -141,6 +141,15 @@ router.get('/overview', authenticateToken, async (req, res) => {
       };
     });
 
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const activeSosAlerts = await AuditLog.find({
+      action: 'SOS_EMERGENCY_ALERT',
+      createdAt: { $gte: twoHoursAgo },
+    })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+
     res.json({
       station: {
         _id: station?._id,
@@ -161,6 +170,7 @@ router.get('/overview', authenticateToken, async (req, res) => {
       coverage,
       rosterPresence,
       escalationAlerts,
+      activeSosAlerts,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

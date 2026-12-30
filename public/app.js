@@ -1345,6 +1345,15 @@ function enterWorkspace() {
     refreshTopbarProfileAvatar();
   }
   startAlertPolling();
+
+  const quickBar = document.getElementById('fieldOpsQuickBar');
+  const isFieldUser = ['PC', 'WPC', 'HC', 'ASI', 'SI', 'CPI', 'CSI'].includes(String(state.user?.role || '').toUpperCase());
+  if (quickBar) {
+    quickBar.classList.toggle('hidden', !isFieldUser);
+    if (isFieldUser) {
+      refreshQuickHandoverBanner();
+    }
+  }
 }
 
 function renderAvatarHtml(photo, name, cls = 'personnel-avatar-sm') {
@@ -4573,6 +4582,108 @@ document.getElementById('pcCheckInBtn').addEventListener('click', async () => {
   }
 });
 
+// ---------------- FIELD QUICK ACTIONS BAR (ALL FIELD ROLES: PC, WPC, HC, ASI, SI, CPI) ----------------
+async function refreshQuickHandoverBanner() {
+  const el = document.getElementById('quickLatestHandover');
+  if (!el || !state.token) return;
+  try {
+    const data = await apiFetch('/api/operations/my-portal');
+    const latest = (data.recentHandovers || [])[0];
+    if (latest) {
+      el.innerHTML = `<strong>Latest Handover (${latest.actor_id} · ${latest.changes?.shift || 'DAY'}):</strong> ${latest.changes?.note || latest.reason}`;
+    } else {
+      el.textContent = 'No shift handover notes logged yet today.';
+    }
+    const histEl = document.getElementById('quickHandoverHistory');
+    if (histEl) {
+      const list = data.recentHandovers || [];
+      histEl.innerHTML = list.length
+        ? list.map((h) => `<div style="padding:5px 0;border-bottom:1px solid #e2e8f0;"><strong>${h.actor_id}:</strong> ${h.changes?.note || h.reason}</div>`).join('')
+        : 'No handover notes yet.';
+    }
+  } catch {}
+}
+
+document.getElementById('quickSosBtn')?.addEventListener('click', () => {
+  document.getElementById('pcSosBtn')?.click();
+});
+document.getElementById('quickCheckInBtn')?.addEventListener('click', () => {
+  document.getElementById('pcCheckInBtn')?.click();
+});
+document.getElementById('quickQrBtn')?.addEventListener('click', () => {
+  document.getElementById('pcQrCheckInBtn')?.click();
+});
+document.getElementById('quickHandoverBtn')?.addEventListener('click', () => {
+  refreshQuickHandoverBanner();
+  document.getElementById('handoverModal')?.classList.remove('hidden');
+});
+document.getElementById('quickPatrolBtn')?.addEventListener('click', () => {
+  document.getElementById('patrolReportModal')?.classList.remove('hidden');
+});
+
+document.getElementById('quickHandoverForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const noteEl = document.getElementById('quickHandoverNote');
+  const note = noteEl?.value.trim();
+  if (!note) return;
+  try {
+    await apiFetch('/api/operations/handover', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'DAY', location: state.user?.station_name || 'Station Post', note }),
+    });
+    if (noteEl) noteEl.value = '';
+    document.getElementById('handoverModal')?.classList.add('hidden');
+    showToast('Shift handover note saved.');
+    refreshQuickHandoverBanner();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.getElementById('quickPatrolForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const titleEl = document.getElementById('quickPatrolTitle');
+  const notesEl = document.getElementById('quickPatrolNotes');
+  const photoEl = document.getElementById('quickPatrolPhoto');
+  const title = titleEl?.value.trim();
+  const notes = notesEl?.value.trim();
+  if (!title || !notes) return;
+
+  const photo_data = await new Promise((resolve) => {
+    const f = photoEl?.files?.[0];
+    if (!f) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(f);
+  });
+
+  const submitQuickReport = async (lat = null, lng = null) => {
+    try {
+      await apiFetch('/api/operations/patrol-report', {
+        method: 'POST',
+        body: JSON.stringify({ title, notes, photo_data, lat, lng, location: state.user?.station_name || 'Patrol Beat' }),
+      });
+      if (titleEl) titleEl.value = '';
+      if (notesEl) notesEl.value = '';
+      if (photoEl) photoEl.value = '';
+      document.getElementById('patrolReportModal')?.classList.add('hidden');
+      showToast('Geotagged field patrol report submitted!');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => submitQuickReport(pos.coords.latitude, pos.coords.longitude),
+      () => submitQuickReport(null, null),
+      { timeout: 4000 }
+    );
+  } else {
+    submitQuickReport(null, null);
+  }
+});
+
 // One-Tap SOS / Need Backup
 document.getElementById('pcSosBtn')?.addEventListener('click', () => {
   const active = state.myPortalData?.myDuties[0];
@@ -5016,6 +5127,23 @@ function renderGeoMap(data, filteredAssignments) {
     weight: 2,
   }).bindPopup(`<strong>${data.station.station_name}</strong><br/>Code: ${data.station.station_code}`);
   state.geoLayerGroup.addLayer(stMarker);
+
+  // Active SOS Emergency Markers (Last 2 Hours)
+  (data.activeSosAlerts || []).forEach((sos) => {
+    const c = sos.changes || {};
+    if (c.lat && c.lng) {
+      const sosMarker = window.L.circleMarker([Number(c.lat), Number(c.lng)], {
+        radius: 11,
+        color: '#991b1b',
+        fillColor: '#ef4444',
+        fillOpacity: 0.9,
+        weight: 3,
+      }).bindPopup(
+        `<strong style="color:#dc2626;">SOS EMERGENCY: ${sos.actor_id}</strong><br/>${c.location || 'Field Location'}<br/>${c.message || 'Immediate Backup Needed'}<br/><small>${new Date(sos.createdAt).toLocaleTimeString()}</small>`
+      );
+      state.geoLayerGroup.addLayer(sosMarker);
+    }
+  });
 
   // Beat Polygons & Markers
   data.beats.forEach((b) => {
