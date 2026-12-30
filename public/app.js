@@ -3642,9 +3642,27 @@ function renderRoster() {
     return true;
   });
 
-  tbody.innerHTML = filtered.length
-    ? filtered
+  const sorted = [...filtered].sort((a, b) => {
+    const da = new Date(a.duty_date || 0).setHours(0, 0, 0, 0);
+    const db = new Date(b.duty_date || 0).setHours(0, 0, 0, 0);
+    if (da !== db) return da - db;
+    const order = { DAY: 1, GENERAL: 2, NIGHT: 3 };
+    return (order[a.shift] || 9) - (order[b.shift] || 9);
+  });
+
+  let lastDayKey = '';
+  tbody.innerHTML = sorted.length
+    ? sorted
         .map((a) => {
+          const dObj = a.duty_date ? new Date(a.duty_date) : null;
+          const dayKey = dObj ? dObj.toISOString().slice(0, 10) : '';
+          let dayHeaderRow = '';
+          if (dayKey && dayKey !== lastDayKey) {
+            lastDayKey = dayKey;
+            const dayCount = sorted.filter((x) => x.duty_date && new Date(x.duty_date).toISOString().slice(0, 10) === dayKey).length;
+            const dayLabel = dObj.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
+            dayHeaderRow = `<tr><td colspan="5" style="background:#eff6ff;color:#002b5c;font-weight:700;padding:8px 12px;border-top:2px solid #bfdbfe;">${dayLabel} &mdash; ${dayCount} Duty Slot(s)</td></tr>`;
+          }
           const locLine = a.assigned_location
             ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Post: ${a.assigned_location}</div>`
             : '';
@@ -3666,7 +3684,7 @@ function renderRoster() {
             : `<span class="pill pill-rose">UNFILLED</span>`;
           const assignLabel = a.needs_replacement ? 'Fill / Replace' : 'Assign';
           const assignCls = a.needs_replacement ? 'btn-primary' : 'btn-secondary';
-          return `
+          return `${dayHeaderRow}
             <tr>
               <td><span class="pill pill-slate">${a.shift}</span></td>
               <td><strong>${a.duty_role_id ? a.duty_role_id.duty_name : '-'}</strong></td>
